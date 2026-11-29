@@ -154,6 +154,15 @@
   }
   body.mg-vice-driver .metric-label { color:#e9cfe9 !important; }
   body.mg-vice-driver .metric-value { color:#ff8bd2 !important; }
+  body.mg-vice-driver #addDriverBtn,
+  body.mg-vice-driver button.primary-cta {
+    color:#fff8ff !important;
+    background:rgba(42,9,63,.82) !important;
+    background-image:none !important;
+    border:1px solid rgba(238,99,218,.78) !important;
+    box-shadow:inset 0 1px rgba(255,255,255,.05),0 4px 14px rgba(7,1,18,.2) !important;
+    backdrop-filter:blur(8px);
+  }
   body.mg-vice-process .msg, body.mg-vice-customer .message, body.mg-vice-driver .error-banner {
     color:#fff8ff !important; background:rgba(126,24,74,.68) !important;
     border-color:rgba(255,114,157,.75) !important;
