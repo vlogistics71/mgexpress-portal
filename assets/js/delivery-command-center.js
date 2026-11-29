@@ -2444,13 +2444,16 @@
 
       await loadInitialData();
 
-      setInterval(() => {
-        loadCounts().then(() => {
-          if (!state.loading) {
-            loadDeliveriesForActiveTab().catch(() => {});
-          }
-        }).catch(() => {});
-      }, 60000);
+      const refreshWhenVisible = () => {
+        if (document.hidden || state.loading) {
+          return;
+        }
+        // This function already refreshes counts and guards concurrent loads.
+        loadDeliveriesForActiveTab().catch(() => {});
+      };
+
+      setInterval(refreshWhenVisible, 60000);
+      document.addEventListener("visibilitychange", refreshWhenVisible);
     } catch (error) {
       const supabaseMessage = error?.details || error?.hint || error?.code || "";
       setDiagnosticsError(error, supabaseMessage);
