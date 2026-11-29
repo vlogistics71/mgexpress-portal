@@ -18,8 +18,42 @@
     @media(max-width:850px){.app-summary{grid-template-columns:minmax(0,1fr) auto auto}.summary-cell{display:none}.detail-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
     @media(max-width:720px){.heading{align-items:start;flex-direction:column}.heading h1{font-size:29px}.container{padding:25px 14px 55px}.topbar-inner{padding:16px 14px}.app-summary{padding:14px}.app-details{padding:0 14px 14px}.summary-name{font-size:17px}.badge{min-width:76px;padding:6px 9px}.detail-grid{grid-template-columns:1fr 1fr}.decision-message{width:100%;margin-left:0}.toolbar input{min-width:0;width:100%}}
   </style>
+  <link rel="stylesheet" href="/assets/css/vice-city-theme.css?v=20261129-shared-theme">
+  <link rel="stylesheet" href="/assets/css/dispatch-workspace-theme.css?v=20261129-driver-apps-v1">
+  <style id="mg-driver-applications-dark-glass">
+    body.mg-vice-driver{min-height:100vh;color:#fff8ff;background:linear-gradient(180deg,rgba(24,4,39,.14) 0%,rgba(24,4,39,.42) 240px,#17051f 420px),url("/assets/images/vice-city-dashboard-banner.png") center top/100% 340px no-repeat,#17051f;background-attachment:fixed}
+    body.mg-vice-driver .topbar{position:static;height:0;min-height:0;margin:0;padding:0;overflow:visible;background:transparent;border:0;box-shadow:none}
+    body.mg-vice-driver .topbar-inner{position:fixed;top:10px;right:12px;left:auto;z-index:1000;width:auto;min-height:0;margin:0;padding:0}
+    body.mg-vice-driver .brand,body.mg-vice-driver #staffEmail{display:none}
+    body.mg-vice-driver .container{width:min(1440px,100%);max-width:1440px;margin:0 auto;padding:68px clamp(14px,2vw,28px) 44px}
+    body.mg-vice-driver .heading h1,body.mg-vice-driver .heading .eyebrow{color:#fff8ff}
+    body.mg-vice-driver .subhead,body.mg-vice-driver .count{color:#f0d9ef}
+    body.mg-vice-driver .toolbar input{min-width:0;color:#fff8ff;background:rgba(28,7,48,.92);border:1px solid rgba(224,111,224,.72);border-radius:13px}
+    body.mg-vice-driver .toolbar input::placeholder{color:#e1c8e5;opacity:.88}
+    body.mg-vice-driver .filter{color:#fff8ff;background:rgba(42,9,63,.68);border:1px solid rgba(238,99,218,.7)}
+    body.mg-vice-driver .filter.active{color:#fff8ff;background:rgba(204,47,159,.24);border-color:rgba(238,99,218,.86)}
+    body.mg-vice-driver .btn,body.mg-vice-driver a.btn{color:#fff8ff;background:rgba(42,9,63,.82);background-image:none;border:1px solid rgba(238,99,218,.78);box-shadow:inset 0 1px rgba(255,255,255,.05),0 4px 14px rgba(7,1,18,.2);backdrop-filter:blur(8px)}
+    body.mg-vice-driver .btn:hover,body.mg-vice-driver a.btn:hover{background:rgba(58,14,80,.9);background-image:none}
+    body.mg-vice-driver .app-card,body.mg-vice-driver .app-card.status-approved,body.mg-vice-driver .app-card.status-denied,body.mg-vice-driver .app-card.status-hired,body.mg-vice-driver .app-card.status-pending{color:#fff8ff;background:linear-gradient(145deg,rgba(55,12,78,.78),rgba(25,6,43,.82));border:1px solid rgba(255,85,190,.68);box-shadow:0 10px 28px rgba(7,1,18,.24),inset 0 1px rgba(255,255,255,.04)}
+    body.mg-vice-driver .app-card.status-approved{border-color:rgba(76,203,151,.62)}
+    body.mg-vice-driver .app-card.status-denied{border-color:rgba(255,114,157,.68)}
+    body.mg-vice-driver .app-card.status-hired{border:1px solid rgba(76,203,151,.72)}
+    body.mg-vice-driver .app-summary,body.mg-vice-driver .app-summary:hover{color:#fff8ff;background:transparent}
+    body.mg-vice-driver .summary-name,body.mg-vice-driver .summary-cell,body.mg-vice-driver .summary-cell b{color:#fff8ff}
+    body.mg-vice-driver .summary-name small,body.mg-vice-driver .detail,body.mg-vice-driver .detail b,body.mg-vice-driver .chevron{color:#f0d9ef}
+    body.mg-vice-driver .details-inner,body.mg-vice-driver .decision-row{border-color:rgba(255,85,190,.42)}
+    body.mg-vice-driver .notes,body.mg-vice-driver .contact a,body.mg-vice-driver .hired-note,body.mg-vice-driver .invite-note{color:#fff8ff;background:rgba(42,9,63,.72);border:1px solid rgba(255,105,203,.5)}
+    body.mg-vice-driver .badge{border:1px solid rgba(238,99,218,.48)}
+    body.mg-vice-driver .badge.pending{color:#f0d9ef;background:rgba(91,27,103,.56)}
+    body.mg-vice-driver .badge.approved,body.mg-vice-driver .badge.hired{color:#c7ffe8;background:rgba(24,109,91,.38)}
+    body.mg-vice-driver .badge.denied{color:#ffd0df;background:rgba(153,35,75,.38)}
+    body.mg-vice-driver .decision-message{color:#e9cfe9}
+    body.mg-vice-driver .empty{color:#f0d9ef;background:transparent;border:1px dashed rgba(238,99,218,.62)}
+    body.mg-vice-driver .error{color:#ffe5ee;background:rgba(126,24,74,.55);border:1px solid rgba(255,114,157,.68)}
+    @media(max-width:720px){body.mg-vice-driver .topbar-inner{top:8px;right:9px}body.mg-vice-driver .container{padding:62px 12px 32px}}
+  </style>
 </head>
-<body>
+<body class="mg-vice-driver">
   <header class="topbar"><div class="topbar-inner"><div class="brand">MG <span>EXPRESS</span> DISPATCH</div><div id="staffEmail"></div></div></header>
   <main class="container">
     <section class="heading"><div><div class="eyebrow">Drivers</div><h1>Driver Applications</h1><p class="subhead">Review applicants, hire approved drivers, and send Driver Portal access.</p></div><a class="btn" href="/driver.html" style="text-decoration:none">← Driver Availability</a></section>
@@ -45,7 +79,7 @@
     function noteText(row){return String(row.notes||row.internal_notes||row.dispatch_notes||'')}
     function getLine(value,label){const line=value.split('\n').find(x=>x.toLowerCase().startsWith(label.toLowerCase()+':'));return line?line.slice(line.indexOf(':')+1).trim():''}
     function unpack(value,key){const part=text(value).split('||').find(x=>x.startsWith(key+'='));if(!part)return'';try{return decodeURIComponent(part.slice(key.length+1))}catch(_e){return part.slice(key.length+1)}}
-    function stripMarker(value){return text(value).split('||')[0].replace(MARKER,'').trim()}
+    function stripMarker(value){return text(value).split('||')[0].replace(MARKER,'').replace(/[A-Z]{1,2}=$/i,'').trim()}
     function isLegacyApplication(row){const created=new Date(row.created_at||0).getTime();const inactive=row.active===false||row.is_active===false||row.enabled===false;return created>=LEGACY_CUTOFF&&inactive&&text(row.email)&&(text(row.phone)||text(row.mobile_phone))&&text(row.vehicle_make_model)}
     function isApplication(row){return noteText(row).includes(MARKER)||text(row.vehicle_make_model).includes(MARKER)||text(row.service_area).includes(MARKER)||text(row.status).toLowerCase()==='applicant'||isLegacyApplication(row)}
     function isHired(row){return unpack(row.service_area,'H').toLowerCase()==='hired'}
