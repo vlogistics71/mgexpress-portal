@@ -1196,13 +1196,17 @@ function availabilityEditorFieldDescriptor(driver) {
 }
 
 function driverAreaValue(driver) {
-  return (
+  const rawArea =
     (hasDriverColumn("service_area") ? driver.service_area : "") ||
     (hasDriverColumn("current_area") ? driver.current_area : "") ||
     (hasDriverColumn("area") ? driver.area : "") ||
     (hasDriverColumn("city") ? driver.city : "") ||
-    ""
-  );
+    "";
+  return String(rawArea)
+    .split("||")[0]
+    .replace("[DRIVER_APPLICATION]", "")
+    .replace(/[A-Z]{1,2}=$/i, "")
+    .trim();
 }
 
 function driverNotesValue(driver) {
