@@ -8,7 +8,7 @@
 .modal{position:fixed;inset:0;background:rgba(10,20,16,.6);display:none;align-items:flex-start;justify-content:center;padding:20px;z-index:1000;overflow:auto}.modal.open{display:flex}.sheet{width:min(760px,100%);background:#fff;border-radius:20px;padding:22px;margin:auto}.sheet-head{display:flex;justify-content:space-between;gap:12px;align-items:center}.close{border:0;background:#eef4f1;border-radius:12px;width:44px;height:44px;font-size:24px}.grid{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:18px}.field{display:grid;gap:6px}.field.full{grid-column:1/-1}.field label{font-size:13px;font-weight:900}.field input,.field textarea{width:100%;border:1px solid #cad8d2;border-radius:11px;padding:12px;font:inherit}.field textarea{min-height:90px;resize:vertical}.actions{display:flex;justify-content:flex-end;gap:10px;margin-top:18px}.cancel{border:1px solid #cad8d2;background:#fff;border-radius:12px;padding:13px 17px;font-weight:900}.save{border:0;background:#087455;color:#fff;border-radius:12px;padding:13px 17px;font-weight:900}.msg{margin-top:12px;font-weight:800;font-size:14px}.serve-list{display:grid;gap:10px}.serve-row{border:1px solid #dfe8e4;border-radius:14px;padding:14px}.serve-row strong{font-size:17px}.serve-meta{color:#66736e;margin-top:5px;font-size:13px}@media(max-width:700px){.grid{grid-template-columns:1fr}.field.full{grid-column:auto}}
 </style>
   <link rel="stylesheet" href="/assets/css/vice-city-theme.css?v=20261121-sunset-theme-v2">
-<link rel="stylesheet" href="/assets/css/dispatch-workspace-theme.css?v=20261129-header-glass-v1">
+<link rel="stylesheet" href="/assets/css/dispatch-workspace-theme.css?v=20261129-workspace-glass-v2">
 <style id="mg-process-serves-header-and-glass-buttons">
   body.mg-process-serves-page.mg-dispatch-neon {
     background:
@@ -64,13 +64,21 @@
   body.mg-process-serves-page.mg-dispatch-neon input[type="submit"] {
     color:#fff8ff !important;
     -webkit-text-fill-color:#fff8ff !important;
-    background:linear-gradient(145deg,rgba(255,55,163,.20),rgba(132,54,195,.24)) !important;
-    border:1px solid rgba(241,116,219,.78) !important;
-    box-shadow:inset 0 1px rgba(255,255,255,.06),0 4px 14px rgba(7,1,18,.18) !important;
-    backdrop-filter:blur(6px);
+    background:rgba(42,9,63,.82) !important;
+    background-image:none !important;
+    border:1px solid rgba(238,99,218,.78) !important;
+    box-shadow:inset 0 1px rgba(255,255,255,.05),0 4px 14px rgba(7,1,18,.2) !important;
+    backdrop-filter:blur(8px);
   }
   body.mg-process-serves-page.mg-dispatch-neon button:not(.dispatch-menu-button):hover {
-    background:linear-gradient(145deg,rgba(255,55,163,.32),rgba(132,54,195,.34)) !important;
+    background:rgba(58,14,80,.9) !important;
+    background-image:none !important;
+  }
+  body.mg-process-serves-page.mg-dispatch-neon .tabs .tab.active {
+    color:#fff8ff !important;
+    background:rgba(204,47,159,.24) !important;
+    background-image:none !important;
+    border-color:rgba(238,99,218,.86) !important;
   }
   @media(max-width:720px) {
     body.mg-process-serves-page.mg-dispatch-neon > .topbar .topbar-inner {
