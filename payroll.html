@@ -544,6 +544,93 @@
   </style>
   <link rel="stylesheet" href="/assets/css/vice-city-theme.css?v=20261121-sunset-theme-v2">
   <link rel="stylesheet" href="/assets/css/dispatch-operations-theme.css?v=20261129-ops-glass-v1">
+<style id="payroll-compact-dashboard-cards">
+body.mg-vice-operations {
+  background:
+    linear-gradient(180deg,rgba(24,4,39,.06) 0%,rgba(24,4,39,.20) 210px,rgba(24,4,39,.48) 350px,#17051f 500px),
+    url("/assets/images/vice-city-dashboard-banner.png") center -42px / 100% 360px no-repeat,
+    #17051f !important;
+  background-attachment:fixed !important;
+}
+@media(max-width:720px) {
+  body.mg-vice-operations {
+    background:
+      linear-gradient(180deg,rgba(24,4,39,.06) 0%,rgba(24,4,39,.20) 210px,rgba(24,4,39,.48) 350px,#17051f 500px),
+      url("/assets/images/vice-city-dashboard-banner.png") center -42px / 100% 360px no-repeat,
+      #17051f !important;
+    background-attachment:scroll !important;
+  }
+}
+
+body.mg-vice-operations .stats {
+  display:grid !important;
+  grid-template-columns:repeat(4,minmax(0,1fr)) !important;
+  gap:7px !important;
+  margin:10px 0 12px !important;
+}
+body.mg-vice-operations .stats > .stat-card {
+  min-width:0 !important;
+  min-height:76px !important;
+  padding:8px 5px !important;
+  display:flex !important;
+  flex-direction:column !important;
+  align-items:center !important;
+  justify-content:center !important;
+  gap:4px !important;
+  text-align:center !important;
+  background:linear-gradient(145deg,rgba(55,12,78,.84),rgba(25,6,43,.9)) !important;
+  border:1px solid rgba(255,85,190,.68) !important;
+  border-radius:15px !important;
+  box-shadow:0 7px 18px rgba(7,1,18,.22),inset 0 1px rgba(255,255,255,.04) !important;
+}
+body.mg-vice-operations .stats > .stat-card:nth-child(4n + 2) {
+  background:linear-gradient(145deg,rgba(75,30,26,.78),rgba(31,8,49,.9)) !important;
+  border-color:rgba(255,150,63,.78) !important;
+}
+body.mg-vice-operations .stats > .stat-card:nth-child(4n + 3) {
+  background:linear-gradient(145deg,rgba(57,20,91,.8),rgba(28,7,48,.92)) !important;
+  border-color:rgba(177,83,239,.76) !important;
+}
+body.mg-vice-operations .stats > .stat-card:nth-child(4n + 4) {
+  background:linear-gradient(145deg,rgba(81,18,55,.78),rgba(30,7,47,.92)) !important;
+  border-color:rgba(255,100,119,.72) !important;
+}
+body.mg-vice-operations .stat-number {
+  order:2 !important;
+  color:#fff8ff !important;
+  font-size:clamp(21px,5.8vw,28px) !important;
+  line-height:1 !important;
+  margin:0 !important;
+  font-weight:900 !important;
+  text-align:center !important;
+}
+body.mg-vice-operations .stat-label {
+  order:1 !important;
+  color:#fff8ff !important;
+  font-size:clamp(8px,2.4vw,11px) !important;
+  line-height:1.12 !important;
+  margin:0 !important;
+  text-align:center !important;
+  overflow-wrap:anywhere !important;
+}
+@media(max-width:400px) {
+  body.mg-vice-operations .stats {gap:5px !important}
+  body.mg-vice-operations .stats > .stat-card {min-height:72px !important;padding:7px 3px !important}
+  body.mg-vice-operations .stat-label {font-size:8px !important}
+  body.mg-vice-operations .stat-number {font-size:21px !important}
+}
+
+body.mg-vice-operations .driver-list {
+  min-height:0 !important;height:auto !important;align-content:start !important;
+  padding:0 !important;background:transparent !important;
+}
+body.mg-vice-operations .driver-list .empty {
+  min-height:84px !important;height:auto !important;margin:0 !important;
+  display:grid !important;place-content:center !important;text-align:center !important;
+  color:#ead9ef !important;background:linear-gradient(145deg,rgba(48,10,69,.82),rgba(24,5,42,.9)) !important;
+  border:1px solid rgba(255,85,190,.52) !important;border-radius:16px !important;
+}
+</style>
 </head>
 
 <body class="mg-vice-operations">
