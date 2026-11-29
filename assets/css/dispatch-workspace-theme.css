@@ -16,9 +16,29 @@
     color:#fff8ff !important; border-bottom:2px solid rgba(255,54,166,.88) !important;
     box-shadow:0 8px 28px rgba(14,2,28,.18) !important; backdrop-filter:blur(7px);
   }
-  body.mg-vice-process .topbar-inner, body.mg-vice-customer .topbar-inner, body.mg-vice-driver .topbar-inner {
-    width:min(1440px,100%) !important; min-height:48px !important; margin:auto !important;
+  body.mg-vice-process .topbar, body.mg-vice-customer .topbar, body.mg-vice-driver .topbar {
+    position:static !important; height:0 !important; min-height:0 !important;
+    margin:0 !important; padding:0 !important; overflow:visible !important;
+    background:transparent !important; border:0 !important; box-shadow:none !important;
   }
+  body.mg-vice-process .topbar-inner, body.mg-vice-customer .topbar-inner, body.mg-vice-driver .topbar-inner {
+    position:fixed !important; top:10px !important; right:12px !important; left:auto !important;
+    z-index:1000 !important; width:auto !important; min-height:0 !important;
+    margin:0 !important; padding:0 !important;
+  }
+  body.mg-vice-process .brand, body.mg-vice-customer .brand, body.mg-vice-driver .brand,
+  body.mg-vice-process .staff-email, body.mg-vice-customer .staff-email, body.mg-vice-driver .staff-email {
+    display:none !important;
+  }
+  body.mg-vice-process .dispatch-menu-button, body.mg-vice-customer .dispatch-menu-button,
+  body.mg-vice-driver .dispatch-menu-button {
+    display:inline-flex !important; width:48px !important; height:48px !important;
+    align-items:center !important; justify-content:center !important; color:#fff8ff !important;
+    background:rgba(36,8,56,.82) !important; border:1px solid rgba(255,88,188,.78) !important;
+    box-shadow:0 6px 18px rgba(9,1,19,.25) !important; backdrop-filter:blur(8px);
+  }
+  body.mg-vice-driver .container { padding-top:66px !important; }
+
   body.mg-vice-process .brand, body.mg-vice-customer .brand, body.mg-vice-driver .brand,
   body.mg-vice-process .brand span, body.mg-vice-customer .brand span, body.mg-vice-driver .brand span {
     background:linear-gradient(95deg,#ff9f44 0%,#ff3c9b 48%,#a354f0 100%) !important;
@@ -117,7 +137,7 @@
   body.mg-vice-process .empty, body.mg-vice-customer .empty, body.mg-vice-driver .empty {
     color:#f0d9ef !important;
   }
-  body.mg-vice-process .empty { background:transparent !important; }
+  body.mg-vice-process .empty, body.mg-vice-driver .empty {\n    background:transparent !important; border:1px dashed rgba(238,99,218,.62) !important;\n  }
   body.mg-vice-process .msg, body.mg-vice-customer .message, body.mg-vice-driver .error-banner {
     color:#fff8ff !important; background:rgba(126,24,74,.68) !important;
     border-color:rgba(255,114,157,.75) !important;
