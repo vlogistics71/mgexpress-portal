@@ -126,3 +126,113 @@ body.mg-vice-operations .modal-heading,body.mg-vice-operations .modal-actions {b
   body.mg-vice-operations > .topbar,body.mg-vice-operations .dispatch-menu-button {display:none!important}
   body.mg-vice-operations > main.container {padding:0!important}
 }
+
+/* Settings, team access, and inbound call records reuse the same glass surfaces. */
+body.mg-vice-operations .panel,body.mg-vice-operations .team-list,
+body.mg-vice-operations .team-list .member,body.mg-vice-operations .row,
+body.mg-vice-operations .role-note,body.mg-vice-operations .access-denied,
+body.mg-vice-operations .cards > .card,body.mg-vice-operations .controls,
+body.mg-vice-operations .stats > .stat {
+  color:#fff8ff!important;
+  background:linear-gradient(145deg,rgba(48,10,69,.84),rgba(24,5,42,.88))!important;
+  border:1px solid rgba(255,85,190,.68)!important;border-radius:16px!important;
+  box-shadow:0 10px 26px rgba(7,1,18,.25),inset 0 1px rgba(255,255,255,.04)!important;
+  backdrop-filter:blur(8px)
+}
+body.mg-vice-operations .team-list .member-email,body.mg-vice-operations .member-meta,
+body.mg-vice-operations .hint,body.mg-vice-operations .role-note,
+body.mg-vice-operations .call-date,body.mg-vice-operations .meta,
+body.mg-vice-operations .intro,body.mg-vice-operations .small {color:#e9d8ee!important}
+body.mg-vice-operations .security-status,body.mg-vice-operations .badge {
+ color:#e7fff6!important;background:rgba(24,109,91,.42)!important;
+ border:1px solid rgba(74,213,171,.55)!important;border-radius:999px!important
+}
+body.mg-vice-operations .member-role,body.mg-vice-operations .role-select,
+body.mg-vice-operations .call .tag,body.mg-vice-operations .tag {
+ color:#fff8ff!important;background:rgba(42,9,63,.8)!important;
+ border:1px solid rgba(238,99,218,.55)!important;border-radius:999px!important
+}
+body.mg-vice-operations .notice.error,body.mg-vice-operations .small.danger,
+body.mg-vice-operations .tag.needs {
+ color:#ffe5ef!important;background:rgba(126,24,74,.42)!important;
+ border-color:rgba(255,114,157,.58)!important
+}
+body.mg-vice-operations .value,body.mg-vice-operations .member-name,
+body.mg-vice-operations .phone,body.mg-vice-operations .card-head,
+body.mg-vice-operations .card-top,body.mg-vice-operations .call-status {
+ color:#fff8ff!important
+}
+body.mg-vice-operations .row,body.mg-vice-operations .member {border-color:rgba(255,85,190,.34)!important}
+body.mg-vice-operations .home-link,body.mg-vice-operations .team-list a {
+ color:#f6dff0!important;background:rgba(42,9,63,.78)!important;
+ border:1px solid rgba(238,99,218,.68)!important;border-radius:12px!important
+}
+body.mg-vice-operations > header:not(.topbar) {
+ position:static!important;height:0!important;min-height:0!important;margin:0!important;padding:0!important;
+ overflow:visible!important;background:transparent!important;border:0!important;box-shadow:none!important
+}
+body.mg-vice-operations > main:not(.container) {
+ width:min(1440px,100%)!important;max-width:1440px!important;margin:0 auto!important;
+ padding:62px clamp(12px,2vw,28px) 30px!important;color:#fff8ff!important
+}
+body.mg-vice-operations .cards > .card.empty {
+ color:#f0d9ef!important;background:rgba(35,8,54,.56)!important;
+ border:1px dashed rgba(238,99,218,.55)!important
+}
+
+/* Dark glass treatment for the mobile delivery details sheet and its step controls. */
+body.mg-deliveries-page #deliveryDetailsModal .delivery-details-panel {
+ color:#fff8ff!important;background:linear-gradient(145deg,rgba(48,10,69,.98),rgba(24,5,42,.99))!important;
+ border-color:rgba(255,67,179,.78)!important
+}
+body.mg-deliveries-page #deliveryDetailsModal .mg-details-steps,
+body.mg-deliveries-page #deliveryDetailsModal .mg-details-step-footer {
+ color:#fff8ff!important;background:rgba(28,7,48,.97)!important;
+ border-color:rgba(255,85,190,.48)!important
+}
+body.mg-deliveries-page #deliveryDetailsModal .mg-details-step-title strong,
+body.mg-deliveries-page #deliveryDetailsModal .mg-details-step-title span {color:#f0d9ef!important}
+body.mg-deliveries-page #deliveryDetailsModal .mg-details-nav button,
+body.mg-deliveries-page #deliveryDetailsModal .mg-details-step-footer button {
+ color:#fff8ff!important;background:rgba(42,9,63,.84)!important;
+ border:1px solid rgba(238,99,218,.72)!important;border-radius:11px!important;
+ box-shadow:inset 0 1px rgba(255,255,255,.05)!important
+}
+body.mg-deliveries-page #deliveryDetailsModal .mg-details-nav button[aria-current="step"],
+body.mg-deliveries-page #deliveryDetailsModal .mg-details-step-footer .mg-details-next {
+ color:#fff8ff!important;background:rgba(195,47,159,.34)!important;
+ border-color:rgba(255,220,247,.78)!important
+}
+body.mg-deliveries-page #deliveryDetailsModal .delivery-details-body {
+ color:#fff8ff!important;background:#190625!important
+}
+body.mg-deliveries-page #deliveryDetailsModal .delivery-details-body .details-card,
+body.mg-deliveries-page #deliveryDetailsModal .delivery-details-body .details-summary {
+ color:#fff8ff!important;background:linear-gradient(145deg,rgba(42,9,63,.78),rgba(25,6,43,.86))!important;
+ border-color:rgba(255,85,190,.55)!important
+}
+body.mg-deliveries-page #deliveryDetailsModal .delivery-details-body .details-card h4,
+body.mg-deliveries-page #deliveryDetailsModal .delivery-details-body .details-kv span,
+body.mg-deliveries-page #deliveryDetailsModal .delivery-details-body .ios-customer-name,
+body.mg-deliveries-page #deliveryDetailsModal .delivery-details-body .ios-stop-address,
+body.mg-deliveries-page #deliveryDetailsModal .delivery-details-body .ios-stop-time {
+ color:#fff8ff!important
+}
+body.mg-deliveries-page #deliveryDetailsModal .delivery-details-body .details-kv strong,
+body.mg-deliveries-page #deliveryDetailsModal .delivery-details-body .ios-eyebrow,
+body.mg-deliveries-page #deliveryDetailsModal .delivery-details-body .ios-price-label,
+body.mg-deliveries-page #deliveryDetailsModal .delivery-details-body .ios-payment-line {
+ color:#e9d8ee!important
+}
+body.mg-deliveries-page #deliveryDetailsModal .ios-review-alert,
+body.mg-deliveries-page #deliveryDetailsModal .sheet-note {
+ color:#ffe6b8!important;background:rgba(112,70,26,.4)!important;
+ border:1px solid rgba(255,177,91,.54)!important;border-radius:12px!important
+}
+body.mg-deliveries-page #deliveryDetailsModal .delivery-details-body .details-kv,
+body.mg-deliveries-page #deliveryDetailsModal .delivery-details-body .ios-contact-row {
+ border-color:rgba(255,85,190,.35)!important
+}
+body.mg-deliveries-page #deliveryDetailsModal .delivery-details-body .ios-more-details summary {
+ color:#ffb8e2!important
+}
