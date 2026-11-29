@@ -15,149 +15,85 @@
     return KNOWN_ROUTES.has(cleanPath) ? PORTAL_BASE + cleanPath : "";
   }
 
-  const pages = [
-    { href: routeUrl("/dashboard.html"), label: "Dashboard", icon: "🏠" },
-    { href: routeUrl("/deliveries.html"), label: "Deliveries", icon: "📋" },
-    { href: routeUrl("/inbound-calls.html"), label: "Incoming Calls", icon: "📞" },
-    { href: routeUrl("/process-serves.html"), label: "Process Serves", icon: "⚖️" },
-    { href: routeUrl("/customer.html"), label: "Customers", icon: "👥" },
-    { href: routeUrl("/driver.html"), label: "Drivers", icon: "🚚" },
-    { href: routeUrl("/driver-onboarding.html"), label: "Driver Onboarding", icon: "🪪" },
-    { href: routeUrl("/payroll.html"), label: "Payroll", icon: "💵" },
-    { href: routeUrl("/invoices.html"), label: "Invoices", icon: "🧾" },
-    { href: routeUrl("/Reports.html"), label: "Reports", icon: "📊" },
-    { href: routeUrl("/history.html"), label: "Job History", icon: "📚" },
-    { href: routeUrl("/team.html"), label: "Team Management", icon: "👤" },
-    { href: routeUrl("/settings.html"), label: "Settings", icon: "⚙️" }
+  const pageGroups = [
+    { label: "Dispatch", pages: [
+      { href: routeUrl("/dashboard.html"), label: "Dashboard", icon: '<svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>' },
+      { href: routeUrl("/deliveries.html"), label: "Deliveries", icon: '<svg viewBox="0 0 24 24"><path d="M3 6h11v11H3zM14 10h4l3 3v4h-7z"/><circle cx="7.5" cy="19" r="1.5"/><circle cx="18" cy="19" r="1.5"/></svg>' },
+      { href: routeUrl("/inbound-calls.html"), label: "Incoming Calls", icon: '<svg viewBox="0 0 24 24"><path d="M5 4h3l2 5-2 2a15 15 0 0 0 5 5l2-2 5 2v3a2 2 0 0 1-2 2C10 20 4 14 3 6a2 2 0 0 1 2-2z"/></svg>' },
+      { href: routeUrl("/process-serves.html"), label: "Process Serves", icon: '<svg viewBox="0 0 24 24"><path d="M6 3h9l4 4v5M15 3v5h5M6 3v18h7"/><path d="m15 16 4-4 2 2-4 4-3 1z"/></svg>' },
+      { href: routeUrl("/history.html"), label: "Job History", icon: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>' }
+    ]},
+    { label: "People", pages: [
+      { href: routeUrl("/customer.html"), label: "Customers", icon: '<svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3"/><circle cx="17" cy="9" r="2.5"/><path d="M3 20v-1a6 6 0 0 1 12 0v1zM15 15a5 5 0 0 1 6 5"/></svg>' },
+      { href: routeUrl("/driver.html"), label: "Drivers", icon: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3"/><path d="M5 7l4 3M19 7l-4 3M8 19l2-4M16 19l-2-4"/></svg>' },
+      { href: routeUrl("/driver-onboarding.html"), label: "Driver Onboarding", icon: '<svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="17" rx="2"/><circle cx="10" cy="10" r="2"/><path d="M7 16c.7-2 5.3-2 6 0M16 9h2M16 13h2M16 17h2"/></svg>' },
+      { href: routeUrl("/team.html"), label: "Team Management", icon: '<svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3"/><circle cx="17" cy="9" r="2.5"/><path d="M3 20v-1a6 6 0 0 1 12 0v1zM15 15a5 5 0 0 1 6 5M18 3v4M16 5h4"/></svg>' }
+    ]},
+    { label: "Finance", pages: [
+      { href: routeUrl("/payroll.html"), label: "Payroll", icon: '<svg viewBox="0 0 24 24"><ellipse cx="8" cy="7" rx="5" ry="2.5"/><path d="M3 7v4c0 1.4 2.2 2.5 5 2.5M3 11v4c0 1.4 2.2 2.5 5 2.5M13 9.5c.8-.6 2-.9 3.5-.9 2.8 0 5 1.1 5 2.5s-2.2 2.5-5 2.5c-1.5 0-2.7-.3-3.5-.9zM13 13.5c.8.6 2 .9 3.5.9 2.8 0 5-1.1 5-2.5M13 17.5c.8.6 2 .9 3.5.9 2.8 0 5-1.1 5-2.5"/></svg>' },
+      { href: routeUrl("/invoices.html"), label: "Invoices", icon: '<svg viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6zM15 3v5h5M9 13h7M9 17h4"/></svg>' },
+      { href: routeUrl("/Reports.html"), label: "Reports", icon: '<svg viewBox="0 0 24 24"><path d="M4 20V12h4v8zM10 20V7h4v13zM16 20V3h4v17z"/></svg>' }
+    ]},
+    { label: "Account", pages: [
+      { href: routeUrl("/settings.html"), label: "Settings", icon: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="m19 13.5 2 1.2-2 3.5-2.2-1a8 8 0 0 1-2 1.2L14.5 21h-4L10 18.4a8 8 0 0 1-2-1.2l-2.2 1-2-3.5 2-1.2a8 8 0 0 1 0-2.3l-2-1.2 2-3.5L8 7.5a8 8 0 0 1 2-1.2L10.5 4h4l.5 2.3a8 8 0 0 1 2 1.2l2.2-1 2 3.5-2 1.2a8 8 0 0 1 0 2.3z"/></svg>' }
+    ]}
   ];
 
   const style = document.createElement("style");
   style.textContent = `
-    body.dispatch-menu-open { overflow: hidden !important; }
-    .dispatch-menu-overlay { position:fixed; inset:0; z-index:998; background:rgba(10,20,16,.58); opacity:0; visibility:hidden; transition:opacity .22s ease,visibility .22s ease; }
+    body.dispatch-menu-open { overflow:hidden !important; }
+    .dispatch-menu-overlay { position:fixed; inset:0; z-index:998; background:rgba(9,2,18,.7); opacity:0; visibility:hidden; transition:opacity .22s ease,visibility .22s ease; backdrop-filter:blur(3px); }
     .dispatch-menu-overlay.open { opacity:1; visibility:visible; }
-    .dispatch-side-menu { position:fixed; top:0; right:0; z-index:999; width:min(88vw,440px); height:100dvh; display:flex; flex-direction:column; background:#fff; color:#17221e; box-shadow:-15px 0 45px rgba(0,0,0,.2); transform:translateX(105%); transition:transform .24s ease; overflow:hidden; }
+    .dispatch-side-menu { position:fixed; top:0; right:0; z-index:999; width:min(88vw,440px); height:100dvh; display:flex; flex-direction:column; background:#190625; color:#fff8ff; box-shadow:-15px 0 45px rgba(0,0,0,.42); transform:translateX(105%); transition:transform .24s ease; overflow:hidden; border-left:1px solid #9c38b6; }
     .dispatch-side-menu.open { transform:translateX(0); }
-    .dispatch-menu-header { position:relative; padding:28px 82px 27px 28px; background:#064f3b; color:#fff; }
-    .dispatch-menu-brand { font-size:29px; font-weight:900; line-height:1.08; }
-    .dispatch-menu-brand > span:not(.dispatch-menu-desktop-title) { color:#ff665c; }
-    .dispatch-menu-subtitle { margin-top:7px; font-size:14px; opacity:.82; overflow-wrap:anywhere; }
-    .dispatch-menu-close { position:absolute; top:24px; right:24px; width:56px; height:56px; border:0; border-radius:16px; background:#fff; color:#064f3b; font-size:30px; font-weight:900; cursor:pointer; }
-    .dispatch-menu-links { flex:1; overflow-y:auto; padding:18px 18px 25px; background:#fff; }
-    .dispatch-menu-link { display:flex; align-items:center; gap:18px; min-height:70px; margin-bottom:5px; padding:14px 18px; border-radius:17px; color:#17221e; text-decoration:none; font-size:19px; font-weight:900; transition:background .2s ease; }
-    .dispatch-menu-link:hover,.dispatch-menu-link:active { background:#f2f7f5; }
-    .dispatch-menu-link.active { background:#e7f5ef; color:#087455; }
-    .dispatch-menu-icon { width:34px; flex:0 0 34px; text-align:center; font-size:27px; }
-    .dispatch-menu-footer { padding:18px; border-top:1px solid #dfe8e4; background:#fff; }
-    .dispatch-menu-signout { width:100%; min-height:55px; border:0; border-radius:15px; background:#fff0f0; color:#9b2929; font-size:17px; font-weight:900; cursor:pointer; }
-    .dispatch-menu-button { width:62px; height:62px; display:inline-flex; align-items:center; justify-content:center; border:0; border-radius:17px; background:#fff; color:#064f3b; font-size:34px; cursor:pointer; box-shadow:0 4px 16px rgba(0,0,0,.08); }
+    .dispatch-menu-header { position:relative; flex:0 0 auto; min-height:105px; display:flex; align-items:center; justify-content:center; padding:16px 70px 16px 16px; background:linear-gradient(90deg,rgba(20,4,33,.28),rgba(44,7,51,.3)),url("/assets/images/vice-city-dashboard-banner.png") center 48%/cover no-repeat; border-bottom:3px solid #ff35a5; color:#fff; }
+    .dispatch-menu-brand { font-size:24px; font-weight:900; line-height:1.1; text-align:center; letter-spacing:.04em; }
+    .dispatch-menu-close { position:absolute; top:50%; right:14px; transform:translateY(-50%); width:46px; height:46px; border:1px solid #ff59b9; border-radius:13px; background:rgba(36,7,51,.86); color:#fff; font-size:27px; font-weight:800; cursor:pointer; }
+    .dispatch-menu-links { flex:1 1 auto; min-height:0; overflow-y:auto; padding:12px 14px 16px; background:linear-gradient(180deg,#1a0625,#17051f); overscroll-behavior:contain; -webkit-overflow-scrolling:touch; }
+    .dispatch-menu-group { margin:2px 0 16px; }
+    .dispatch-menu-group-title { display:flex; align-items:center; gap:9px; margin:0 2px 9px; color:#ff62bc; font-size:13px; line-height:1; font-weight:900; letter-spacing:.08em; text-transform:uppercase; }
+    .dispatch-menu-group-title:after { content:""; height:1px; flex:1; background:linear-gradient(90deg,rgba(255,54,166,.9),rgba(255,150,63,.7)); }
+    .dispatch-menu-group-links { display:grid; grid-template-columns:1fr; gap:7px; }
+    .dispatch-menu-link { min-width:0; min-height:54px; display:flex; align-items:center; gap:11px; padding:9px 12px; border:1px solid rgba(200,89,219,.55); border-radius:13px; background:linear-gradient(145deg,#321044,#230a37); color:#fff8ff; text-decoration:none; font-size:15px; line-height:1.16; font-weight:800; overflow-wrap:anywhere; transition:filter .18s ease,transform .18s ease; }
+    .dispatch-menu-link:nth-child(4n+2) { border-color:#ff963f; }
+    .dispatch-menu-link:nth-child(4n+3) { border-color:#b653ef; }
+    .dispatch-menu-link:nth-child(4n) { border-color:#ff6477; }
+    .dispatch-menu-link:hover,.dispatch-menu-link:active { filter:brightness(1.17); transform:translateY(-1px); }
+    .dispatch-menu-link.active { background:linear-gradient(145deg,#472053,#2b103e); box-shadow:inset 0 0 0 1px rgba(255,95,190,.22),0 5px 14px rgba(8,0,23,.22); }
+    .dispatch-menu-icon { width:27px; height:27px; flex:0 0 27px; display:inline-flex; align-items:center; justify-content:center; color:#ff70c2; }
+    .dispatch-menu-icon svg { display:block; width:25px; height:25px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
+    .dispatch-menu-link:nth-child(4n+2) .dispatch-menu-icon { color:#ffad50; }
+    .dispatch-menu-link:nth-child(4n+3) .dispatch-menu-icon { color:#c373ff; }
+    .dispatch-menu-link:nth-child(4n) .dispatch-menu-icon { color:#ff6e9b; }
+    .dispatch-menu-footer { flex:0 0 auto; padding:12px 14px max(13px,env(safe-area-inset-bottom)); border-top:1px solid rgba(239,74,205,.42); background:#190625; }
+    .dispatch-menu-signout { width:100%; min-height:48px; border:1px solid rgba(200,89,219,.6); border-radius:13px; background:linear-gradient(145deg,#321044,#230a37); color:#fff8ff; font-size:15px; font-weight:800; cursor:pointer; }
+    .dispatch-menu-button { width:62px; height:62px; display:inline-flex; align-items:center; justify-content:center; border:1px solid #ff79bd; border-radius:17px; background:rgba(32,8,47,.9); color:#fff; font-size:34px; cursor:pointer; box-shadow:0 4px 16px rgba(0,0,0,.2); }
     .dispatch-menu-floating { position:fixed !important; top:15px !important; right:15px !important; z-index:997 !important; }
-
-    /* Compact, one-screen mobile command menu; desktop navigation stays unchanged. */
-    @media (max-width: 720px) {
-      .dispatch-side-menu {
-        width: min(92vw, 390px);
-        max-width: 100vw;
-        height: 100dvh;
-        border-radius: 18px 0 0 18px;
-      }
-      .dispatch-menu-header {
-        flex: 0 0 auto;
-        min-height: 75px;
-        padding: 17px 61px 14px 16px;
-      }
-      .dispatch-menu-brand {
-        font-size: 20px;
-        line-height: 1.1;
-        white-space: nowrap;
-        letter-spacing: -.02em;
-      }
-      .dispatch-menu-desktop-title { display: none; }
-      .dispatch-menu-subtitle {
-        font-size: 11px;
-        line-height: 1.25;
-        margin-top: 6px;
-        max-height: 2.5em;
-        overflow: hidden;
-        overflow-wrap: anywhere;
-      }
-      .dispatch-menu-close {
-        top: 15px;
-        right: 14px;
-        width: 45px;
-        height: 45px;
-        border-radius: 12px;
-        font-size: 26px;
-      }
-      .dispatch-menu-links {
-        flex: 1 1 auto;
-        min-height: 0;
-        display: grid;
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-        grid-auto-rows: minmax(56px, auto);
-        align-content: start;
-        gap: 7px;
-        padding: 11px 12px;
-        overflow-y: auto;
-        overscroll-behavior: contain;
-        -webkit-overflow-scrolling: touch;
-        background: #f6f9f7;
-      }
-      .dispatch-menu-link {
-        min-width: 0;
-        min-height: 56px;
-        margin: 0;
-        padding: 8px 9px;
-        display: flex;
-        gap: 7px;
-        align-items: center;
-        justify-content: flex-start;
-        border: 1px solid #e0eae5;
-        border-radius: 12px;
-        background: white;
-        color: #223b30;
-        font-size: 13px;
-        line-height: 1.17;
-        font-weight: 800;
-        overflow-wrap: anywhere;
-        box-shadow: 0 2px 8px rgba(6, 79, 59, .025);
-      }
-      .dispatch-menu-link.active {
-        border-color: #c9e7d9;
-        background: #e7f5ef;
-        color: #087455;
-      }
-      .dispatch-menu-icon {
-        width: 24px;
-        flex: 0 0 24px;
-        text-align: center;
-        font-size: 21px;
-        line-height: 1.15;
-      }
-      .dispatch-menu-footer {
-        flex: 0 0 auto;
-        padding: 10px 12px max(11px, env(safe-area-inset-bottom));
-      }
-      .dispatch-menu-signout {
-        min-height: 46px;
-        border-radius: 12px;
-        font-size: 14px;
-      }
+    @media(max-width:720px){
+      .dispatch-side-menu{width:min(94vw,430px);max-width:100vw;height:100dvh;border-radius:18px 0 0 18px}
+      .dispatch-menu-header{min-height:91px;padding:12px 61px 12px 12px;background-position:center 44%}
+      .dispatch-menu-brand{font-size:21px;letter-spacing:.045em}
+      .dispatch-menu-links{padding:11px 12px 14px}
+      .dispatch-menu-group{margin:2px 0 13px}
+      .dispatch-menu-group-title{font-size:11px;margin-bottom:7px}
+      .dispatch-menu-group-links{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+      .dispatch-menu-link{min-height:52px;padding:7px 8px;gap:7px;border-radius:12px;font-size:12px}
+      .dispatch-menu-icon{width:22px;height:22px;flex-basis:22px}
+      .dispatch-menu-icon svg{width:21px;height:21px}
+      .dispatch-menu-footer{padding:9px 12px max(10px,env(safe-area-inset-bottom))}
+      .dispatch-menu-signout{min-height:44px;font-size:14px}
     }
-    @media (max-width: 360px) {
-      .dispatch-menu-links { gap: 6px; padding: 9px; }
-      .dispatch-menu-link { font-size: 12px; padding: 7px; gap: 5px; }
-      .dispatch-menu-icon { width: 21px; flex-basis: 21px; font-size: 19px; }
-      .dispatch-menu-brand { font-size: 18px; }
+    @media(max-width:360px){
+      .dispatch-menu-group-links{gap:5px}
+      .dispatch-menu-link{min-height:49px;padding:6px;font-size:11px;gap:5px}
+      .dispatch-menu-icon{width:20px;height:20px;flex-basis:20px}
+      .dispatch-menu-icon svg{width:19px;height:19px}
     }
-    @media (max-width: 720px) and (max-height: 600px) {
-      /* On very short/landscape displays, allow only the menu tiles to scroll. */
-      .dispatch-menu-header { min-height: 60px; padding-top: 10px; padding-bottom: 9px; }
-      .dispatch-menu-close { top: 9px; width: 42px; height: 42px; }
-      .dispatch-menu-links { grid-auto-rows: minmax(49px, auto); gap: 5px; }
-      .dispatch-menu-link { min-height: 49px; padding: 6px 8px; }
-      .dispatch-menu-footer { padding-top: 7px; padding-bottom: max(7px, env(safe-area-inset-bottom)); }
-      .dispatch-menu-signout { min-height: 42px; }
+    @media(max-width:720px) and (max-height:600px){
+      .dispatch-menu-header{min-height:64px;padding-top:8px;padding-bottom:8px}
+      .dispatch-menu-link{min-height:45px}
+      .dispatch-menu-footer{padding-top:7px;padding-bottom:max(7px,env(safe-area-inset-bottom))}
+      .dispatch-menu-signout{min-height:40px}
     }
   `;
   document.head.appendChild(style);
@@ -306,6 +242,49 @@
       }
     `;
     document.head.appendChild(neonTheme);
+    const menuPolish = document.createElement("style");
+    menuPolish.textContent = `
+      body.mg-dispatch-neon .dispatch-side-menu { background:#190625 !important; color:#fff8ff !important; border-left:1px solid #b642c1 !important; }
+      body.mg-dispatch-neon .dispatch-menu-header { min-height:105px !important; display:flex !important; align-items:center !important; justify-content:center !important; padding:14px 66px 14px 14px !important; background:linear-gradient(90deg,rgba(20,4,33,.25),rgba(44,7,51,.25)),url("/assets/images/vice-city-dashboard-banner.png") center 45%/cover no-repeat !important; border-bottom:3px solid #ff35a5 !important; }
+      body.mg-dispatch-neon .dispatch-menu-brand { display:block !important; color:#fff !important; -webkit-text-fill-color:#fff !important; font-size:24px !important; text-align:center !important; letter-spacing:.04em !important; text-shadow:0 2px 12px rgba(20,4,33,.9) !important; }
+      body.mg-dispatch-neon .dispatch-menu-close { top:50% !important; right:13px !important; transform:translateY(-50%) !important; background:rgba(36,7,51,.9) !important; border:1px solid #ff59b9 !important; color:#fff !important; }
+      body.mg-dispatch-neon .dispatch-menu-links { display:block !important; padding:12px 14px 15px !important; background:linear-gradient(180deg,#1a0625,#17051f) !important; }
+      body.mg-dispatch-neon .dispatch-menu-group { margin:2px 0 14px !important; }
+      body.mg-dispatch-neon .dispatch-menu-group-title { display:flex !important; color:#ff62bc !important; font-size:13px !important; margin:0 2px 8px !important; }
+      body.mg-dispatch-neon .dispatch-menu-group-title:after { content:"" !important; display:block !important; height:1px !important; flex:1 !important; background:linear-gradient(90deg,#ff36a6,#ff963f) !important; }
+      body.mg-dispatch-neon .dispatch-menu-group-links { display:grid !important; grid-template-columns:1fr !important; gap:7px !important; }
+      body.mg-dispatch-neon .dispatch-menu-link { min-height:54px !important; display:flex !important; align-items:center !important; gap:11px !important; padding:9px 12px !important; border-radius:13px !important; background:linear-gradient(145deg,#321044,#230a37) !important; color:#fff8ff !important; font-size:15px !important; }
+      body.mg-dispatch-neon .dispatch-menu-icon { width:27px !important; height:27px !important; flex-basis:27px !important; color:#ff70c2 !important; }
+      body.mg-dispatch-neon .dispatch-menu-icon svg { width:25px !important; height:25px !important; fill:none !important; stroke:currentColor !important; stroke-width:1.8 !important; }
+      body.mg-dispatch-neon .dispatch-menu-footer { padding:12px 14px max(13px,env(safe-area-inset-bottom)) !important; border-color:rgba(239,74,205,.42) !important; background:#190625 !important; }
+      body.mg-dispatch-neon .dispatch-menu-signout { min-height:48px !important; border:1px solid rgba(200,89,219,.6) !important; border-radius:13px !important; background:linear-gradient(145deg,#321044,#230a37) !important; color:#fff8ff !important; }
+      body.mg-dispatch-neon .dispatch-menu-button { background:rgba(32,8,47,.9) !important; color:#fff !important; }
+      @media(max-width:720px) {
+        body.mg-dispatch-neon .dispatch-menu-header { min-height:91px !important; padding:11px 60px 11px 12px !important; }
+        body.mg-dispatch-neon .dispatch-menu-brand { font-size:21px !important; }
+        body.mg-dispatch-neon .dispatch-menu-links { padding:11px 12px 14px !important; }
+        body.mg-dispatch-neon .dispatch-menu-group { margin-bottom:13px !important; }
+        body.mg-dispatch-neon .dispatch-menu-group-title { font-size:11px !important; margin-bottom:7px !important; }
+        body.mg-dispatch-neon .dispatch-menu-group-links { grid-template-columns:repeat(2,minmax(0,1fr)) !important; gap:6px !important; }
+        body.mg-dispatch-neon .dispatch-menu-link { min-height:52px !important; padding:7px 8px !important; gap:7px !important; border-radius:12px !important; font-size:12px !important; }
+        body.mg-dispatch-neon .dispatch-menu-icon { width:22px !important; height:22px !important; flex-basis:22px !important; }
+        body.mg-dispatch-neon .dispatch-menu-icon svg { width:21px !important; height:21px !important; }
+        body.mg-dispatch-neon .dispatch-menu-footer { padding:9px 12px max(10px,env(safe-area-inset-bottom)) !important; }
+        body.mg-dispatch-neon .dispatch-menu-signout { min-height:44px !important; font-size:14px !important; }
+      }
+      @media(max-width:360px) {
+        body.mg-dispatch-neon .dispatch-menu-link { min-height:49px !important; padding:6px !important; font-size:11px !important; gap:5px !important; }
+        body.mg-dispatch-neon .dispatch-menu-icon { width:20px !important; height:20px !important; flex-basis:20px !important; }
+        body.mg-dispatch-neon .dispatch-menu-icon svg { width:19px !important; height:19px !important; }
+      }
+      @media(max-width:720px) and (max-height:600px) {
+        body.mg-dispatch-neon .dispatch-menu-header { min-height:64px !important; padding-top:8px !important; padding-bottom:8px !important; }
+        body.mg-dispatch-neon .dispatch-menu-link { min-height:45px !important; }
+        body.mg-dispatch-neon .dispatch-menu-footer { padding-top:7px !important; }
+        body.mg-dispatch-neon .dispatch-menu-signout { min-height:40px !important; }
+      }
+    `;
+    document.head.appendChild(menuPolish);
   }
 
   const currentPage = window.location.pathname.split("/").pop().toLowerCase();
@@ -316,12 +295,15 @@
   const menu = document.createElement("aside");
   menu.className = "dispatch-side-menu";
 
-  const links = pages.map(page => {
-    const active = fileName(page.href) === currentPage ? " active" : "";
-    return `<a class="dispatch-menu-link${active}" href="${page.href}"><span class="dispatch-menu-icon">${page.icon}</span><span>${page.label}</span></a>`;
+  const links = pageGroups.map(group => {
+    const groupLinks = group.pages.map(page => {
+      const active = fileName(page.href) === currentPage ? " active" : "";
+      return `<a class="dispatch-menu-link${active}" href="${page.href}"><span class="dispatch-menu-icon" aria-hidden="true">${page.icon}</span><span>${page.label}</span></a>`;
+    }).join("");
+    return `<section class="dispatch-menu-group"><h2 class="dispatch-menu-group-title">${group.label}</h2><div class="dispatch-menu-group-links">${groupLinks}</div></section>`;
   }).join("");
 
-  menu.innerHTML = `<div class="dispatch-menu-header"><button class="dispatch-menu-close" id="dispatchMenuClose" type="button">×</button><div class="dispatch-menu-brand">COMMAND CENTER</div><div class="dispatch-menu-subtitle" id="dispatchMenuUser">MG Express Dispatch</div></div><nav class="dispatch-menu-links">${links}</nav><div class="dispatch-menu-footer"><button id="dispatchMenuSignOut" class="dispatch-menu-signout">Sign Out</button></div>`;
+  menu.innerHTML = `<div class="dispatch-menu-header"><button class="dispatch-menu-close" id="dispatchMenuClose" type="button" aria-label="Close navigation menu">×</button><div class="dispatch-menu-brand">COMMAND CENTER</div></div><nav class="dispatch-menu-links" aria-label="Command center navigation">${links}</nav><div class="dispatch-menu-footer"><button id="dispatchMenuSignOut" class="dispatch-menu-signout">Sign Out</button></div>`;
 
   const openButton = document.querySelector(".dispatch-menu-button") || document.createElement("button");
   openButton.className = "dispatch-menu-button";
