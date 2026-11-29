@@ -89,15 +89,16 @@
     border:1px solid rgba(238,99,218,.7) !important; box-shadow:none !important;
   }
   body.mg-vice-process .tabs .tab.active, body.mg-vice-driver .chip.active {
-    color:#fff !important; background:linear-gradient(105deg,#ff963f,#ff3298 54%,#9239e8) !important;
+    color:#fff8ff !important; background:rgba(204,47,159,.24) !important; backdrop-filter:blur(8px);
     border-color:rgba(255,220,247,.72) !important;
   }
   body.mg-vice-process button, body.mg-vice-customer button, body.mg-vice-driver button,
   body.mg-vice-customer a.primary-button, body.mg-vice-customer a.secondary-button,
   body.mg-vice-driver a.primary-cta {
-    color:#fff !important; border:1px solid rgba(240,195,230,.68) !important;
-    background:linear-gradient(105deg,#ff963f 0%,#ff3298 52%,#9239e8 100%) !important;
-    box-shadow:0 4px 14px rgba(15,17,59,.2) !important;
+    color:#fff8ff !important; border:1px solid rgba(238,99,218,.78) !important;
+    background:rgba(42,9,63,.82) !important;
+    box-shadow:inset 0 1px rgba(255,255,255,.05),0 4px 14px rgba(7,1,18,.2) !important;
+    backdrop-filter:blur(8px);
   }
   body.mg-vice-process .modal, body.mg-vice-customer .customer-modal-overlay,
   body.mg-vice-customer .location-modal-overlay, body.mg-vice-driver .modal-backdrop {
