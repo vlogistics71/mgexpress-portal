@@ -285,9 +285,121 @@
       }
     `;
     document.head.appendChild(menuPolish);
+    const paletteStyles = document.createElement("style");
+    paletteStyles.textContent = `
+      .dispatch-menu-theme-picker[hidden] { display:none !important; }
+      .dispatch-menu-theme-picker { margin:0 0 7px; padding:10px; border:1px solid rgba(200,89,219,.55); border-radius:13px; background:linear-gradient(145deg,#281039,#1c092d); }
+      .dispatch-menu-theme-picker-title { margin:0 0 8px; color:#fff8ff; font-size:12px; font-weight:900; }
+      .dispatch-menu-theme-options { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:6px; }
+      .dispatch-menu-theme-option { min-width:0; min-height:54px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:4px; padding:5px 3px; border:1px solid rgba(200,89,219,.55); border-radius:10px; background:#230a37; color:#fff8ff; font-size:10px; line-height:1.1; font-weight:800; cursor:pointer; }
+      .dispatch-menu-theme-option[aria-pressed="true"] { box-shadow:inset 0 0 0 1px #fff8ff,0 0 12px rgba(255,75,185,.2); }
+      .dispatch-theme-swatch { width:27px; height:10px; border-radius:9px; border:1px solid rgba(255,255,255,.45); }
+      .dispatch-theme-swatch.sunset { background:linear-gradient(90deg,#ff963f,#ff2998,#9239e8); }
+      .dispatch-theme-swatch.twilight { background:linear-gradient(90deg,#4387ff,#9b72ff,#4bd9e9); }
+      .dispatch-theme-swatch.midnight { background:linear-gradient(90deg,#21cad8,#3978ff,#5860d8); }
+      .dispatch-menu-theme-toggle { width:100%; min-height:42px; display:flex; align-items:center; justify-content:center; gap:8px; border:1px solid rgba(200,89,219,.6); border-radius:12px; background:linear-gradient(145deg,#321044,#230a37); color:#fff8ff; font-size:13px; font-weight:900; cursor:pointer; }
+      .dispatch-menu-theme-toggle svg { width:18px; height:18px; fill:none; stroke:currentColor; stroke-width:1.8; }
+      body.mg-dispatch-neon .dispatch-menu-theme-toggle { border-color:rgba(200,89,219,.6)!important; background:linear-gradient(145deg,#321044,#230a37)!important; color:#fff8ff!important; }
+      html.mg-theme-twilight, body.mg-theme-twilight {
+        --mg-palette-bg:#08142c; --mg-palette-surface:linear-gradient(145deg,rgba(20,43,85,.97),rgba(12,24,56,.98));
+        --mg-palette-soft:rgba(15,34,70,.96); --mg-palette-text:#f5f8ff; --mg-palette-muted:#cedcf7;
+        --mg-palette-line:rgba(111,157,255,.65); --mg-palette-primary:#5b8dff; --mg-palette-secondary:#44d3e6;
+        background:linear-gradient(180deg,rgba(9,18,52,.5),rgba(8,20,44,.82) 280px,#08142c 560px),url("/assets/images/vice-city-sunset.svg") center top/100% auto no-repeat,linear-gradient(165deg,#121d48,#08142c 62%,#060d20)!important;
+        background-attachment:fixed!important; color:var(--mg-palette-text)!important;
+      }
+      body.mg-dispatch-neon.mg-theme-twilight > .topbar { background:linear-gradient(90deg,rgba(7,16,42,.8),rgba(28,25,74,.52)),url("/assets/images/vice-city-sunset.svg") center 52%/cover no-repeat!important; border-color:#5b8dff!important; }
+      body.mg-theme-twilight :is(.panel,.card,.stat-card,.summary-card,.job-card,.invoice-card,.driver-card,.customer-card,.form-group,.section,.table-wrap,.content-card,.modal-content,.dialog-content,.workspace,.list-card,.payment-panel,.lookup-confirm,.filter-panel,.settings-card,.filters,.toolbar,.period-panel,.week-selector,.history-list,.workflow-panel,.route-panel,.detail-panel,.data-card,.table-card,.driver-list,.customer-list,.team-list,.invoice-box,.empty) {
+        background:var(--mg-palette-surface)!important; color:var(--mg-palette-text)!important; border-color:var(--mg-palette-line)!important; box-shadow:0 8px 24px rgba(0,8,30,.3),inset 0 1px rgba(255,255,255,.06)!important;
+      }
+      body.mg-theme-twilight :is(h1,h2,h3,h4,h5,h6,label,.page-title,.section-title,strong,th,.welcome-greeting,.eyebrow,.stat-label,.stat-number,.stat-value,.summary-value,.job-number,.customer,.driver-name,.invoice-value) { color:var(--mg-palette-text)!important; }
+      body.mg-theme-twilight :is(p,small,.muted,.subtitle,.description,.help-text,.text-muted,.stat-subtitle,.summary-label,.meta-label,.customer-email,.report-period,.visible-count) { color:var(--mg-palette-muted)!important; }
+      body.mg-theme-twilight :is(input,select,textarea,.field input,.field select,.field textarea) { background:var(--mg-palette-soft)!important; color:var(--mg-palette-text)!important; border-color:var(--mg-palette-line)!important; }
+      body.mg-theme-twilight :is(input,textarea)::placeholder { color:#bdc9e8!important; opacity:.9; }
+      body.mg-theme-twilight :is(button,.button,.btn,[role="button"]:not(.card):not(.job-card),input[type="button"],input[type="submit"],a.button,a.btn,.primary-button,.secondary-button,.navigation a) {
+        background:linear-gradient(105deg,#347cff 0%,#8058ef 55%,#41cde2 100%)!important; color:#fff!important; border-color:rgba(148,190,255,.78)!important; box-shadow:0 4px 14px rgba(20,67,170,.28)!important;
+      }
+      body.mg-theme-twilight :is(.stats,.stats-grid,.summary-grid) > :nth-child(4n+1) { border-color:#558aff!important; }
+      body.mg-theme-twilight :is(.stats,.stats-grid,.summary-grid) > :nth-child(4n+2) { border-color:#42d2e5!important; }
+      body.mg-theme-twilight :is(.stats,.stats-grid,.summary-grid) > :nth-child(4n+3) { border-color:#a17aff!important; }
+      body.mg-theme-twilight :is(.stats,.stats-grid,.summary-grid) > :nth-child(4n) { border-color:#c0a6ff!important; }
+      body.mg-theme-twilight :is(.stat-number,.stat-value,.metric-value,.kpi-value,.price-value) { color:#a9c4ff!important; }
+      body.mg-theme-twilight a:not(.button):not(.btn) { color:#93c9ff!important; }
+      body.mg-theme-twilight :is(.status-pill,.status-badge,.badge,.job-status,.status-label) { background:rgba(43,73,135,.82)!important; color:#f7faff!important; border-color:rgba(113,169,255,.74)!important; }
+      body.mg-theme-twilight :is(.status-pill.delivered,.status-pill.paid,.status-pill.success,.status-badge.available,.badge.success,.status.success) { background:rgba(13,111,123,.72)!important; border-color:#54dbe6!important; }
+      body.mg-theme-twilight :is(.status-pill.cancelled,.status-pill.denied,.status-badge.busy,.badge.danger,.status.danger) { background:rgba(117,42,98,.76)!important; border-color:#ed78c8!important; }
+      body.mg-theme-twilight :is(.status-pill.pending,.status-pill.unpaid,.status-pill.warning,.badge.warning,.status.warning) { background:rgba(105,77,33,.78)!important; border-color:#f1bc64!important; }
+      body.mg-theme-twilight .dispatch-menu-header { background:linear-gradient(90deg,rgba(7,16,42,.34),rgba(24,20,73,.26)),url("/assets/images/vice-city-dashboard-banner.png") center 45%/cover no-repeat!important; border-color:#5b8dff!important; }
+      body.mg-theme-twilight .dispatch-menu-group-title { color:#9fc7ff!important; }
+      body.mg-theme-twilight .dispatch-menu-group-title:after { background:linear-gradient(90deg,#4e8dff,#a17aff,#42d2e5)!important; }
+      body.mg-theme-twilight .dispatch-menu-link, body.mg-theme-twilight .dispatch-menu-theme-toggle, body.mg-theme-twilight .dispatch-menu-signout { background:linear-gradient(145deg,#142b55,#0d1b3c)!important; border-color:rgba(103,150,255,.72)!important; color:#f5f8ff!important; }
+      body.mg-theme-twilight .dispatch-menu-link:nth-child(4n+2) { border-color:#42d2e5!important; }
+      body.mg-theme-twilight .dispatch-menu-link:nth-child(4n+3) { border-color:#a17aff!important; }
+      body.mg-theme-twilight .dispatch-menu-icon { color:#9fc7ff!important; }
+      body.mg-theme-twilight .dispatch-menu-footer, body.mg-theme-twilight .dispatch-menu-links { background:#08142c!important; border-color:rgba(111,157,255,.5)!important; }
+      body.mg-theme-twilight .dispatch-menu-theme-picker { background:linear-gradient(145deg,#142b55,#0d1b3c)!important; border-color:rgba(111,157,255,.65)!important; }
+      body.mg-theme-twilight .dispatch-menu-theme-option { background:#0d1b3c!important; color:#f5f8ff!important; border-color:rgba(111,157,255,.6)!important; }
+      body.mg-theme-twilight .dispatch-menu-brand, body.mg-theme-twilight .brand, body.mg-theme-twilight .brand span { background:linear-gradient(100deg,#75c8ff,#bd9bff,#46d6e7)!important; -webkit-background-clip:text!important; background-clip:text!important; color:transparent!important; -webkit-text-fill-color:transparent!important; }
+      body.mg-theme-twilight .dispatch-menu-close, body.mg-theme-twilight .dispatch-menu-button { background:rgba(12,25,57,.92)!important; color:#f5f8ff!important; border-color:#75a7ff!important; }
+      html.mg-theme-midnight, body.mg-theme-midnight {
+        --mg-palette-bg:#050b1b; --mg-palette-surface:linear-gradient(145deg,rgba(16,28,53,.98),rgba(7,14,31,.99));
+        --mg-palette-soft:rgba(10,22,43,.98); --mg-palette-text:#f3fbff; --mg-palette-muted:#b9d2e2;
+        --mg-palette-line:rgba(67,195,226,.56); --mg-palette-primary:#30c8dc; --mg-palette-secondary:#4c83ff;
+        background:linear-gradient(180deg,rgba(4,12,31,.68),rgba(5,11,27,.86) 280px,#050b1b 560px),url("/assets/images/vice-city-sunset.svg") center top/100% auto no-repeat,linear-gradient(165deg,#101b35,#050b1b 65%,#030711)!important;
+        background-attachment:fixed!important; color:var(--mg-palette-text)!important;
+      }
+      body.mg-dispatch-neon.mg-theme-midnight > .topbar { background:linear-gradient(90deg,rgba(4,12,31,.86),rgba(12,26,51,.7)),url("/assets/images/vice-city-sunset.svg") center 52%/cover no-repeat!important; border-color:#2dc4d9!important; }
+      body.mg-theme-midnight :is(.panel,.card,.stat-card,.summary-card,.job-card,.invoice-card,.driver-card,.customer-card,.form-group,.section,.table-wrap,.content-card,.modal-content,.dialog-content,.workspace,.list-card,.payment-panel,.lookup-confirm,.filter-panel,.settings-card,.filters,.toolbar,.period-panel,.week-selector,.history-list,.workflow-panel,.route-panel,.detail-panel,.data-card,.table-card,.driver-list,.customer-list,.team-list,.invoice-box,.empty) {
+        background:var(--mg-palette-surface)!important; color:var(--mg-palette-text)!important; border-color:var(--mg-palette-line)!important; box-shadow:0 8px 22px rgba(0,5,18,.42),inset 0 1px rgba(255,255,255,.04)!important;
+      }
+      body.mg-theme-midnight :is(h1,h2,h3,h4,h5,h6,label,.page-title,.section-title,strong,th,.welcome-greeting,.eyebrow,.stat-label,.stat-number,.stat-value,.summary-value,.job-number,.customer,.driver-name,.invoice-value) { color:var(--mg-palette-text)!important; }
+      body.mg-theme-midnight :is(p,small,.muted,.subtitle,.description,.help-text,.text-muted,.stat-subtitle,.summary-label,.meta-label,.customer-email,.report-period,.visible-count) { color:var(--mg-palette-muted)!important; }
+      body.mg-theme-midnight :is(input,select,textarea,.field input,.field select,.field textarea) { background:var(--mg-palette-soft)!important; color:var(--mg-palette-text)!important; border-color:var(--mg-palette-line)!important; }
+      body.mg-theme-midnight :is(input,textarea)::placeholder { color:#9bb6c9!important; opacity:.9; }
+      body.mg-theme-midnight :is(button,.button,.btn,[role="button"]:not(.card):not(.job-card),input[type="button"],input[type="submit"],a.button,a.btn,.primary-button,.secondary-button,.navigation a) {
+        background:linear-gradient(105deg,#14bcca 0%,#3477f6 55%,#5759d6 100%)!important; color:#fff!important; border-color:rgba(85,211,232,.72)!important; box-shadow:0 4px 14px rgba(4,23,50,.42)!important;
+      }
+      body.mg-theme-midnight :is(.stats,.stats-grid,.summary-grid) > :nth-child(4n+1) { border-color:#39cfe0!important; }
+      body.mg-theme-midnight :is(.stats,.stats-grid,.summary-grid) > :nth-child(4n+2) { border-color:#4c83ff!important; }
+      body.mg-theme-midnight :is(.stats,.stats-grid,.summary-grid) > :nth-child(4n+3) { border-color:#7377ef!important; }
+      body.mg-theme-midnight :is(.stats,.stats-grid,.summary-grid) > :nth-child(4n) { border-color:#71d9e4!important; }
+      body.mg-theme-midnight :is(.stat-number,.stat-value,.metric-value,.kpi-value,.price-value) { color:#61d9e8!important; }
+      body.mg-theme-midnight a:not(.button):not(.btn) { color:#85d7eb!important; }
+      body.mg-theme-midnight :is(.status-pill,.status-badge,.badge,.job-status,.status-label) { background:rgba(29,65,93,.82)!important; color:#f3fbff!important; border-color:rgba(67,195,226,.68)!important; }
+      body.mg-theme-midnight :is(.status-pill.delivered,.status-pill.paid,.status-pill.success,.status-badge.available,.badge.success,.status.success) { background:rgba(13,97,88,.72)!important; border-color:#37c9b6!important; }
+      body.mg-theme-midnight :is(.status-pill.cancelled,.status-pill.denied,.status-badge.busy,.badge.danger,.status.danger) { background:rgba(103,35,71,.76)!important; border-color:#e565aa!important; }
+      body.mg-theme-midnight :is(.status-pill.pending,.status-pill.unpaid,.status-pill.warning,.badge.warning,.status.warning) { background:rgba(91,69,29,.78)!important; border-color:#e4b858!important; }
+      body.mg-theme-midnight .dispatch-menu-header { background:linear-gradient(90deg,rgba(4,12,31,.45),rgba(10,23,42,.4)),url("/assets/images/vice-city-dashboard-banner.png") center 45%/cover no-repeat!important; border-color:#2dc4d9!important; }
+      body.mg-theme-midnight .dispatch-menu-group-title { color:#59d9e8!important; }
+      body.mg-theme-midnight .dispatch-menu-group-title:after { background:linear-gradient(90deg,#20c4d7,#3f82ff,#5e68dd)!important; }
+      body.mg-theme-midnight .dispatch-menu-link, body.mg-theme-midnight .dispatch-menu-theme-toggle, body.mg-theme-midnight .dispatch-menu-signout { background:linear-gradient(145deg,#101c34,#091225)!important; border-color:rgba(67,195,226,.62)!important; color:#f3fbff!important; }
+      body.mg-theme-midnight .dispatch-menu-link:nth-child(4n+2) { border-color:#4c83ff!important; }
+      body.mg-theme-midnight .dispatch-menu-link:nth-child(4n+3) { border-color:#686de2!important; }
+      body.mg-theme-midnight .dispatch-menu-icon { color:#59d9e8!important; }
+      body.mg-theme-midnight .dispatch-menu-footer, body.mg-theme-midnight .dispatch-menu-links { background:#050b1b!important; border-color:rgba(67,195,226,.4)!important; }
+      body.mg-theme-midnight .dispatch-menu-theme-picker { background:linear-gradient(145deg,#101c34,#091225)!important; border-color:rgba(67,195,226,.55)!important; }
+      body.mg-theme-midnight .dispatch-menu-theme-option { background:#091225!important; color:#f3fbff!important; border-color:rgba(67,195,226,.5)!important; }
+      body.mg-theme-midnight .dispatch-menu-brand, body.mg-theme-midnight .brand, body.mg-theme-midnight .brand span { background:linear-gradient(100deg,#49d6e5,#6295ff,#7e86f4)!important; -webkit-background-clip:text!important; background-clip:text!important; color:transparent!important; -webkit-text-fill-color:transparent!important; }
+      body.mg-theme-midnight .dispatch-menu-close, body.mg-theme-midnight .dispatch-menu-button { background:rgba(7,15,32,.94)!important; color:#f3fbff!important; border-color:#35c8dc!important; }
+      body.mg-theme-twilight #dispatchPickupMap button, body.mg-theme-midnight #dispatchPickupMap button { background:#f6f8fd!important; color:#18396f!important; border:1px solid #92a7c9!important; box-shadow:0 2px 7px rgba(7,23,61,.24)!important; }
+      body.mg-theme-twilight #dispatchPickupMap button:not(.gm-control-active), body.mg-theme-midnight #dispatchPickupMap button:not(.gm-control-active) { background:transparent!important; color:inherit!important; border:0!important; box-shadow:none!important; }
+    `;
+    document.head.appendChild(paletteStyles);
   }
 
   const currentPage = window.location.pathname.split("/").pop().toLowerCase();
+  const themeStorageKey = "mg_dispatch_theme";
+  const themeChoices = { sunset:"Sunset", twilight:"Twilight", midnight:"Midnight" };
+  const themeExcludedPages = new Set(["driver-onboarding.html", "customer-portal.html", "index.html"]);
+  const themeEnabled = !themeExcludedPages.has(currentPage);
+  let selectedTheme = "sunset";
+  if (themeEnabled) {
+    try {
+      const savedTheme = localStorage.getItem(themeStorageKey);
+      if (savedTheme && themeChoices[savedTheme]) selectedTheme = savedTheme;
+    } catch (error) { console.warn("Unable to read saved MG Express theme.", error); }
+    document.documentElement.classList.add("mg-theme-" + selectedTheme);
+    document.body.classList.add("mg-theme-" + selectedTheme);
+  }
   function fileName(url) { return new URL(url, window.location.origin).pathname.split("/").pop().toLowerCase(); }
 
   const overlay = document.createElement("div");
@@ -303,7 +415,17 @@
     return `<section class="dispatch-menu-group"><h2 class="dispatch-menu-group-title">${group.label}</h2><div class="dispatch-menu-group-links">${groupLinks}</div></section>`;
   }).join("");
 
-  menu.innerHTML = `<div class="dispatch-menu-header"><button class="dispatch-menu-close" id="dispatchMenuClose" type="button" aria-label="Close navigation menu">×</button><div class="dispatch-menu-brand">COMMAND CENTER</div></div><nav class="dispatch-menu-links" aria-label="Command center navigation">${links}</nav><div class="dispatch-menu-footer"><button id="dispatchMenuSignOut" class="dispatch-menu-signout">Sign Out</button></div>`;
+  const themeTools = themeEnabled ? `
+    <div class="dispatch-menu-theme-picker" id="dispatchThemePicker" hidden>
+      <div class="dispatch-menu-theme-picker-title">Choose a theme</div>
+      <div class="dispatch-menu-theme-options" role="group" aria-label="Choose a color theme">
+        <button type="button" class="dispatch-menu-theme-option" data-theme-choice="sunset" aria-pressed="false"><span class="dispatch-theme-swatch sunset"></span><span>Sunset</span></button>
+        <button type="button" class="dispatch-menu-theme-option" data-theme-choice="twilight" aria-pressed="false"><span class="dispatch-theme-swatch twilight"></span><span>Twilight</span></button>
+        <button type="button" class="dispatch-menu-theme-option" data-theme-choice="midnight" aria-pressed="false"><span class="dispatch-theme-swatch midnight"></span><span>Midnight</span></button>
+      </div>
+    </div>
+    <button id="dispatchMenuThemeToggle" class="dispatch-menu-theme-toggle" type="button" aria-expanded="false" aria-controls="dispatchThemePicker"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v18M12 3a9 9 0 1 0 0 18"/></svg><span id="dispatchMenuThemeLabel">Theme: Sunset</span></button>` : "";
+  menu.innerHTML = `<div class="dispatch-menu-header"><button class="dispatch-menu-close" id="dispatchMenuClose" type="button" aria-label="Close navigation menu">×</button><div class="dispatch-menu-brand">COMMAND CENTER</div></div><nav class="dispatch-menu-links" aria-label="Command center navigation">${links}</nav><div class="dispatch-menu-footer">${themeTools}<button id="dispatchMenuSignOut" class="dispatch-menu-signout">Sign Out</button></div>`;
 
   const openButton = document.querySelector(".dispatch-menu-button") || document.createElement("button");
   openButton.className = "dispatch-menu-button";
@@ -327,12 +449,51 @@
   }
 
   openButton.addEventListener("click", openMenu); overlay.addEventListener("click", closeMenu);
+  const themeToggle = document.getElementById("dispatchMenuThemeToggle");
+  const themeLabel = document.getElementById("dispatchMenuThemeLabel");
+  const themePicker = document.getElementById("dispatchThemePicker");
+  const themeOptionButtons = [...menu.querySelectorAll("[data-theme-choice]")];
+  function applyTheme(themeName, save = true) {
+    if (!themeEnabled || !themeChoices[themeName]) return;
+    selectedTheme = themeName;
+    ["sunset", "twilight", "midnight"].forEach(name => {
+      document.documentElement.classList.remove("mg-theme-" + name);
+      document.body.classList.remove("mg-theme-" + name);
+    });
+    document.documentElement.classList.add("mg-theme-" + themeName);
+    document.body.classList.add("mg-theme-" + themeName);
+    if (save) {
+      try { localStorage.setItem(themeStorageKey, themeName); }
+      catch (error) { console.warn("Unable to save MG Express theme.", error); }
+    }
+    if (themeLabel) themeLabel.textContent = "Theme: " + themeChoices[themeName];
+    themeOptionButtons.forEach(option => option.setAttribute("aria-pressed", String(option.dataset.themeChoice === themeName)));
+  }
+  if (themeToggle && themePicker) {
+    applyTheme(selectedTheme, false);
+    themeToggle.addEventListener("click", () => {
+      const opening = themePicker.hidden;
+      themePicker.hidden = !opening;
+      themeToggle.setAttribute("aria-expanded", String(opening));
+    });
+    themeOptionButtons.forEach(option => option.addEventListener("click", () => {
+      applyTheme(option.dataset.themeChoice);
+      themePicker.hidden = true;
+      themeToggle.setAttribute("aria-expanded", "false");
+    }));
+  }
   document.getElementById("dispatchMenuClose").addEventListener("click", closeMenu);
   document.getElementById("dispatchMenuSignOut").addEventListener("click", async function(){
     this.disabled=true; this.textContent="Signing Out...";
     try { const client=window.mgDispatchClient||window.mgSupabaseClient||window.mgSupabase||window.client; if(client?.auth?.signOut) await client.auth.signOut({ scope: "local" }); }
     catch(error){ console.error("MG Express sign-out error:",error); }
-    finally { localStorage.clear(); sessionStorage.clear(); window.location.replace(routeUrl("/index.html")+"?loggedout=1"); }
+    finally {
+      let savedTheme = null;
+      try { savedTheme = localStorage.getItem(themeStorageKey); localStorage.clear(); if (savedTheme && themeChoices[savedTheme]) localStorage.setItem(themeStorageKey, savedTheme); }
+      catch (error) { console.warn("Unable to preserve theme on sign out.", error); }
+      sessionStorage.clear();
+      window.location.replace(routeUrl("/index.html")+"?loggedout=1");
+    }
   });
   window.addEventListener("mg-dispatch-ready", event => { const d=event.detail||{}; const box=document.getElementById("dispatchMenuUser"); if(box) box.textContent=d.name||d.email||"MG Express Dispatch"; });
   document.addEventListener("keydown", event => { if(event.key==="Escape") closeMenu(); });
