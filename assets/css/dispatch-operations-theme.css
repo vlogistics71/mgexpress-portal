@@ -1,0 +1,128 @@
+/* Dark glass treatment for dispatch operations pages. */
+body.mg-vice-operations {
+  min-height:100vh !important;
+  background:
+    linear-gradient(180deg,rgba(24,4,39,.16) 0%,rgba(24,4,39,.52) 210px,#17051f 390px),
+    url("/assets/images/vice-city-dashboard-banner.png") center top / 100% 300px no-repeat,
+    #17051f !important;
+  background-attachment:fixed !important;
+  color:#fff8ff !important;
+}
+body.mg-vice-operations, body.mg-vice-operations * { color-scheme:dark; }
+body.mg-vice-operations > .topbar {
+  position:static !important; height:0 !important; min-height:0 !important;
+  margin:0 !important; padding:0 !important; overflow:visible !important;
+  background:transparent !important; border:0 !important; box-shadow:none !important;
+}
+body.mg-vice-operations > .topbar .topbar-inner {
+  position:fixed !important; top:10px !important; right:12px !important; left:auto !important;
+  z-index:1000 !important; width:auto !important; min-height:0 !important;
+  margin:0 !important; padding:0 !important;
+}
+body.mg-vice-operations > .topbar .brand,
+body.mg-vice-operations > .topbar .staff-email {display:none !important}
+body.mg-vice-operations .dispatch-menu-button {
+  display:inline-flex !important; width:48px !important; min-width:48px !important; height:48px !important;
+  align-items:center !important; justify-content:center !important; padding:0 !important;
+  color:#fff8ff !important; background:rgba(36,8,56,.86) !important;
+  border:1px solid rgba(255,88,188,.78) !important; border-radius:14px !important;
+  box-shadow:0 6px 18px rgba(9,1,19,.25) !important; backdrop-filter:blur(8px);
+}
+body.mg-vice-operations > main.container {
+  width:min(1440px,100%) !important; max-width:1440px !important; margin:0 auto !important;
+  padding:66px clamp(12px,2vw,28px) 40px !important;
+}
+body.mg-vice-operations h1,body.mg-vice-operations h2,body.mg-vice-operations h3,
+body.mg-vice-operations label,body.mg-vice-operations strong,body.mg-vice-operations th,
+body.mg-vice-operations .eyebrow,body.mg-vice-operations .stat-number,
+body.mg-vice-operations .stat-label,body.mg-vice-operations .invoice-number,
+body.mg-vice-operations .customer-name,body.mg-vice-operations .week-title,
+body.mg-vice-operations .rank-number,body.mg-vice-operations .ranking-name {
+  color:#fff8ff !important;
+}
+body.mg-vice-operations p,body.mg-vice-operations small,body.mg-vice-operations .muted,
+body.mg-vice-operations .subtitle,body.mg-vice-operations .description,
+body.mg-vice-operations .visible-count,body.mg-vice-operations .stat-label,
+body.mg-vice-operations .customer-email,body.mg-vice-operations .job-number,
+body.mg-vice-operations .job-date,body.mg-vice-operations .week-subtitle,
+body.mg-vice-operations .meta-label,body.mg-vice-operations .invoice-label,
+body.mg-vice-operations .ranking-detail,body.mg-vice-operations .report-period {
+  color:#e9d8ee !important;
+}
+body.mg-vice-operations .stats > .stat-card,
+body.mg-vice-operations .filters,body.mg-vice-operations .toolbar,
+body.mg-vice-operations .period-panel,body.mg-vice-operations .week-selector,
+body.mg-vice-operations .history-list,body.mg-vice-operations .section-grid > .panel,
+body.mg-vice-operations .section-grid > .panel.full,body.mg-vice-operations .invoice-card,
+body.mg-vice-operations .driver-card {
+  color:#fff8ff !important;
+  background:linear-gradient(145deg,rgba(48,10,69,.84),rgba(24,5,42,.88)) !important;
+  border:1px solid rgba(255,85,190,.68) !important; border-radius:18px !important;
+  box-shadow:0 10px 26px rgba(7,1,18,.25),inset 0 1px rgba(255,255,255,.04) !important;
+  backdrop-filter:blur(8px);
+}
+body.mg-vice-operations .stats > .stat-card:nth-child(4n + 2) {border-color:rgba(255,150,63,.78)!important;background:linear-gradient(145deg,rgba(75,30,26,.78),rgba(31,8,49,.88))!important}
+body.mg-vice-operations .stats > .stat-card:nth-child(4n + 3) {border-color:rgba(177,83,239,.76)!important;background:linear-gradient(145deg,rgba(57,20,91,.8),rgba(28,7,48,.9))!important}
+body.mg-vice-operations .stats > .stat-card:nth-child(4n + 4) {border-color:rgba(255,100,119,.72)!important;background:linear-gradient(145deg,rgba(81,18,55,.78),rgba(30,7,47,.9))!important}
+body.mg-vice-operations .history-row,body.mg-vice-operations .ranking-row,
+body.mg-vice-operations .job-row,body.mg-vice-operations .pay-job-row,
+body.mg-vice-operations .invoice-main,body.mg-vice-operations .invoice-actions,
+body.mg-vice-operations .driver-details,body.mg-vice-operations .jobs-header {
+  color:#fff8ff !important; background:transparent !important;
+  border-color:rgba(255,85,190,.36) !important;
+}
+body.mg-vice-operations .history-row:hover,body.mg-vice-operations .ranking-row:hover,
+body.mg-vice-operations .job-row:hover,body.mg-vice-operations .pay-job-row:hover {
+  background:rgba(195,47,159,.14)!important;
+}
+body.mg-vice-operations .empty {
+  min-height:80px; color:#f0d9ef !important; background:rgba(35,8,54,.56) !important;
+  border:1px dashed rgba(238,99,218,.55) !important; border-radius:16px !important;
+  box-shadow:none !important;
+}
+body.mg-vice-operations input,body.mg-vice-operations select,body.mg-vice-operations textarea,
+body.mg-vice-operations .toolbar input,body.mg-vice-operations .toolbar select,
+body.mg-vice-operations .field input,body.mg-vice-operations .field select {
+  color:#fff8ff !important; background:rgba(28,7,48,.9) !important;
+  border:1px solid rgba(224,111,224,.7) !important; border-radius:12px !important;
+}
+body.mg-vice-operations input::placeholder,body.mg-vice-operations textarea::placeholder {color:#dfc9e5!important;opacity:.9}
+body.mg-vice-operations button,body.mg-vice-operations .button,
+body.mg-vice-operations .active-button,body.mg-vice-operations .dashboard-button,
+body.mg-vice-operations .print-button,body.mg-vice-operations .refresh-button,
+body.mg-vice-operations .period-button,body.mg-vice-operations .apply-button,
+body.mg-vice-operations .week-button,body.mg-vice-operations .action-button,
+body.mg-vice-operations .save-pay-button,body.mg-vice-operations .cancel-button {
+  color:#fff8ff !important; background:rgba(42,9,63,.82) !important; background-image:none !important;
+  border:1px solid rgba(238,99,218,.76) !important; border-radius:12px !important;
+  box-shadow:inset 0 1px rgba(255,255,255,.05),0 4px 14px rgba(7,1,18,.2) !important;
+  backdrop-filter:blur(8px);
+}
+body.mg-vice-operations .period-button.active,body.mg-vice-operations .action-button.primary {
+  background:rgba(195,47,159,.32)!important;border-color:rgba(255,210,245,.78)!important;
+}
+body.mg-vice-operations .status-pill,body.mg-vice-operations .status-badge {
+  color:#fff8ff!important;background:rgba(91,27,103,.8)!important;border:1px solid rgba(236,103,216,.58)!important;
+}
+body.mg-vice-operations .status-pill.delivered,body.mg-vice-operations .status-pill.paid,
+body.mg-vice-operations .status-pill.success {background:rgba(24,109,91,.55)!important;border-color:rgba(74,213,171,.58)!important}
+body.mg-vice-operations .status-pill.cancelled,body.mg-vice-operations .status-pill.overdue,
+body.mg-vice-operations .action-button.danger {background:rgba(126,24,74,.52)!important;border-color:rgba(255,114,157,.62)!important}
+body.mg-vice-operations .notice {
+  color:#ffe8bd!important;background:rgba(109,70,25,.38)!important;
+  border:1px solid rgba(255,177,91,.55)!important;border-radius:14px!important
+}
+body.mg-vice-operations .modal-overlay {background:rgba(9,2,20,.8)!important;backdrop-filter:blur(5px)}
+body.mg-vice-operations .modal {
+  color:#fff8ff!important;background:linear-gradient(145deg,rgba(48,10,69,.97),rgba(24,5,42,.98))!important;
+  border:1px solid #ff42a4!important;border-radius:20px!important;box-shadow:0 16px 45px rgba(0,0,0,.42)!important
+}
+body.mg-vice-operations .modal-heading,body.mg-vice-operations .modal-actions {border-color:rgba(255,85,190,.42)!important}
+@media(max-width:720px) {
+  body.mg-vice-operations > main.container {padding:58px 12px 28px!important}
+}
+@media print {
+  body.mg-vice-operations {background:#fff!important;color:#111!important}
+  body.mg-vice-operations > .topbar,body.mg-vice-operations .dispatch-menu-button {display:none!important}
+  body.mg-vice-operations > main.container {padding:0!important}
+}
