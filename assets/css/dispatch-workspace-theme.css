@@ -89,15 +89,16 @@
     border:1px solid rgba(238,99,218,.7) !important; box-shadow:none !important;
   }
   body.mg-vice-process .tabs .tab.active, body.mg-vice-driver .chip.active {
-    color:#fff !important; background:linear-gradient(105deg,#ff963f,#ff3298 54%,#9239e8) !important;
+    color:#fff8ff !important; background:rgba(204,47,159,.24) !important; backdrop-filter:blur(8px);
     border-color:rgba(255,220,247,.72) !important;
   }
   body.mg-vice-process button, body.mg-vice-customer button, body.mg-vice-driver button,
   body.mg-vice-customer a.primary-button, body.mg-vice-customer a.secondary-button,
   body.mg-vice-driver a.primary-cta {
-    color:#fff !important; border:1px solid rgba(240,195,230,.68) !important;
-    background:linear-gradient(105deg,#ff963f 0%,#ff3298 52%,#9239e8 100%) !important;
-    box-shadow:0 4px 14px rgba(15,17,59,.2) !important;
+    color:#fff8ff !important; border:1px solid rgba(238,99,218,.78) !important;
+    background:rgba(42,9,63,.82) !important;
+    box-shadow:inset 0 1px rgba(255,255,255,.05),0 4px 14px rgba(7,1,18,.2) !important;
+    backdrop-filter:blur(8px);
   }
   body.mg-vice-process .modal, body.mg-vice-customer .customer-modal-overlay,
   body.mg-vice-customer .location-modal-overlay, body.mg-vice-driver .modal-backdrop {
@@ -137,7 +138,31 @@
   body.mg-vice-process .empty, body.mg-vice-customer .empty, body.mg-vice-driver .empty {
     color:#f0d9ef !important;
   }
-  body.mg-vice-process .empty, body.mg-vice-driver .empty {\n    background:transparent !important; border:1px dashed rgba(238,99,218,.62) !important;\n  }
+  body.mg-vice-process .empty, body.mg-vice-customer .empty, body.mg-vice-driver .empty {
+    color:#f0d9ef !important;
+    background:transparent !important;
+    border:1px dashed rgba(238,99,218,.62) !important;
+    box-shadow:none !important;
+  }
+  body.mg-vice-driver .drivers-grid { background:transparent !important; }
+  body.mg-vice-driver .metric {
+    color:#fff8ff !important;
+    background:rgba(36,8,56,.72) !important;
+    border:1px solid rgba(255,105,203,.58) !important;
+    border-radius:12px !important;
+    box-shadow:inset 0 1px rgba(255,255,255,.04) !important;
+  }
+  body.mg-vice-driver .metric-label { color:#e9cfe9 !important; }
+  body.mg-vice-driver .metric-value { color:#ff8bd2 !important; }
+  body.mg-vice-driver #addDriverBtn,
+  body.mg-vice-driver button.primary-cta {
+    color:#fff8ff !important;
+    background:rgba(42,9,63,.82) !important;
+    background-image:none !important;
+    border:1px solid rgba(238,99,218,.78) !important;
+    box-shadow:inset 0 1px rgba(255,255,255,.05),0 4px 14px rgba(7,1,18,.2) !important;
+    backdrop-filter:blur(8px);
+  }
   body.mg-vice-process .msg, body.mg-vice-customer .message, body.mg-vice-driver .error-banner {
     color:#fff8ff !important; background:rgba(126,24,74,.68) !important;
     border-color:rgba(255,114,157,.75) !important;
