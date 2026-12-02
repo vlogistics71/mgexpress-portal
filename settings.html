@@ -240,6 +240,12 @@
   </style>
   <link rel="stylesheet" href="/assets/css/vice-city-theme.css?v=20261121-sunset-theme-v2">
   <link rel="stylesheet" href="/assets/css/dispatch-operations-theme.css?v=20261129-ops-glass-v2">
+<style id="mobile-settings-home-fix">
+@media (max-width:720px) {
+  html body.mg-mobile-nav-enabled .heading .home-link {display:none !important}
+  html body.mg-mobile-nav-enabled main.container {padding-top:12px !important}
+}
+</style>
 </head>
 <body class="mg-vice-operations">
   <header class="topbar">
@@ -535,6 +541,13 @@
     })();
   </script>
 
-  <script src="/dispatch-menu.js?v=20261201-mobile-more-v1"></script>
+  <script src="/dispatch-menu.js?v=20261201-mobile-home-fix-v1"></script>
+  <script>
+    // Keep desktop Home unchanged; a fallback Home link remains if mobile navigation fails.
+    if (window.matchMedia("(max-width:720px)").matches) {
+      const home = document.querySelector(".heading .home-link");
+      if (home) home.href = "/dashboard.html?v=20261201-mobile-home-fix-v1";
+    }
+  </script>
 </body>
 </html>
