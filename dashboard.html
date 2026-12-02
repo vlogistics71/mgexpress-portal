@@ -2117,7 +2117,44 @@
       pointer-events:auto!important;touch-action:manipulation;
     }
   }
-</style></head>
+</style>
+<style id="mg-mobile-greeting-only-20261201">
+  @media screen and (max-width:720px) {
+    html body.mg-main-dashboard:not(.mobile-create-expanded) > .topbar,
+    html body.mg-main-dashboard:not(.mobile-create-expanded) .page-heading h1,
+    html body.mg-main-dashboard:not(.mobile-create-expanded) .page-heading .eyebrow {
+      display:none !important;
+    }
+    html body.mg-main-dashboard:not(.mobile-create-expanded) main.container {
+      padding-top:12px !important;
+    }
+    html body.mg-main-dashboard:not(.mobile-create-expanded) .page-heading {
+      display:block !important;
+      flex:0 0 auto !important;
+      margin:0 0 8px !important;
+      padding:0 !important;
+    }
+    html body.mg-main-dashboard:not(.mobile-create-expanded) .page-heading > div {
+      display:block !important;
+    }
+    html body.mg-main-dashboard:not(.mobile-create-expanded) .welcome-stack {
+      margin:0 !important;
+    }
+    html body.mg-main-dashboard:not(.mobile-create-expanded) #welcomeGreeting {
+      font-size:clamp(20px,5.5vw,27px) !important;
+      line-height:1.12 !important;
+      white-space:normal !important;
+      color:#fff8ff !important;
+    }
+    html body.mg-main-dashboard:not(.mobile-create-expanded) #welcomeDate {
+      font-size:12px !important;
+      margin-top:3px !important;
+      line-height:1.2 !important;
+      color:#f6dff2 !important;
+    }
+  }
+</style>
+</head>
 
 <body class="mg-main-dashboard">
   <header class="topbar">
@@ -5347,7 +5384,7 @@
       });
     })();
   </script>
-  <script src="/dispatch-menu.js?v=20261129-command-center-menu-v1"></script>
+  <script src="/dispatch-menu.js?v=20261201-mobile-greeting-v2"></script>
 <script src="/assets/js/dispatch-push.js?v=20261112-hidden-panel"></script>
   <style id="mg-create-job-form-sunset">
     body.mg-main-dashboard.mobile-create-expanded #createJobSection {
