@@ -739,6 +739,12 @@ function renderDriversGrid() {
   elements.driversGrid.innerHTML = list.map(summary => {
     const vehicleText = deriveVehicleText(summary.driver) || "-";
 
+    // Use recorded area only; do not imply that a service area is live GPS.
+    const recordedArea = String((hasDriverColumn("current_area") ? summary.driver.current_area : "") || "").trim();
+    const serviceArea = String(driverAreaValue(summary.driver) || "").trim();
+    const areaText = recordedArea ? "Recorded area: " + recordedArea : serviceArea && serviceArea !== "-" ? "Service area: " + serviceArea : "Location not reported";
+    const activeJobs = summary.relatedQuotes.filter(job => !isRejectedAssignment(job) && !isQuoteClosed(job));
+    const jobText = activeJobs.length ? (activeJobs[0].job_number || "Assigned job") + (activeJobs.length > 1 ? " +" + (activeJobs.length - 1) + " more" : "") : "No active jobs";
     const rejectedWarning = summary.rejectedLastJob
       ? '<span class="warning-badge">Rejected last job</span>'
       : "";
@@ -750,6 +756,11 @@ function renderDriversGrid() {
           <span class="status-badge ${escapeHtml(summary.availability)}">${escapeHtml(availabilityLabel(summary.availability))}</span>
         </div>
         ${rejectedWarning}
+        <div class="mobile-driver-overview">
+          <div class="mobile-driver-line"><span>${escapeHtml(areaText)}</span><span>${escapeHtml(vehicleText)}</span></div>
+          <div class="mobile-driver-line mobile-driver-job"><span>${escapeHtml(jobText)}</span><span>${escapeHtml(String(summary.activeAssignedJobs))} active · ${escapeHtml(String(summary.completedToday))} done</span></div>
+          <div class="mobile-driver-line mobile-driver-last"><span>Last active: ${escapeHtml(formatDateTime(summary.lastActiveAt))}</span><span aria-hidden="true">›</span></div>
+        </div>
         <div class="card-grid">
           <div class="metric"><div class="metric-label">Active Assigned</div><div class="metric-value">${escapeHtml(String(summary.activeAssignedJobs))}</div></div>
           <div class="metric"><div class="metric-label">Pickups Remaining</div><div class="metric-value">${escapeHtml(String(summary.pickupRemaining))}</div></div>
