@@ -336,7 +336,217 @@
   });
   window.addEventListener("mg-dispatch-ready", event => { const d=event.detail||{}; const box=document.getElementById("dispatchMenuUser"); if(box) box.textContent=d.name||d.email||"MG Express Dispatch"; });
   document.addEventListener("keydown", event => { if(event.key==="Escape") closeMenu(); });
-  const existingEmail=document.getElementById("staffEmail")?.textContent?.trim(); if(existingEmail) document.getElementById("dispatchMenuUser").textContent=existingEmail;
+
+  // Mobile monitoring navigation. Desktop menu and all existing page routes stay intact.
+  if (currentPage && currentPage !== "index.html" && KNOWN_ROUTES.has("/" + window.location.pathname.split("/").pop())) {
+    const mobileStyle = document.createElement("style");
+    mobileStyle.id = "mg-mobile-navigation-style";
+    mobileStyle.textContent = `
+      #mgMobileNav { display:none; }
+      html body.mg-main-dashboard .stats > #mgMobileCreateJobCard { display:none !important; }
+
+      /* Mobile overview: greeting and date replace the branding and page title. */
+      @media screen and (max-width:720px) {
+        html body.mg-main-dashboard.mg-mobile-nav-enabled:not(.mobile-create-expanded) > .topbar,
+        html body.mg-main-dashboard.mg-mobile-nav-enabled:not(.mobile-create-expanded) .page-heading h1,
+        html body.mg-main-dashboard.mg-mobile-nav-enabled:not(.mobile-create-expanded) .page-heading .eyebrow {
+          display:none !important;
+        }
+        html body.mg-main-dashboard.mg-mobile-nav-enabled:not(.mobile-create-expanded) main.container {
+          padding-top:12px !important;
+        }
+        html body.mg-main-dashboard.mg-mobile-nav-enabled:not(.mobile-create-expanded) .page-heading {
+          display:block !important;
+          flex:0 0 auto !important;
+          margin:0 0 8px !important;
+          padding:0 !important;
+        }
+        html body.mg-main-dashboard.mg-mobile-nav-enabled:not(.mobile-create-expanded) .page-heading > div {
+          display:block !important;
+        }
+        html body.mg-main-dashboard.mg-mobile-nav-enabled:not(.mobile-create-expanded) .welcome-stack {
+          margin:0 !important;
+        }
+        html body.mg-main-dashboard.mg-mobile-nav-enabled:not(.mobile-create-expanded) #welcomeGreeting {
+          font-size:clamp(20px,5.5vw,27px) !important;
+          line-height:1.12 !important;
+          white-space:normal !important;
+          color:#fff8ff !important;
+        }
+        html body.mg-main-dashboard.mg-mobile-nav-enabled:not(.mobile-create-expanded) #welcomeDate {
+          font-size:12px !important;
+          margin-top:3px !important;
+          line-height:1.2 !important;
+          color:#f6dff2 !important;
+        }
+      }
+
+      @media screen and (max-width:720px) {
+        html body.mg-dispatch-neon.mg-mobile-nav-enabled #mgMobileNav > .mg-mobile-tab {
+          background:transparent !important; background-image:none !important;
+          color:#e9cbed !important; -webkit-text-fill-color:currentColor !important;
+          border:1px solid transparent !important; box-shadow:none !important;
+        }
+        html body.mg-dispatch-neon.mg-mobile-nav-enabled #mgMobileNav > .mg-mobile-tab[aria-current="page"],
+        html body.mg-dispatch-neon.mg-mobile-nav-enabled #mgMobileNav > .mg-mobile-tab[aria-expanded="true"] {
+          background:rgba(255,67,173,.09) !important; background-image:none !important;
+          border-color:rgba(255,100,200,.35) !important; color:#ff80ca !important;
+        }
+        html body.mg-main-dashboard.mg-mobile-nav-enabled:not(.mobile-create-expanded) #cardReadyDispatch,
+        html body.mg-main-dashboard.mg-mobile-nav-enabled:not(.mobile-create-expanded) #newQuoteButton {
+          display:none !important;
+        }
+        html body.mg-main-dashboard.mg-mobile-nav-enabled:not(.mobile-create-expanded) .stats > #mgMobileCreateJobCard {
+          display:grid !important; grid-column:2; grid-row:2;
+          --dash-accent:#ff963f;
+          --dash-surface:linear-gradient(145deg,rgba(78,37,19,.32),rgba(31,8,43,.42));
+          --dash-icon:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2048%2048%22%20fill%3D%22none%22%20stroke%3D%22%23000%22%20stroke-width%3D%223%22%20stroke-linecap%3D%22round%22%3E%3Ccircle%20cx%3D%2224%22%20cy%3D%2224%22%20r%3D%2219%22%2F%3E%3Cpath%20d%3D%22M24%2014v20M14%2024h20%22%2F%3E%3C%2Fsvg%3E");
+          background:var(--dash-surface) !important; border-color:var(--dash-accent) !important;
+          cursor:pointer; touch-action:manipulation;
+        }
+        html body.mg-main-dashboard.mg-mobile-nav-enabled:not(.mobile-create-expanded) #mgMobileCreateJobCard::after {
+          content:none !important;display:none !important;
+        }
+        html body.mg-main-dashboard.mg-mobile-nav-enabled:not(.mobile-create-expanded) #mgMobileCreateJobCard .stat-label {
+          color:#fff8ff !important; -webkit-text-fill-color:#fff8ff !important;
+        }
+        html body.mg-main-dashboard.mg-mobile-nav-enabled:not(.mobile-create-expanded) #cardRevenueToday {
+          grid-row:3;
+        }
+      }
+      @media screen and (max-width:650px) {
+        html body.mg-main-dashboard.mg-mobile-nav-enabled:not(.mobile-create-expanded) .stats > #mgMobileCreateJobCard {
+          grid-column:4 !important;grid-row:1 !important;
+          grid-template-columns:minmax(0,1fr) !important;
+          grid-template-rows:1fr 1fr !important;
+          gap:3px !important; padding:5px 3px !important;
+        }
+        html body.mg-main-dashboard.mg-mobile-nav-enabled:not(.mobile-create-expanded) #mgMobileCreateJobCard::before {
+          grid-row:1 !important;align-self:end !important;width:25px !important;height:25px !important;
+        }
+        html body.mg-main-dashboard.mg-mobile-nav-enabled:not(.mobile-create-expanded) #mgMobileCreateJobCard .stat-label {
+          grid-row:2 !important;align-self:start !important;text-align:center !important;
+        }
+        html body.mg-main-dashboard.mg-mobile-nav-enabled:not(.mobile-create-expanded) #cardRevenueToday {
+          grid-row:2 !important;
+        }
+      }
+      @media screen and (max-width:720px) {
+        html body.mg-dispatch-neon.mg-mobile-nav-enabled {
+          --mg-mobile-nav-height:calc(62px + env(safe-area-inset-bottom, 0px));
+          box-sizing:border-box !important;
+        }
+        html body.mg-dispatch-neon.mg-mobile-nav-enabled:not(.mobile-create-expanded):not(.dispatch-map-expanded) {
+          padding-bottom:var(--mg-mobile-nav-height) !important;
+        }
+        html body.mg-dispatch-neon.mg-mobile-nav-enabled .dispatch-menu-button {
+          display:none !important;
+        }
+        html body.mg-dispatch-neon.mg-mobile-nav-enabled #mgMobileNav {
+          position:fixed; inset:auto 0 0; z-index:180;
+          height:var(--mg-mobile-nav-height); box-sizing:border-box;
+          display:grid; grid-template-columns:repeat(5,minmax(0,1fr));
+          align-items:stretch; gap:2px;
+          padding:4px 6px calc(4px + env(safe-area-inset-bottom, 0px));
+          border-top:1px solid rgba(255,86,190,.7);
+          background:rgba(25,6,42,.96); backdrop-filter:blur(14px);
+          box-shadow:0 -5px 20px rgba(8,0,20,.35);
+        }
+        #mgMobileNav .mg-mobile-tab {
+          min-width:0; min-height:44px; margin:0; padding:3px 0;
+          display:flex; flex-direction:column; align-items:center; justify-content:center; gap:3px;
+          font:700 11px/1.15 system-ui,sans-serif; white-space:nowrap;
+          text-decoration:none; color:#e9cbed; -webkit-text-fill-color:currentColor;
+          background:transparent; border:1px solid transparent; border-radius:11px;
+          box-shadow:none; cursor:pointer; touch-action:manipulation;
+        }
+        #mgMobileNav .mg-mobile-tab svg {
+          width:23px;height:23px;display:block;fill:none;stroke:currentColor;
+          stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;
+        }
+        #mgMobileNav .mg-mobile-tab[aria-current="page"],
+        #mgMobileNav .mg-mobile-tab[aria-expanded="true"] {
+          color:#ff80ca; background:rgba(255,67,173,.09); border-color:rgba(255,100,200,.35);
+        }
+        #mgMobileNav .mg-mobile-tab:focus-visible {outline:2px solid #ffb471;outline-offset:-2px}
+        html body.mg-dispatch-neon.mg-mobile-nav-enabled.mobile-create-expanded #mgMobileNav,
+        html body.mg-dispatch-neon.mg-mobile-nav-enabled.dispatch-map-expanded #mgMobileNav {
+          display:none !important;
+        }
+        html body.mg-dispatch-neon.mg-mobile-nav-enabled .dispatch-side-menu .dispatch-menu-group:not(:last-child) {
+          display:none !important;
+        }
+        html body.mg-dispatch-neon.mg-mobile-nav-enabled .dispatch-side-menu {
+          z-index:1101 !important;
+        }
+        html body.mg-dispatch-neon.mg-mobile-nav-enabled .dispatch-menu-overlay {
+          z-index:1100 !important;
+        }
+        html body.mg-dispatch-neon.mg-mobile-nav-enabled .dispatch-side-menu .dispatch-menu-group-links {
+          grid-template-columns:1fr !important;
+        }
+        html body.mg-dispatch-neon.mg-mobile-nav-enabled.mg-deliveries-page .container {
+          padding-top:12px !important;
+        }
+      }
+    `;
+    document.head.appendChild(mobileStyle);
+    const nav = document.createElement("nav");
+    nav.id = "mgMobileNav";
+    nav.setAttribute("aria-label", "Mobile dispatch navigation");
+    const tabs = [
+      { label:"Home", href:routeUrl("/dashboard.html"), pages:["dashboard.html"], icon:'<svg viewBox="0 0 24 24"><path d="m3 10 9-7 9 7v10H3zM9 20v-7h6v7"/></svg>' },
+      { label:"Orders", href:routeUrl("/deliveries.html"), pages:["deliveries.html","pending-approval.html","ready-to-dispatch.html","assigned.html","closed-today.html","history.html","process-serves.html"], icon:'<svg viewBox="0 0 24 24"><path d="m3 7 9-4 9 4v10l-9 4-9-4zM3 7l9 4 9-4M12 11v10M7.5 5l9 4"/></svg>' },
+      { label:"Drivers", href:routeUrl("/driver.html"), pages:["driver.html","driver-onboarding.html"], icon:pageGroups[0].pages[1].icon },
+      { label:"Calls", href:routeUrl("/inbound-calls.html"), pages:["inbound-calls.html"], icon:pageGroups[0].pages[2].icon }
+    ];
+    tabs.forEach(tab => {
+      const link = document.createElement("a");
+      link.className = "mg-mobile-tab";
+      link.href = tab.href;
+      if (tab.pages.includes(currentPage)) link.setAttribute("aria-current","page");
+      link.innerHTML = tab.icon + "<span>" + tab.label + "</span>";
+      link.querySelector("svg").setAttribute("aria-hidden","true");
+      nav.appendChild(link);
+    });
+    const more = document.createElement("button");
+    more.type = "button";
+    more.className = "mg-mobile-tab";
+    more.setAttribute("aria-expanded","false");
+    menu.id = "mgDispatchSideMenu";
+    more.setAttribute("aria-controls",menu.id);
+    if (currentPage === "settings.html") more.setAttribute("aria-current","page");
+    more.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg><span>More</span>';
+    more.addEventListener("click",openMenu);
+    nav.appendChild(more);
+    document.body.appendChild(nav);
+    // Keep the original job form and Ready count wired up; change only the phone presentation.
+    if (currentPage === "dashboard.html") {
+      const originalCreate = document.getElementById("newQuoteButton");
+      const stats = document.querySelector("body.mg-main-dashboard .stats");
+      if (originalCreate && stats && document.getElementById("cardReadyDispatch") && !document.getElementById("mgMobileCreateJobCard")) {
+        const createCard = document.createElement("button");
+        createCard.type = "button";
+        createCard.id = "mgMobileCreateJobCard";
+        createCard.className = "stat-card stat-button";
+        createCard.innerHTML = '<span class="stat-label">Create New Job</span>';
+        createCard.addEventListener("click", () => originalCreate.click());
+        stats.appendChild(createCard);
+      }
+    }
+    document.body.classList.add("mg-mobile-nav-enabled");
+    const phoneLayout = window.matchMedia("(max-width:720px)");
+    const title = menu.querySelector(".dispatch-menu-brand");
+    function syncMobileMenu() {
+      if (title) title.textContent = phoneLayout.matches ? "MORE" : "COMMAND CENTER";
+      more.setAttribute("aria-expanded",String(phoneLayout.matches && menu.classList.contains("open")));
+    }
+    new MutationObserver(syncMobileMenu).observe(menu,{attributes:true,attributeFilter:["class"]});
+    phoneLayout.addEventListener("change",() => { closeMenu(); syncMobileMenu(); });
+    syncMobileMenu();
+  }
+
+  const existingEmail=document.getElementById("staffEmail")?.textContent?.trim(); const menuUser=document.getElementById("dispatchMenuUser"); if(existingEmail && menuUser) menuUser.textContent=existingEmail;
   // Compact pages scroll inside panels; restore Android swipe-to-refresh.
   if (!document.querySelector('script[data-mg-pull-refresh]')) {
     const refreshScript = document.createElement("script");
