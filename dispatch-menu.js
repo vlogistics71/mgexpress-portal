@@ -343,6 +343,57 @@
     mobileStyle.id = "mg-mobile-navigation-style";
     mobileStyle.textContent = `
       #mgMobileNav { display:none; }
+      html body.mg-main-dashboard .stats > #mgMobileCreateJobCard { display:none !important; }
+      @media screen and (max-width:720px) {
+        html body.mg-dispatch-neon.mg-mobile-nav-enabled #mgMobileNav > .mg-mobile-tab {
+          background:transparent !important; background-image:none !important;
+          color:#e9cbed !important; -webkit-text-fill-color:currentColor !important;
+          border:1px solid transparent !important; box-shadow:none !important;
+        }
+        html body.mg-dispatch-neon.mg-mobile-nav-enabled #mgMobileNav > .mg-mobile-tab[aria-current="page"],
+        html body.mg-dispatch-neon.mg-mobile-nav-enabled #mgMobileNav > .mg-mobile-tab[aria-expanded="true"] {
+          background:rgba(255,67,173,.09) !important; background-image:none !important;
+          border-color:rgba(255,100,200,.35) !important; color:#ff80ca !important;
+        }
+        html body.mg-main-dashboard.mg-mobile-nav-enabled:not(.mobile-create-expanded) #cardReadyDispatch,
+        html body.mg-main-dashboard.mg-mobile-nav-enabled:not(.mobile-create-expanded) #newQuoteButton {
+          display:none !important;
+        }
+        html body.mg-main-dashboard.mg-mobile-nav-enabled:not(.mobile-create-expanded) .stats > #mgMobileCreateJobCard {
+          display:grid !important; grid-column:2; grid-row:2;
+          --dash-accent:#ff963f;
+          --dash-surface:linear-gradient(145deg,rgba(78,37,19,.32),rgba(31,8,43,.42));
+          --dash-icon:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2048%2048%22%20fill%3D%22none%22%20stroke%3D%22%23000%22%20stroke-width%3D%223%22%20stroke-linecap%3D%22round%22%3E%3Ccircle%20cx%3D%2224%22%20cy%3D%2224%22%20r%3D%2219%22%2F%3E%3Cpath%20d%3D%22M24%2014v20M14%2024h20%22%2F%3E%3C%2Fsvg%3E");
+          background:var(--dash-surface) !important; border-color:var(--dash-accent) !important;
+          cursor:pointer; touch-action:manipulation;
+        }
+        html body.mg-main-dashboard.mg-mobile-nav-enabled:not(.mobile-create-expanded) #mgMobileCreateJobCard::after {
+          content:none !important;display:none !important;
+        }
+        html body.mg-main-dashboard.mg-mobile-nav-enabled:not(.mobile-create-expanded) #mgMobileCreateJobCard .stat-label {
+          color:#fff8ff !important; -webkit-text-fill-color:#fff8ff !important;
+        }
+        html body.mg-main-dashboard.mg-mobile-nav-enabled:not(.mobile-create-expanded) #cardRevenueToday {
+          grid-row:3;
+        }
+      }
+      @media screen and (max-width:650px) {
+        html body.mg-main-dashboard.mg-mobile-nav-enabled:not(.mobile-create-expanded) .stats > #mgMobileCreateJobCard {
+          grid-column:4 !important;grid-row:1 !important;
+          grid-template-columns:minmax(0,1fr) !important;
+          grid-template-rows:1fr 1fr !important;
+          gap:3px !important; padding:5px 3px !important;
+        }
+        html body.mg-main-dashboard.mg-mobile-nav-enabled:not(.mobile-create-expanded) #mgMobileCreateJobCard::before {
+          grid-row:1 !important;align-self:end !important;width:25px !important;height:25px !important;
+        }
+        html body.mg-main-dashboard.mg-mobile-nav-enabled:not(.mobile-create-expanded) #mgMobileCreateJobCard .stat-label {
+          grid-row:2 !important;align-self:start !important;text-align:center !important;
+        }
+        html body.mg-main-dashboard.mg-mobile-nav-enabled:not(.mobile-create-expanded) #cardRevenueToday {
+          grid-row:2 !important;
+        }
+      }
       @media screen and (max-width:720px) {
         html body.mg-dispatch-neon.mg-mobile-nav-enabled {
           --mg-mobile-nav-height:calc(62px + env(safe-area-inset-bottom, 0px));
@@ -432,6 +483,20 @@
     more.addEventListener("click",openMenu);
     nav.appendChild(more);
     document.body.appendChild(nav);
+    // Keep the original job form and Ready count wired up; change only the phone presentation.
+    if (currentPage === "dashboard.html") {
+      const originalCreate = document.getElementById("newQuoteButton");
+      const stats = document.querySelector("body.mg-main-dashboard .stats");
+      if (originalCreate && stats && document.getElementById("cardReadyDispatch") && !document.getElementById("mgMobileCreateJobCard")) {
+        const createCard = document.createElement("button");
+        createCard.type = "button";
+        createCard.id = "mgMobileCreateJobCard";
+        createCard.className = "stat-card stat-button";
+        createCard.innerHTML = '<span class="stat-label">Create New Job</span>';
+        createCard.addEventListener("click", () => originalCreate.click());
+        stats.appendChild(createCard);
+      }
+    }
     document.body.classList.add("mg-mobile-nav-enabled");
     const phoneLayout = window.matchMedia("(max-width:720px)");
     const title = menu.querySelector(".dispatch-menu-brand");
