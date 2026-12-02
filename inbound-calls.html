@@ -216,11 +216,11 @@ body.mg-compact-inbound-calls .stats > .stat {
 <p class="intro">Maria's customer calls appear here after each call. Use View to open call details or Delete to remove a record. Calls are automatically deleted after 4 days.</p>
 <section class="stats">
 <div class="stat calls-desktop-stat"><b id="total">—</b>Recent Calls</div>
-<div class="stat calls-mobile-stat"><b id="todayCalls">—</b>Today</div>
-<div class="stat calls-mobile-stat"><b id="missedCalls">—</b>Missed</div>
-<div class="stat calls-mobile-stat"><b id="quoteCalls">—</b>Quotes</div>
-<div class="stat"><b id="need">—</b><span class="calls-desktop-title">Need Follow-Up</span><span class="calls-mobile-title">Follow-up</span></div>
+<div class="stat calls-follow-up-stat"><b id="need">—</b><span class="calls-desktop-title">Need Follow-Up</span><span class="calls-mobile-title">Follow-up</span></div>
 <div class="stat calls-desktop-stat"><b id="people">—</b>Human Requests</div>
+<div class="stat calls-mobile-stat calls-today-stat"><b id="todayCalls">—</b>Today</div>
+<div class="stat calls-mobile-stat calls-missed-stat"><b id="missedCalls">—</b>Missed</div>
+<div class="stat calls-mobile-stat calls-quote-stat"><b id="quoteCalls">—</b>Quotes</div>
 </section>
 <div class="controls">
 <input id="search" placeholder="Search phone, call ID, notes" aria-label="Search calls">
@@ -347,7 +347,9 @@ load();
   <script src="/assets/js/mobile-pull-refresh.js?v=20261113-pull-v1"></script>
   <script src="/dispatch-menu.js?v=20261129-command-center-menu-v1"></script>
 <style id="mg-mobile-calls-v1">
-  .calls-mobile-title,.calls-mobile-outcome,.calls-mobile-stat {display:none !important}
+  html body.mg-compact-inbound-calls .calls-mobile-title,
+  html body.mg-compact-inbound-calls .calls-mobile-outcome,
+  html body.mg-compact-inbound-calls .stats > .calls-mobile-stat {display:none !important}
   @media screen and (max-width:720px) {
     html body.mg-compact-inbound-calls .calls-desktop-title,
     html body.mg-compact-inbound-calls .stats > .calls-desktop-stat {display:none !important}
@@ -364,8 +366,10 @@ load();
       background:rgba(40,8,57,.42) !important;box-shadow:none !important;font-size:9px !important;
     }
     html body.mg-compact-inbound-calls .stats > .stat b {font-size:21px !important;line-height:1 !important}
-    html body.mg-compact-inbound-calls .stats > .stat:nth-child(3) {border-color:#ffad58 !important}
-    html body.mg-compact-inbound-calls .stats > .stat:nth-child(4) {border-color:#b87cf1 !important}
+    html body.mg-compact-inbound-calls .stats > .calls-today-stat {order:1;border-color:#ff59b4 !important}
+    html body.mg-compact-inbound-calls .stats > .calls-missed-stat {order:2;border-color:#ffad58 !important}
+    html body.mg-compact-inbound-calls .stats > .calls-quote-stat {order:3;border-color:#b87cf1 !important}
+    html body.mg-compact-inbound-calls .stats > .calls-follow-up-stat {order:4;border-color:#ff7c9b !important}
     html body.mg-compact-inbound-calls > main .controls {
       display:grid !important;grid-template-columns:minmax(0,1fr) minmax(0,.9fr) 38px !important;
       gap:5px !important;margin:0 0 4px !important;padding:0 !important;
