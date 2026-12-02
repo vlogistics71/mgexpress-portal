@@ -344,6 +344,43 @@
     mobileStyle.textContent = `
       #mgMobileNav { display:none; }
       html body.mg-main-dashboard .stats > #mgMobileCreateJobCard { display:none !important; }
+
+      /* Mobile overview: greeting and date replace the branding and page title. */
+      @media screen and (max-width:720px) {
+        html body.mg-main-dashboard.mg-mobile-nav-enabled:not(.mobile-create-expanded) > .topbar,
+        html body.mg-main-dashboard.mg-mobile-nav-enabled:not(.mobile-create-expanded) .page-heading h1,
+        html body.mg-main-dashboard.mg-mobile-nav-enabled:not(.mobile-create-expanded) .page-heading .eyebrow {
+          display:none !important;
+        }
+        html body.mg-main-dashboard.mg-mobile-nav-enabled:not(.mobile-create-expanded) main.container {
+          padding-top:12px !important;
+        }
+        html body.mg-main-dashboard.mg-mobile-nav-enabled:not(.mobile-create-expanded) .page-heading {
+          display:block !important;
+          flex:0 0 auto !important;
+          margin:0 0 8px !important;
+          padding:0 !important;
+        }
+        html body.mg-main-dashboard.mg-mobile-nav-enabled:not(.mobile-create-expanded) .page-heading > div {
+          display:block !important;
+        }
+        html body.mg-main-dashboard.mg-mobile-nav-enabled:not(.mobile-create-expanded) .welcome-stack {
+          margin:0 !important;
+        }
+        html body.mg-main-dashboard.mg-mobile-nav-enabled:not(.mobile-create-expanded) #welcomeGreeting {
+          font-size:clamp(20px,5.5vw,27px) !important;
+          line-height:1.12 !important;
+          white-space:normal !important;
+          color:#fff8ff !important;
+        }
+        html body.mg-main-dashboard.mg-mobile-nav-enabled:not(.mobile-create-expanded) #welcomeDate {
+          font-size:12px !important;
+          margin-top:3px !important;
+          line-height:1.2 !important;
+          color:#f6dff2 !important;
+        }
+      }
+
       @media screen and (max-width:720px) {
         html body.mg-dispatch-neon.mg-mobile-nav-enabled #mgMobileNav > .mg-mobile-tab {
           background:transparent !important; background-image:none !important;
