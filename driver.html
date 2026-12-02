@@ -98,12 +98,12 @@ body.mg-vice-driver .summary-label {
     <section class="heading">
       <div>
         <div class="eyebrow">Dispatch Workspace</div>
-        <h1>Driver Availability</h1>
+        <h1><span class="driver-desktop-title">Driver Availability</span><span class="driver-mobile-title">Drivers</span></h1>
         <p class="subhead">Live driver status and workload.</p>
       </div>
     </section>
 
-    <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:18px">
+    <div class="driver-management-actions" style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:18px">
       <button class="primary-cta" id="addDriverBtn" type="button">+ Add Driver</button>
       <a class="primary-cta" href="/driver-applications.html" style="text-decoration:none;display:inline-flex;align-items:center;justify-content:center">Driver Applications</a>
     </div>
@@ -212,8 +212,91 @@ body.mg-vice-driver .summary-label {
   <div class="toast-wrap" id="toastWrap"></div>
 
   <script src="/assets/js/route-preview.js"></script>
-  <script src="/assets/js/driver-availability.js?v=20261129-area-display-v1"></script>
+  <script src="/assets/js/driver-availability.js?v=20261201-mobile-drivers-v1"></script>
   <script src="/assets/js/filter-driver-applicants.js"></script>
   <script src="/dispatch-menu.js?v=20261129-command-center-menu-v1"></script>
+<style id="mg-mobile-driver-monitor-v1">
+  .driver-mobile-title,.mobile-driver-overview {display:none !important}
+  @media screen and (max-width:720px) {
+    html body.mg-vice-driver > .topbar,
+    html body.mg-vice-driver .driver-desktop-title,
+    html body.mg-vice-driver .driver-management-actions,
+    html body.mg-vice-driver .heading .eyebrow,
+    html body.mg-vice-driver .heading .subhead,
+    html body.mg-vice-driver #driversGrid .card-grid,
+    html body.mg-vice-driver #driversGrid .card-foot,
+    html body.mg-vice-driver #editDriverBtn {display:none !important}
+    html body.mg-vice-driver .driver-mobile-title {display:inline !important}
+    html body.mg-vice-driver.mg-compact-driver > main.container {padding:10px 10px 8px !important;gap:6px !important}
+    html body.mg-vice-driver > main > .heading {min-height:0 !important;margin:0 !important;padding:0 !important}
+    html body.mg-vice-driver > main > .heading h1 {font-size:24px !important;line-height:1.1 !important}
+    html body.mg-vice-driver > main > .summary-grid {
+      grid-template-columns:repeat(4,minmax(0,1fr)) !important;grid-template-rows:48px !important;
+      gap:5px !important;margin:0 !important;min-height:0 !important;height:auto !important;
+    }
+    html body.mg-vice-driver .summary-grid > .summary-card {
+      height:48px !important;min-height:0 !important;gap:2px !important;padding:4px 3px !important;
+      border-radius:11px !important;background:rgba(40,8,57,.42) !important;box-shadow:none !important;
+    }
+    html body.mg-vice-driver .summary-grid .summary-label {font-size:9px !important;line-height:1.1 !important}
+    html body.mg-vice-driver .summary-grid .summary-value {font-size:21px !important;line-height:1 !important}
+    html body.mg-vice-driver .summary-grid > .summary-card:nth-child(2) {border-color:#70d6a5 !important}
+    html body.mg-vice-driver .summary-grid > .summary-card:nth-child(3) {border-color:#ffac50 !important}
+    html body.mg-vice-driver .summary-grid > .summary-card:nth-child(4) {border-color:#ad8ad0 !important}
+    html body.mg-vice-driver.mg-compact-driver > main > .toolbar {
+      gap:5px !important;margin:0 !important;padding:0 !important;
+      background:transparent !important;box-shadow:none !important;backdrop-filter:none !important;
+    }
+    html body.mg-vice-driver #driverSearchInput {
+      min-height:35px !important;height:35px !important;padding:5px 8px !important;font-size:12px !important;
+    }
+    html body.mg-vice-driver .toolbar .chip,
+    html body.mg-vice-driver .toolbar .refresh-btn {
+      min-height:32px !important;font-size:11px !important;padding:5px 7px !important;
+      background:rgba(41,8,60,.4) !important;box-shadow:none !important;color:#fff8ff !important;
+      border:1px solid rgba(215,110,230,.5) !important;
+    }
+    html body.mg-vice-driver .toolbar .chip.active {background:rgba(255,67,173,.18) !important;border-color:#ff80ca !important}
+    html body.mg-vice-driver.mg-compact-driver > main > .drivers-panel {
+      padding:5px !important;background:rgba(25,6,43,.22) !important;
+      box-shadow:none !important;backdrop-filter:none !important;
+    }
+    html body.mg-vice-driver .drivers-panel .panel-head h2 {display:none !important}
+    html body.mg-vice-driver .drivers-panel .panel-head {justify-content:flex-end !important;min-height:0 !important;margin:0 3px 3px !important}
+    html body.mg-vice-driver .drivers-panel .panel-meta {font-size:10px !important;color:#f2d8ef !important}
+    html body.mg-vice-driver #driversGrid {
+      grid-template-columns:minmax(0,1fr) !important;grid-auto-rows:max-content !important;
+      margin:0 !important;gap:5px !important;padding:2px !important;
+    }
+    html body.mg-vice-driver #driversGrid > .driver-card {
+      display:grid !important;grid-template-columns:minmax(0,1fr) !important;gap:4px !important;
+      height:auto !important;min-height:0 !important;padding:7px 9px !important;
+      background:rgba(41,8,60,.48) !important;border:1px solid rgba(218,91,197,.68) !important;
+      border-radius:11px !important;box-shadow:none !important;color:#fff8ff !important;
+    }
+    html body.mg-vice-driver #driversGrid .card-top {align-items:center !important;gap:5px !important}
+    html body.mg-vice-driver #driversGrid .driver-name {
+      font-size:14px !important;line-height:1.15 !important;color:#fff8ff !important;
+      white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;
+    }
+    html body.mg-vice-driver #driversGrid .status-badge,
+    html body.mg-vice-driver #driversGrid .warning-badge {
+      min-height:18px !important;padding:2px 6px !important;font-size:9px !important;white-space:nowrap;
+      flex-shrink:0;justify-self:start;
+    }
+    html body.mg-vice-driver #driversGrid .status-badge.available {background:rgba(68,205,137,.13) !important;color:#9ef0c6 !important;border:1px solid #54c48a !important}
+    html body.mg-vice-driver #driversGrid .status-badge.busy {background:rgba(255,169,63,.13) !important;color:#ffd29b !important;border:1px solid #e7a04e !important}
+    html body.mg-vice-driver #driversGrid .status-badge.offline {background:rgba(160,130,190,.13) !important;color:#d7c2e9 !important;border:1px solid #9a84b3 !important}
+    html body.mg-vice-driver #driversGrid .warning-badge {background:rgba(255,85,119,.13) !important;color:#ffc4d0 !important;border:1px solid #f28aa3 !important}
+    html body.mg-vice-driver #driversGrid .mobile-driver-overview {display:grid !important;gap:3px !important;min-width:0}
+    html body.mg-vice-driver #driversGrid .mobile-driver-line {
+      display:grid;grid-template-columns:minmax(0,1fr) auto;gap:7px;
+      color:#ead8ef !important;font-size:11px;line-height:1.2;
+    }
+    html body.mg-vice-driver #driversGrid .mobile-driver-line span {min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    html body.mg-vice-driver #driversGrid .mobile-driver-line span:last-child {max-width:140px;text-align:right}
+    html body.mg-vice-driver #driversGrid .mobile-driver-last {font-size:9px;color:#cdb6da !important}
+  }
+</style>
 </body>
 </html>
