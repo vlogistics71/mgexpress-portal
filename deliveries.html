@@ -6,7 +6,7 @@
   <title>Deliveries | MG Express Dispatch</title>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="assets/js/config.js"></script>
-  <script defer src="assets/js/deliveries-v2.js?v=20261125-test-job-label"></script>
+  <script defer src="assets/js/deliveries-v2.js?v=20261201-mobile-orders-v1"></script>
   <link rel="stylesheet" href="/assets/css/mobile-delivery-details-steps.css?v=20261116-overview2">
   <style>
     * { box-sizing: border-box; }
@@ -797,7 +797,7 @@
     <section class="page-head">
       <div>
         <div class="eyebrow">Dispatch work queue</div>
-        <h1 class="page-title">Active Jobs</h1>
+        <h1 class="page-title"><span class="order-desktop-title">Active Jobs</span><span class="order-mobile-title">Orders</span></h1>
       </div>
       <div class="active-jobs-actions"><button class="action-btn primary-compact" id="newDeliveryButton" type="button"><span class="active-jobs-full">+ Create New Job</span><span class="active-jobs-short">+ New Job</span></button></div>
     </section>
@@ -807,7 +807,7 @@
         <div class="summary-label"><span class="summary-dot general"></span>Total Open</div>
         <div class="summary-value" id="summaryTotalOpen">--</div>
       </div>
-      <div class="summary-card">
+      <div class="summary-card order-unassigned-counter">
         <div class="summary-label"><span class="summary-dot medical"></span>Unassigned</div>
         <div class="summary-value" id="summaryUnassigned">--</div>
       </div>
@@ -1767,5 +1767,81 @@
     }
   </style>
 
+<style id="mg-mobile-orders-v1">
+  .order-mobile-title,.order-mobile-address,.order-mobile-driver {display:none !important}
+  @media screen and (max-width:720px) {
+    html body.mg-deliveries-page .order-desktop-title,
+    html body.mg-deliveries-page .order-unassigned-counter,
+    html body.mg-deliveries-page .order-full-address,
+    html body.mg-deliveries-page #deliveryList .order-extra-tag,
+    html body.mg-deliveries-page #deliveryList .order-extra-fact {display:none !important}
+    html body.mg-deliveries-page .order-mobile-title,
+    html body.mg-deliveries-page .order-mobile-address,
+    html body.mg-deliveries-page .order-mobile-driver {display:inline !important}
+    html body.mg-deliveries-page .container > .page-head {margin:0 0 5px !important;min-height:0 !important}
+    html body.mg-deliveries-page .page-title {font-size:24px !important;line-height:1.1 !important}
+    html body.mg-deliveries-page .container > .summary-grid {
+      grid-template-columns:repeat(3,minmax(0,1fr)) !important;
+      grid-template-rows:48px !important;grid-auto-rows:auto !important;
+      height:auto !important;min-height:0 !important;gap:6px !important;margin:0 0 7px !important;
+    }
+    html body.mg-deliveries-page .summary-grid > .summary-card:not(.order-unassigned-counter) {
+      min-height:0 !important;height:48px !important;padding:4px 5px !important;
+      gap:2px !important; border-radius:11px !important;
+      background:rgba(40,8,57,.42) !important;
+    }
+    html body.mg-deliveries-page .summary-grid > .summary-card:last-child {border-color:#ff9b50 !important}
+    html body.mg-deliveries-page .summary-grid .summary-value {font-size:21px !important}
+    html body.mg-deliveries-page .summary-grid .summary-label {font-size:10px !important;line-height:1.15 !important;letter-spacing:0 !important}
+    html body.mg-deliveries-page .container > .toolbar {
+      background:transparent !important;box-shadow:none !important;backdrop-filter:none !important;
+      margin:0 0 6px !important;gap:5px !important;padding:0 !important;
+    }
+    html body.mg-deliveries-page .toolbar .control label {font-size:9px !important;margin-bottom:2px !important}
+    html body.mg-deliveries-page .toolbar .control input,
+    html body.mg-deliveries-page .toolbar .control select {height:35px !important;min-height:35px !important;padding:5px 8px !important;font-size:12px !important}
+    html body.mg-deliveries-page .toolbar #statusSummary {font-size:9px !important;line-height:1.1 !important}
+    html body.mg-deliveries-page .container > .panel {
+      background:rgba(25,6,43,.22) !important;box-shadow:none !important;backdrop-filter:none !important;
+    }
+    html body.mg-deliveries-page #deliveryList {padding:5px !important;gap:5px !important;grid-auto-rows:max-content !important}
+    html body.mg-deliveries-page.mg-dispatch-neon #deliveryList > .card[role="button"] {
+      display:grid !important;grid-template-columns:minmax(0,1fr) 12px !important;
+      align-items:center !important;min-height:0 !important;height:auto !important;
+      padding:6px 8px !important;gap:4px !important;border-left-width:3px !important;border-radius:11px !important;
+      background:rgba(41,8,60,.48) !important;box-shadow:none !important;
+      backdrop-filter:blur(4px);
+    }
+    html body.mg-deliveries-page.mg-dispatch-neon #deliveryList .card-main {
+      display:grid !important;grid-template-columns:minmax(0,1fr) !important;gap:3px !important;
+    }
+    html body.mg-deliveries-page #deliveryList .job-identity {display:grid !important;grid-template-columns:minmax(0,1fr) !important;gap:2px !important}
+    html body.mg-deliveries-page #deliveryList .job-heading {display:flex !important;justify-content:space-between !important;align-items:center !important;gap:4px !important;min-width:0 !important}
+    html body.mg-deliveries-page.mg-dispatch-neon #deliveryList .job-number {font-size:12px !important;line-height:1.15 !important;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    html body.mg-deliveries-page #deliveryList .job-heading .badge {font-size:8px !important;min-height:16px !important;padding:2px 5px !important;flex-shrink:0}
+    html body.mg-deliveries-page #deliveryList .card-topline:not(:has(.badge:not(.order-extra-tag))) {display:none !important}
+    html body.mg-deliveries-page #deliveryList .card-topline {grid-row:auto !important;gap:3px !important}
+    html body.mg-deliveries-page #deliveryList .card-topline .badge:not(.order-extra-tag) {font-size:8px !important;min-height:15px !important;padding:1px 5px !important}
+    html body.mg-deliveries-page.mg-dispatch-neon #deliveryList .customer {
+      grid-row:auto !important;font-size:12px !important;line-height:1.15 !important;
+      white-space:nowrap !important;overflow:hidden !important;text-overflow:ellipsis !important;
+    }
+    html body.mg-deliveries-page.mg-dispatch-neon #deliveryList .route {
+      display:grid !important;grid-template-columns:repeat(2,minmax(0,1fr)) !important;
+      gap:5px !important;padding:0 !important;margin:0 !important;border:0 !important;
+      background:transparent !important;box-shadow:none !important;font-size:10px !important;line-height:1.2 !important;
+    }
+    html body.mg-deliveries-page #deliveryList .route-line {display:flex !important;gap:4px !important;align-items:center !important;min-width:0 !important}
+    html body.mg-deliveries-page #deliveryList .route-tag {flex:0 0 auto !important;font-size:9px !important}
+    html body.mg-deliveries-page #deliveryList .route-address {font-size:10px !important;min-width:0 !important;overflow:hidden !important;white-space:nowrap !important;text-overflow:ellipsis !important}
+    html body.mg-deliveries-page #deliveryList .card-facts {display:grid !important;grid-template-columns:minmax(0,1fr) minmax(0,1fr) !important;gap:4px !important}
+    html body.mg-deliveries-page.mg-dispatch-neon #deliveryList .card-facts .meta {
+      display:block !important;min-width:0 !important;white-space:nowrap !important;overflow:hidden !important;
+      text-overflow:ellipsis !important;font-size:9px !important;line-height:1.2 !important;
+    }
+    html body.mg-deliveries-page #deliveryList .card-facts .meta:last-child {text-align:right !important}
+    html body.mg-deliveries-page #deliveryList .card-chevron {font-size:14px !important}
+  }
+</style>
 </body>
 </html>
