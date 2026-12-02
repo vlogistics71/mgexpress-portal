@@ -478,6 +478,53 @@
         }
         html body.mg-dispatch-neon.mg-mobile-nav-enabled .dispatch-side-menu {
           z-index:1101 !important;
+          top:auto !important;right:8px !important;
+          bottom:calc(var(--mg-mobile-nav-height) + 7px) !important;
+          width:calc(100% - 16px) !important;max-width:430px !important;
+          height:auto !important;max-height:calc(100dvh - var(--mg-mobile-nav-height) - 20px) !important;
+          border:1px solid rgba(255,85,190,.7) !important;border-radius:18px !important;
+          background:linear-gradient(180deg,rgba(25,6,43,.45),rgba(25,6,43,.88)),url("/assets/images/vice-city-dashboard-banner.png") center top/cover no-repeat !important;
+          box-shadow:0 10px 34px rgba(8,0,20,.55) !important;
+          transform:translateY(calc(100% + var(--mg-mobile-nav-height) + 20px));
+          visibility:hidden;transition:transform .2s ease,visibility .2s ease;
+        }
+        html body.mg-dispatch-neon.mg-mobile-nav-enabled .dispatch-side-menu.open {
+          transform:translateY(0);visibility:visible;
+        }
+        html body.mg-dispatch-neon.mg-mobile-nav-enabled .dispatch-side-menu .dispatch-menu-header {
+          min-height:48px !important;padding:10px 48px 8px 14px !important;
+          justify-content:flex-start !important;background:transparent !important;border-bottom:0 !important;
+        }
+        html body.mg-dispatch-neon.mg-mobile-nav-enabled .dispatch-side-menu .dispatch-menu-brand {
+          font-size:20px !important;text-align:left !important;letter-spacing:0 !important;
+        }
+        html body.mg-dispatch-neon.mg-mobile-nav-enabled .dispatch-side-menu .dispatch-menu-close {
+          width:32px !important;height:32px !important;min-height:32px !important;
+          font-size:22px !important;padding:0 !important;right:10px !important;
+          background:rgba(35,8,55,.4) !important;
+        }
+        html body.mg-dispatch-neon.mg-mobile-nav-enabled .dispatch-side-menu .dispatch-menu-links {
+          flex:0 1 auto !important;overflow:auto !important;padding:4px 12px 0 !important;background:transparent !important;
+        }
+        html body.mg-dispatch-neon.mg-mobile-nav-enabled .dispatch-side-menu .dispatch-menu-group {
+          margin:0 !important;
+        }
+        html body.mg-dispatch-neon.mg-mobile-nav-enabled .dispatch-side-menu .dispatch-menu-group-title {
+          display:none !important;
+        }
+        html body.mg-dispatch-neon.mg-mobile-nav-enabled .dispatch-side-menu .dispatch-menu-footer {
+          padding:7px 12px 12px !important;border:0 !important;background:transparent !important;
+        }
+        html body.mg-dispatch-neon.mg-mobile-nav-enabled .dispatch-side-menu .dispatch-menu-link,
+        html body.mg-dispatch-neon.mg-mobile-nav-enabled .dispatch-side-menu .dispatch-menu-signout {
+          min-height:48px !important;display:flex !important;align-items:center !important;
+          justify-content:flex-start !important;gap:10px !important;padding:8px 12px !important;
+          border-radius:11px !important;background:rgba(35,8,55,.48) !important;background-image:none !important;
+          box-shadow:none !important;color:#fff8ff !important;-webkit-text-fill-color:#fff8ff !important;
+          font-size:15px !important;border:1px solid rgba(231,106,218,.65) !important;
+        }
+        html body.mg-dispatch-neon.mg-mobile-nav-enabled .dispatch-side-menu .dispatch-menu-signout {
+          justify-content:center !important;border-color:rgba(255,150,90,.75) !important;
         }
         html body.mg-dispatch-neon.mg-mobile-nav-enabled .dispatch-menu-overlay {
           z-index:1100 !important;
@@ -517,7 +564,7 @@
     more.setAttribute("aria-controls",menu.id);
     if (currentPage === "settings.html") more.setAttribute("aria-current","page");
     more.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg><span>More</span>';
-    more.addEventListener("click",openMenu);
+    more.addEventListener("click",() => { if(menu.classList.contains("open")) closeMenu(); else openMenu(); });
     nav.appendChild(more);
     document.body.appendChild(nav);
     // Keep the original job form and Ready count wired up; change only the phone presentation.
@@ -538,7 +585,7 @@
     const phoneLayout = window.matchMedia("(max-width:720px)");
     const title = menu.querySelector(".dispatch-menu-brand");
     function syncMobileMenu() {
-      if (title) title.textContent = phoneLayout.matches ? "MORE" : "COMMAND CENTER";
+      if (title) title.textContent = phoneLayout.matches ? "More" : "COMMAND CENTER";
       more.setAttribute("aria-expanded",String(phoneLayout.matches && menu.classList.contains("open")));
     }
     new MutationObserver(syncMobileMenu).observe(menu,{attributes:true,attributeFilter:["class"]});
