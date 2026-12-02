@@ -862,6 +862,11 @@
       const deliveryAddress = escapeHtml((delivery.delivery_business_name ? delivery.delivery_business_name+" • " : "")+displayFullAddress(delivery,"delivery"));
       const driverName = driverNameById(delivery.assigned_driver_id);
       const assignedTo = delivery.assigned_driver_id ? `Driver: ${escapeHtml(driverName || "Driver Assigned")}` : "";
+      const mobileLocation = type => {
+        const city = String(delivery?.[type + "_city"] || "").trim();
+        const zip = String(delivery?.[type + "_zip"] || "").trim();
+        return escapeHtml([city, zip].filter(Boolean).join(" ") || "Verify location");
+      };
       const createdAt = formatDateTime(delivery.created_at);
       const pay = delivery.driver_pay != null && delivery.driver_pay !== "" ? formatMoney(delivery.driver_pay) : "-";
       const statusClass = isComplete(delivery) ? "stat" : isRejected(delivery) ? "return" : "";
@@ -875,8 +880,8 @@
                 <span class="badge ${statusClass}">${escapeHtml(statusLabel)}</span>
               </div>
               <div class="card-topline">
-                <span class="badge">${escapeHtml(categoryLabel)}</span>
-                <span class="badge" title="Order source">${escapeHtml(orderSourceLabel(delivery))}</span>
+                <span class="badge order-extra-tag">${escapeHtml(categoryLabel)}</span>
+                <span class="badge order-extra-tag" title="Order source">${escapeHtml(orderSourceLabel(delivery))}</span>
                 ${String(delivery.internal_dispatch_notes || "").includes("CUSTOM QUOTE REQUIRED") ? '<span class="badge return">Outside Area · Custom Quote</span>' : String(delivery.internal_dispatch_notes || "").includes("ADDRESS VERIFICATION REQUIRED") ? '<span class="badge return">Verify Address · Dispatch Review</span>' : ""}
                 ${String(delivery.internal_dispatch_notes || "").includes("[DISPATCH PROBLEM]") ? '<span class="badge return">Dispatch Problem</span>' : ""}
                 ${String(delivery.internal_dispatch_notes || "").includes("[TEST JOB]") || String(delivery.reference_number || "").startsWith("TEST-") ? '<span class="badge">TEST JOB</span>' : ""}
@@ -885,18 +890,18 @@
               <div class="customer">${escapeHtml(delivery.customer_name || delivery.company_name || "Customer")}</div>
             </div>
             <div class="route">
-              <div class="route-line"><span class="route-tag pickup-tag">PU</span><span class="route-address">${pickupAddress}</span></div>
-              <div class="route-line"><span class="route-tag delivery-tag">DEL</span><span class="route-address">${deliveryAddress}</span></div>
+              <div class="route-line"><span class="route-tag pickup-tag">PU</span><span class="route-address"><span class="order-full-address">${pickupAddress}</span><span class="order-mobile-address">${mobileLocation("pickup")}</span></span></div>
+              <div class="route-line"><span class="route-tag delivery-tag">DEL</span><span class="route-address"><span class="order-full-address">${deliveryAddress}</span><span class="order-mobile-address">${mobileLocation("delivery")}</span></span></div>
             </div>
             <div class="card-facts">
               <div class="meta">
-                <span>Created ${escapeHtml(createdAt)}</span>
-                ${serviceLabel ? `<span>${escapeHtml(serviceLabel)}</span>` : ""}
-                <span>Quote: ${escapeHtml(quotedPriceLabel(delivery))}</span>
+                <span class="order-created">Created ${escapeHtml(createdAt)}</span>
+                ${serviceLabel ? `<span class="order-extra-fact">${escapeHtml(serviceLabel)}</span>` : ""}
+                <span class="order-extra-fact">Quote: ${escapeHtml(quotedPriceLabel(delivery))}</span>
               </div>
               <div class="meta">
-                ${assignedTo ? `<span>${assignedTo}</span>` : ""}
-                ${pay !== "-" ? `<span>Pay: ${escapeHtml(pay)}</span>` : ""}
+                ${assignedTo ? `<span class="order-driver">${assignedTo}</span>` : '<span class="order-mobile-driver">No driver assigned</span>'}
+                ${pay !== "-" ? `<span class="order-extra-fact">Pay: ${escapeHtml(pay)}</span>` : ""}
               </div>
             </div>
           </div>
