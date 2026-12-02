@@ -212,12 +212,15 @@ body.mg-compact-inbound-calls .stats > .stat {
 <body class="mg-compact-inbound-calls mg-vice-operations">
 
 <main>
-<h1>Incoming Calls & Follow-Up</h1>
-<p class="intro">Alex's customer calls appear here after each call. Use View to open call details or Delete to remove a record. Calls are automatically deleted after 4 days.</p>
+<h1><span class="calls-desktop-title">Incoming Calls &amp; Follow-Up</span><span class="calls-mobile-title">Calls</span></h1>
+<p class="intro">Maria's customer calls appear here after each call. Use View to open call details or Delete to remove a record. Calls are automatically deleted after 4 days.</p>
 <section class="stats">
-<div class="stat"><b id="total">—</b>Recent Calls</div>
-<div class="stat"><b id="need">—</b>Need Follow-Up</div>
-<div class="stat"><b id="people">—</b>Human Requests</div>
+<div class="stat calls-desktop-stat"><b id="total">—</b>Recent Calls</div>
+<div class="stat calls-follow-up-stat"><b id="need">—</b><span class="calls-desktop-title">Need Follow-Up</span><span class="calls-mobile-title">Follow-up</span></div>
+<div class="stat calls-desktop-stat"><b id="people">—</b>Human Requests</div>
+<div class="stat calls-mobile-stat calls-today-stat"><b id="todayCalls">—</b>Today</div>
+<div class="stat calls-mobile-stat calls-missed-stat"><b id="missedCalls">—</b>Missed</div>
+<div class="stat calls-mobile-stat calls-quote-stat"><b id="quoteCalls">—</b>Quotes</div>
 </section>
 <div class="controls">
 <input id="search" placeholder="Search phone, call ID, notes" aria-label="Search calls">
@@ -227,7 +230,7 @@ body.mg-compact-inbound-calls .stats > .stat {
 <option value="contacted">Followed up</option>
 <option value="no_follow_up_needed">No follow-up needed</option>
 </select>
-<button id="refresh" type="button">Refresh Calls</button>
+<button id="refresh" type="button" aria-label="Refresh calls"><span class="calls-desktop-title">Refresh Calls</span><span class="calls-mobile-title" aria-hidden="true">↻</span></button>
 </div>
 <p id="message" class="status" role="status"></p>
 <section id="cards" class="cards" aria-live="polite"></section>
@@ -245,6 +248,14 @@ const expanded=new Set();
 function safe(v){return String(v==null?"":v).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;")}
 function date(v){if(!v)return "Not recorded";const d=new Date(v);return Number.isNaN(d.getTime())?"Not recorded":d.toLocaleString("en-US",{dateStyle:"medium",timeStyle:"short"})}
 function label(v){const map={needs_follow_up:"Needs Follow-Up",contacted:"Followed Up",no_follow_up_needed:"No Follow-Up Needed"};return map[v]||"Needs Follow-Up"}
+// The history endpoint provides recent records, not an exhaustive daily call log.
+// Use Denver calendar dates and explicit outcomes only; do not infer a miss from a hang-up.
+const businessDay=new Intl.DateTimeFormat("en-CA",{timeZone:"America/Denver",year:"numeric",month:"2-digit",day:"2-digit"});
+function isToday(c){const d=new Date(c.started_at||c.created_at||"");return Number.isFinite(d.getTime())&&businessDay.format(d)===businessDay.format(new Date());}
+function missed(c){
+const normalized=v=>String(v||"").trim().toLowerCase().replace(/[ -]+/g,"_");
+return [c.end_reason,c.call_outcome].map(normalized).some(v=>["missed","missed_call","no_answer","not_answered","dial_no_answer","dial_busy","busy","user_not_answered","agent_not_answered"].includes(v));
+}
 function show(){
 const query=search.value.trim().toLowerCase(),f=filter.value;
 const view=calls.filter(c=>(f==="all"||c.follow_up_status===f)&&
@@ -252,6 +263,10 @@ const view=calls.filter(c=>(f==="all"||c.follow_up_status===f)&&
 document.getElementById("total").textContent=calls.length;
 document.getElementById("need").textContent=calls.filter(c=>c.follow_up_status==="needs_follow_up").length;
 document.getElementById("people").textContent=calls.filter(c=>c.requested_human===true).length;
+const todaysCalls=calls.filter(isToday);
+document.getElementById("todayCalls").textContent=todaysCalls.length;
+document.getElementById("missedCalls").textContent=todaysCalls.filter(missed).length;
+document.getElementById("quoteCalls").textContent=todaysCalls.filter(c=>c.quote_status==="submitted").length;
 cards.innerHTML=view.length?view.map(c=>{
 const status=c.follow_up_status||"needs_follow_up",number=c.caller_phone||"Unknown / private number";
 const href=/^\+[1-9]\d{7,14}$/.test(c.caller_phone||"")?'<a href="tel:'+safe(c.caller_phone)+'">'+safe(number)+'</a>':safe(number);
@@ -263,6 +278,11 @@ return '<article class="card" data-call-id="'+safe(c.provider_call_id)+'">'+
 '<div class="card-head"><span class="card-top"><span class="phone">'+href+'</span><span class="call-date">'+safe(date(c.started_at||c.created_at))+'</span></span>'+
 '<span class="tag status-tag '+(status==="needs_follow_up"?"needs":"")+'">'+safe(label(status))+'</span>'+
 (callerLabel?'<span class="tag caller-history '+(prior===0?"new":"")+'">'+safe(callerLabel)+'</span>':"")+
+'<div class="calls-mobile-outcome">'+
+(missed(c)?'<span class="tag needs">Missed</span>':"")+
+(c.quote_status==="submitted"?'<span class="tag">Quote reported</span>':"")+
+(c.requested_human===true?'<span class="tag needs">Requested person</span>':"")+
+'<span class="calls-result-preview">'+safe(c.summary||c.end_reason||c.call_outcome||(c.ended_at?"Call ended":"Call in progress"))+'</span></div>'+
 '<div class="actions"><button class="small" type="button" data-action="view" aria-expanded="'+(isOpen?"true":"false")+'">'+(isOpen?"Hide":"View")+'</button>'+
 '<button class="small secondary danger" type="button" data-action="delete">Delete</button></div></div>'+
 '<div class="card-body"'+(isOpen?"":" hidden")+'><div class="meta"><span>Call ID: '+safe(c.provider_call_id)+'</span></div>'+
@@ -292,7 +312,8 @@ show();
 finally{refresh.disabled=false;}
 }
 cards.addEventListener("click",async event=>{
-const viewBtn=event.target.closest("button[data-action='view']");
+const mobileHeader=window.matchMedia("(max-width:720px)").matches&&!event.target.closest("a,button")?event.target.closest(".card-head"):null;
+const viewBtn=event.target.closest("button[data-action='view']")||mobileHeader?.querySelector("button[data-action='view']");
 if(viewBtn){
 const card=viewBtn.closest(".card"),id=card?.dataset.callId,body=card?.querySelector(".card-body");
 if(!id||!body)return;
@@ -325,5 +346,81 @@ load();
 </script>
   <script src="/assets/js/mobile-pull-refresh.js?v=20261113-pull-v1"></script>
   <script src="/dispatch-menu.js?v=20261129-command-center-menu-v1"></script>
+<style id="mg-mobile-calls-v1">
+  html body.mg-compact-inbound-calls .calls-mobile-title,
+  html body.mg-compact-inbound-calls .calls-mobile-outcome,
+  html body.mg-compact-inbound-calls .stats > .calls-mobile-stat {display:none !important}
+  @media screen and (max-width:720px) {
+    html body.mg-compact-inbound-calls .calls-desktop-title,
+    html body.mg-compact-inbound-calls .stats > .calls-desktop-stat {display:none !important}
+    html body.mg-compact-inbound-calls .calls-mobile-title {display:inline !important}
+    html body.mg-compact-inbound-calls > main {padding:10px 10px 8px !important;gap:6px !important}
+    html body.mg-compact-inbound-calls > main h1 {font-size:24px !important;line-height:1.1 !important;margin:0 0 4px !important}
+    html body.mg-compact-inbound-calls > main > .stats {
+      grid-template-columns:repeat(4,minmax(0,1fr)) !important;grid-template-rows:48px !important;
+      gap:5px !important;min-height:0 !important;height:auto !important;margin:0 0 5px !important;
+    }
+    html body.mg-compact-inbound-calls .stats > .stat:not(.calls-desktop-stat) {
+      display:flex !important;grid-column:auto !important;height:48px !important;min-height:0 !important;
+      padding:4px 3px !important;gap:2px !important;border-radius:11px !important;
+      background:rgba(40,8,57,.42) !important;box-shadow:none !important;font-size:9px !important;
+    }
+    html body.mg-compact-inbound-calls .stats > .stat b {font-size:21px !important;line-height:1 !important}
+    html body.mg-compact-inbound-calls .stats > .calls-today-stat {order:1;border-color:#ff59b4 !important}
+    html body.mg-compact-inbound-calls .stats > .calls-missed-stat {order:2;border-color:#ffad58 !important}
+    html body.mg-compact-inbound-calls .stats > .calls-quote-stat {order:3;border-color:#b87cf1 !important}
+    html body.mg-compact-inbound-calls .stats > .calls-follow-up-stat {order:4;border-color:#ff7c9b !important}
+    html body.mg-compact-inbound-calls > main .controls {
+      display:grid !important;grid-template-columns:minmax(0,1fr) minmax(0,.9fr) 38px !important;
+      gap:5px !important;margin:0 0 4px !important;padding:0 !important;
+      background:transparent !important;box-shadow:none !important;backdrop-filter:none !important;
+    }
+    html body.mg-compact-inbound-calls > main .controls input,
+    html body.mg-compact-inbound-calls > main .controls select {
+      min-width:0 !important;height:36px !important;min-height:36px !important;padding:5px 7px !important;font-size:11px !important;
+    }
+    html body.mg-compact-inbound-calls #refresh {
+      min-height:36px !important;height:36px !important;min-width:0 !important;padding:0 !important;
+      font-size:22px !important;background:rgba(41,8,60,.42) !important;background-image:none !important;
+      border:1px solid rgba(215,110,230,.65) !important;box-shadow:none !important;
+    }
+    html body.mg-compact-inbound-calls #message:empty {display:none !important}
+    html body.mg-compact-inbound-calls > main > #cards {gap:5px !important;padding:2px !important;grid-auto-rows:max-content !important;align-content:start !important}
+    html body.mg-compact-inbound-calls #cards > .card {
+      background:rgba(41,8,60,.48) !important;background-image:none !important;
+      border:1px solid rgba(218,91,197,.68) !important;border-radius:11px !important;box-shadow:none !important;
+    }
+    html body.mg-compact-inbound-calls #cards .card-head {
+      display:grid !important;grid-template-columns:minmax(0,1fr) auto auto !important;
+      gap:4px 6px !important;align-items:center !important;padding:7px 9px !important;cursor:pointer;
+    }
+    html body.mg-compact-inbound-calls #cards .card-top {grid-column:1;grid-row:1;min-width:0}
+    html body.mg-compact-inbound-calls #cards .phone,
+    html body.mg-compact-inbound-calls #cards .phone a {font-size:14px !important;line-height:1.2 !important;color:#fff8ff !important}
+    html body.mg-compact-inbound-calls #cards .call-date {font-size:10px !important;color:#d9c1e5 !important}
+    html body.mg-compact-inbound-calls #cards .status-tag {grid-column:2;grid-row:1}
+    html body.mg-compact-inbound-calls #cards .caller-history {grid-column:1/3;grid-row:2;justify-self:start}
+    html body.mg-compact-inbound-calls #cards .card-head .tag {
+      font-size:9px !important;line-height:1.1 !important;padding:3px 5px !important;min-height:0 !important;
+      background:rgba(93,38,111,.35) !important;color:#f3d9f7 !important;
+      border:1px solid rgba(213,120,225,.5) !important;
+    }
+    html body.mg-compact-inbound-calls #cards .card-head .tag.needs {background:rgba(255,154,62,.11) !important;color:#ffd19d !important;border-color:#e7a04e !important}
+    html body.mg-compact-inbound-calls #cards .caller-history.new {color:#9ef0c6 !important;border-color:#54c48a !important}
+    html body.mg-compact-inbound-calls #cards .calls-mobile-outcome {
+      display:flex !important;grid-column:1/-1;grid-row:3;align-items:center;gap:4px;flex-wrap:wrap;min-width:0;
+    }
+    html body.mg-compact-inbound-calls #cards .calls-result-preview {
+      flex:1 1 100%;min-width:0;font-size:10px;line-height:1.25;color:#ead8ef;
+      white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+    }
+    html body.mg-compact-inbound-calls #cards .actions {grid-column:3;grid-row:1/3;margin:0 !important;gap:4px !important;justify-content:flex-end}
+    html body.mg-compact-inbound-calls #cards .actions button {min-height:30px !important;font-size:10px !important;padding:4px 6px !important;background:rgba(41,8,60,.4) !important;background-image:none !important;border:1px solid rgba(215,110,230,.65) !important;box-shadow:none !important;color:#fff8ff !important}
+    html body.mg-compact-inbound-calls #cards .actions [data-action="delete"] {display:none !important}
+    html body.mg-compact-inbound-calls #cards .card:has([data-action="view"][aria-expanded="true"]) .actions [data-action="delete"] {display:inline-flex !important;color:#ffc4d0 !important}
+    html body.mg-compact-inbound-calls #cards .card-body {padding:8px 9px !important;font-size:12px !important}
+    html body.mg-compact-inbound-calls #cards .card-body[hidden] {display:none !important}
+  }
+</style>
 </body>
 </html>
