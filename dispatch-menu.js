@@ -550,7 +550,7 @@
     tabs.forEach(tab => {
       const link = document.createElement("a");
       link.className = "mg-mobile-tab";
-      link.href = tab.href;
+      link.href = tab.label === "Home" ? tab.href + "?v=20261201-mobile-home-fix-v1" : tab.href;
       if (tab.pages.includes(currentPage)) link.setAttribute("aria-current","page");
       link.innerHTML = tab.icon + "<span>" + tab.label + "</span>";
       link.querySelector("svg").setAttribute("aria-hidden","true");

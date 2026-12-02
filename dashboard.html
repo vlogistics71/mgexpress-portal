@@ -5384,7 +5384,15 @@
       });
     })();
   </script>
-  <script src="/dispatch-menu.js?v=20261201-mobile-more-v1"></script>
+  <script src="/dispatch-menu.js?v=20261201-mobile-home-fix-v1"></script>
+  <script>
+    // Recover a failed navigation script request without duplicating an initialized menu.
+    if (matchMedia("(max-width:720px)").matches && !document.getElementById("mgMobileNav") && !document.querySelector(".dispatch-side-menu")) {
+      const retry = document.createElement("script");
+      retry.src = "/dispatch-menu.js?v=20261201-mobile-home-fix-v1-retry";
+      document.body.appendChild(retry);
+    }
+  </script>
 <script src="/assets/js/dispatch-push.js?v=20261112-hidden-panel"></script>
   <style id="mg-create-job-form-sunset">
     body.mg-main-dashboard.mobile-create-expanded #createJobSection {
