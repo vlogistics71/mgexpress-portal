@@ -22,17 +22,44 @@
       return line;
     });
     const tabs = document.createElement("nav");
-    tabs.className = "mg-workflow-tabs";
+    tabs.className = "mg-workflow-tabs" + (options.bottomTabs ? " mg-edit-bottom-tabs" : "");
     tabs.setAttribute("aria-label", options.title + " sections");
     const buttons = labels.map((label, index) => {
       const button = document.createElement("button");
       button.type = "button";
-      button.textContent = label;
+      if (options.bottomTabs) {
+        const paths = [
+          ["M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2","M16 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0"],
+          ["M3 6h12v12H3z","M15 10h4l3 4v4h-7","M9 18a2 2 0 1 1-4 0 2 2 0 0 1 4 0","M21 18a2 2 0 1 1-4 0 2 2 0 0 1 4 0","M7 3v8m-3-3 3 3 3-3"],
+          ["M3 5h12v12H3z","M15 9h4l3 4v4h-7","M9 18a2 2 0 1 1-4 0 2 2 0 0 1 4 0","M21 18a2 2 0 1 1-4 0 2 2 0 0 1 4 0","m7 10 3 3 4-5"],
+          ["M12 3 3 7.5v9l9 4.5 9-4.5v-9L12 3z","m3 7.5 9 4.5 9-4.5M12 12v9M7.5 5.25l9 4.5"],
+          ["m9 14-5-5 5-5","M4 9h11a5 5 0 0 1 0 10h-3"],
+          ["M6 3h12v18l-3-2-3 2-3-2-3 2V3z","M14.5 8H11a2 2 0 0 0 0 4h2a2 2 0 0 1 0 4H9.5M12 6v12"]
+        ];
+        const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+        svg.setAttribute("viewBox", "0 0 24 24");
+        svg.setAttribute("fill", "none");
+        svg.setAttribute("stroke", "currentColor");
+        svg.setAttribute("stroke-width", "1.8");
+        svg.setAttribute("stroke-linecap", "round");
+        svg.setAttribute("stroke-linejoin", "round");
+        svg.setAttribute("aria-hidden", "true");
+        (paths[index] || []).forEach(d => {
+          const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+          path.setAttribute("d", d);
+          svg.appendChild(path);
+        });
+        const caption = document.createElement("span");
+        caption.textContent = ["Customer", "Pickup", "Delivery", "Service", "Return", "Billing"][index] || label;
+        button.setAttribute("aria-label", label);
+        button.append(svg, caption);
+      } else button.textContent = label;
       button.addEventListener("click", () => options.open(index));
       tabs.appendChild(button);
       return button;
     });
-    bar.append(top, track, tabs);
+    bar.append(top, track);
+    if (!options.bottomTabs) bar.appendChild(tabs);
     const footer = document.createElement("div");
     footer.className = "mg-workflow-footer";
     const back = document.createElement("button");
@@ -45,6 +72,7 @@
     panel.classList.add("mg-steps-ready");
     options.header.after(bar);
     panel.appendChild(footer);
+    if (options.bottomTabs) panel.appendChild(tabs);
 
     function render(index) {
       title.textContent = labels[index];
@@ -58,7 +86,7 @@
       next.textContent = index === labels.length - 1 ? options.lastLabel : "Next: " + labels[index + 1];
       next.hidden = Boolean(options.hideLastNext && index === labels.length - 1);
       const currentButton = buttons[index];
-      if (isMobile()) {
+      if (isMobile() && !options.bottomTabs) {
         const target = currentButton.offsetLeft - tabs.offsetLeft -
           (tabs.clientWidth - currentButton.offsetWidth) / 2;
         tabs.scrollTo({left:Math.max(0,target),behavior:"smooth"});
@@ -90,7 +118,7 @@
 
     const labels = sections.map(s => s.querySelector(".edit-section-title")?.textContent.trim() || "Details");
     let step = 0;
-    const controls = navigation(panel,labels,{title:"Edit Job",header,open:goTo,lastLabel:"Save Changes",hideLastNext:true});
+    const controls = navigation(panel,labels,{title:"Edit Job",header,open:goTo,lastLabel:"Save Changes",hideLastNext:true,bottomTabs:true});
     const save = document.createElement("button");
     save.className = "mg-workflow-save";
     save.textContent = "Save Changes";

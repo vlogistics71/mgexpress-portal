@@ -214,3 +214,50 @@
     #editJobModal .edit-panel-body,#assignModal .assign-panel-body {padding:7px}
   }
 }
+
+/* Edit Job only — dashboard-style bottom icon navigation. */
+#editJobModal .mg-edit-bottom-tabs {display:none}
+@media screen and (max-width:720px) {
+  html body.mg-deliveries-page #editJobModal .mg-workflow-progress {
+    background:rgba(35,8,54,.76)!important;border-bottom:1px solid rgba(238,99,218,.32)!important;
+    padding:7px 12px!important;gap:5px!important;
+  }
+  html body.mg-deliveries-page #editJobModal .mg-workflow-progress-header strong,
+  html body.mg-deliveries-page #editJobModal .mg-workflow-progress-header span {
+    color:#f5def3!important;-webkit-text-fill-color:#f5def3!important;
+  }
+  html body.mg-deliveries-page #editJobModal .mg-workflow-track i {background:rgba(243,146,221,.18)!important}
+  html body.mg-deliveries-page #editJobModal .mg-workflow-track i.done {background:rgba(255,105,189,.8)!important}
+  html body.mg-deliveries-page #editJobModal .mg-workflow-footer {
+    padding:6px 10px!important;gap:7px!important;background:rgba(35,8,54,.78)!important;
+    border-top:1px solid rgba(238,99,218,.32)!important;
+  }
+  html body.mg-deliveries-page #editJobModal .mg-workflow-footer button {
+    min-height:38px!important;background:rgba(255,42,156,.10)!important;background-image:none!important;
+    border:1px solid rgba(255,105,189,.65)!important;color:#fff0fb!important;
+    -webkit-text-fill-color:#fff0fb!important;box-shadow:none!important;
+  }
+  html body.mg-deliveries-page #editJobModal .mg-workflow-footer button[hidden] {display:none!important}
+  html body.mg-deliveries-page #editJobModal .mg-edit-bottom-tabs {
+    display:grid!important;grid-template-columns:repeat(6,minmax(0,1fr));gap:3px;
+    flex:0 0 auto;box-sizing:border-box;width:100%;max-width:100%;
+    padding:5px 5px max(7px,env(safe-area-inset-bottom));
+    overflow:hidden;background:rgba(35,8,54,.88)!important;
+    border-top:1px solid rgba(238,99,218,.42);
+  }
+  html body.mg-deliveries-page #editJobModal .mg-edit-bottom-tabs button {
+    display:flex!important;flex-direction:column;align-items:center;justify-content:center;gap:3px;
+    min-width:0;min-height:48px!important;padding:4px 1px!important;
+    border:1px solid transparent!important;border-radius:10px!important;
+    background:transparent!important;background-image:none!important;box-shadow:none!important;
+    color:#e5cce6!important;-webkit-text-fill-color:#e5cce6!important;
+    font-size:clamp(8px,2.6vw,10px)!important;font-weight:750;line-height:1.15;
+  }
+  html body.mg-deliveries-page #editJobModal .mg-edit-bottom-tabs button svg {width:22px;height:22px;flex:none}
+  html body.mg-deliveries-page #editJobModal .mg-edit-bottom-tabs button span {white-space:nowrap}
+  html body.mg-deliveries-page #editJobModal .mg-edit-bottom-tabs button[aria-current="step"] {
+    background:rgba(255,42,156,.13)!important;border-color:rgba(255,105,189,.65)!important;
+    color:#ff9ed5!important;-webkit-text-fill-color:#ff9ed5!important;
+  }
+  html body.mg-deliveries-page #editJobModal .mg-edit-bottom-tabs button:focus-visible {outline:2px solid #ff9ed5!important;outline-offset:-2px}
+}
