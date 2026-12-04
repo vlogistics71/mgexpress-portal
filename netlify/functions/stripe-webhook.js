@@ -1,13 +1,15 @@
 const {
   getStripeWebhookSecret,
+  getStripeSecretKey,
   loadQuoteById,
   sendResendEmail,
   sendTwilioSms,
-  signaturePayload,
+  supabaseRequest,
   toJsonResponse,
-  updateQuoteById,
   verifyStripeWebhookSignature
 } = require("./_shared");
+
+const { paymentDecision } = require("./_payment-verification");
 
 function parseEvent(rawBody) {
   try {
@@ -68,7 +70,7 @@ exports.handler = async function handler(event) {
       return toJsonResponse(405, { error: "Method not allowed" });
     }
 
-    const rawBody = event.body || "";
+    const rawBody = event.isBase64Encoded ? Buffer.from(event.body || "", "base64").toString("utf8") : event.body || "";
     const signatureHeader = event.headers["stripe-signature"] || event.headers["Stripe-Signature"] || event.headers["STRIPE-SIGNATURE"] || "";
     const webhookSecret = getStripeWebhookSecret();
 
@@ -81,7 +83,7 @@ exports.handler = async function handler(event) {
       return toJsonResponse(400, { error: "Invalid webhook payload" });
     }
 
-    if (stripeEvent.type !== "checkout.session.completed") {
+    if (!["checkout.session.completed", "checkout.session.async_payment_succeeded"].includes(stripeEvent.type)) {
       return toJsonResponse(200, { received: true, ignored: true, type: stripeEvent.type });
     }
 
@@ -102,35 +104,50 @@ exports.handler = async function handler(event) {
       return toJsonResponse(200, { received: true, ignored: true, reason: "quote_not_found", quote_id: quoteId, job_number: jobNumber });
     }
 
-    const paymentStatus = String(quote.payment_status || "").trim().toLowerCase();
-    const status = String(quote.status || "").trim().toLowerCase();
-    if (paymentStatus === "paid" && (status === "ready_to_dispatch" || status === "ready")) {
-      return toJsonResponse(200, { received: true, ignored: true, reason: "already_processed", quote_id: quote.id, job_number: quote.job_number || jobNumber });
+    const decision = paymentDecision(stripeEvent, quote, getStripeSecretKey());
+    if (decision !== "accept") {
+      if (!["already_processed", "payment_not_confirmed"].includes(decision)) {
+        console.warn("Stripe payment requires dispatch review", { quote_id: quote.id, reason: decision, event_id: stripeEvent.id });
+      }
+      return toJsonResponse(200, { received: true, ignored: true, reason: decision, quote_id: quote.id });
     }
 
-    const amountValue = quote.approved_price ?? quote.customer_charge ?? Number(session?.amount_total || 0) / 100;
-    const amountLabel = new Intl.NumberFormat("en-US", {
-      style: "currency",
-      currency: "USD"
-    }).format(Number(amountValue || 0));
+    const amountLabel = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(session.amount_total / 100);
 
-    const updateResult = await updateQuoteById(quote.id, {
-      payment_status: "paid",
-      status: "ready_to_dispatch"
+    // Compare-and-set: concurrent events, cancellations and price edits cannot
+    // overwrite a newer order state or send the confirmation twice.
+    const filters = new URLSearchParams({id: "eq." + quote.id});
+    for (const field of ["status", "payment_status", "approved_price", "customer_charge"]) {
+      filters.set(field, quote[field] == null ? "is.null" : "eq." + quote[field]);
+    }
+    const updated = await supabaseRequest("quotes?" + filters.toString(), {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ payment_status: "paid", status: "ready_to_dispatch" })
     });
+    if (!Array.isArray(updated) || updated.length === 0) {
+      const current = await loadQuoteById(quote.id, "id,payment_status,status");
+      if (["paid", "refunded", "partially_refunded"].includes(String(current?.payment_status || "").toLowerCase())) {
+        return toJsonResponse(200, { received: true, ignored: true, reason: "already_processed", quote_id: quote.id });
+      }
+      console.warn("Stripe payment order changed before confirmation", { quote_id: quote.id, event_id: stripeEvent.id });
+      return toJsonResponse(409, { error: "Order changed during payment verification; retry required." });
+    }
 
-    const confirmations = await maybeSendCustomerConfirmation({
-      quote,
-      amountLabel,
-      checkoutUrl: String(session?.url || "")
-    });
+    let confirmations = [];
+    try {
+      confirmations = await maybeSendCustomerConfirmation({ quote, amountLabel, checkoutUrl: String(session?.url || "") });
+    } catch (error) {
+      // Payment is already recorded. Never reopen or repeat it if messaging fails.
+      console.error("Payment recorded but customer confirmation failed", { quote_id: quote.id, message: error?.message });
+    }
 
     return toJsonResponse(200, {
       received: true,
       processed: true,
       quote_id: quote.id,
       job_number: quote.job_number || jobNumber,
-      updated: Boolean(updateResult),
+      updated: true,
       payment_status: "paid",
       job_status: "ready_to_dispatch",
       confirmations
