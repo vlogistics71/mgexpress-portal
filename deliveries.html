@@ -1841,6 +1841,21 @@
     }
     html body.mg-deliveries-page #deliveryList .card-facts .meta:last-child {text-align:right !important}
     html body.mg-deliveries-page #deliveryList .card-chevron {font-size:14px !important}
+    /* Mobile Orders: translucent status pills, matching the glass cards. */
+    html body.mg-deliveries-page.mg-dispatch-neon #deliveryList .job-heading .badge,
+    html body.mg-deliveries-page.mg-dispatch-neon #deliveryList .card-topline .badge {
+      background:rgba(255,42,156,.14) !important;
+      background-image:none !important;
+      border-color:rgba(255,105,189,.72) !important;
+      color:#fff0fb !important;
+      -webkit-text-fill-color:#fff0fb !important;
+      box-shadow:none !important;
+    }
+    html body.mg-deliveries-page.mg-dispatch-neon #deliveryList .job-heading .badge.stat {
+      background:rgba(88,211,151,.14) !important;
+      border-color:rgba(88,211,151,.65) !important;
+    }
+
   }
 </style>
 </body>
