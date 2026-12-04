@@ -187,15 +187,18 @@ function createReviewToken(quoteId) {
 async function geocodeAddress(input, expected) {
   const apiKey = String(process.env.GEOAPIFY_API_KEY || "34d895e9c6cd4d1faf0692f758aac8ac").trim();
   const url = new URL("https://api.geoapify.com/v1/geocode/search");
-  url.searchParams.set("text", input);
+  url.searchParams.set("text", input + ", USA");
   url.searchParams.set("format", "json");
   url.searchParams.set("limit", "5");
   url.searchParams.set("filter", "rect:-109.06,36.99,-102.04,41.00|countrycode:us");
   url.searchParams.set("apiKey", apiKey);
-  const result = await fetch(url);
-  if (!result.ok) throw new Error("Address lookup failed.");
-  const payload = await result.json();
-  const candidates = (Array.isArray(payload.results) ? payload.results : []).map(match => ({
+  async function lookup(requestUrl) {
+    let result;
+    try { result = await fetch(requestUrl, { signal: AbortSignal.timeout(3500) }); }
+    catch (_) { throw new Error("Address lookup timed out or network unavailable."); }
+    if (!result.ok) throw new Error("Address lookup failed (HTTP " + result.status + ").");
+    const payload = await result.json();
+    return (Array.isArray(payload.results) ? payload.results : []).map(match => ({
     lat: Number(match?.lat),
     lon: Number(match?.lon),
     postcode: String(match?.postcode || "").trim(),
@@ -206,11 +209,35 @@ async function geocodeAddress(input, expected) {
     stateCode: String(match?.state_code || "").trim(),
     countryCode: String(match?.country_code || "").trim().toLowerCase(),
     confidence: match?.rank?.confidence == null ? null : Number(match.rank.confidence)
-  })).filter(candidate => Number.isFinite(candidate.lat) && Number.isFinite(candidate.lon));
-  if (!candidates.length) throw new Error("Address could not be located.");
-  // Use an exact-number/street/state/ZIP match, not simply the geocoder's
-  // first result (which can be a street or a similar address).
-  return candidates.find(candidate => geocodeMatches(candidate, expected)) || candidates[0];
+    })).filter(candidate => Number.isFinite(candidate.lat) && Number.isFinite(candidate.lon));
+  }
+  let candidates = [];
+  let firstError = null;
+  try { candidates = await lookup(url); } catch (error) { firstError = error; }
+  const exact = candidates.find(candidate => geocodeMatches(candidate, expected));
+  if (exact) return exact;
+  // Try the structured address independently instead of relying on a single free-form lookup.
+  const backup = new URL(url);
+  backup.searchParams.delete("text");
+  backup.searchParams.set("housenumber", expected.street.match(/^\S+/)?.[0] || "");
+  backup.searchParams.set("street", expected.street.replace(STREET_NUMBER, "").trim());
+  backup.searchParams.set("city", expected.city);
+  backup.searchParams.set("state", expected.state);
+  backup.searchParams.set("postcode", expected.zip.slice(0, 5));
+  backup.searchParams.set("filter", "countrycode:us");
+  try {
+    const alternate = await lookup(backup);
+    const match = alternate.find(candidate => geocodeMatches(candidate, expected));
+    if (match) return match;
+    candidates = [...candidates, ...alternate];
+  } catch (error) { if (!firstError) firstError = error; }
+  // Keep approximate results tentative, but do not route to an unrelated state or ZIP.
+  const usable = candidates.find(candidate => candidate.stateCode.toUpperCase() === expected.state &&
+    candidate.postcode.slice(0,5) === expected.zip.slice(0,5) &&
+    candidate.housenumber.toLowerCase() === (expected.street.match(/^\S+/)?.[0] || "").toLowerCase() &&
+    normStreet(expected.street.replace(STREET_NUMBER, "")) === normStreet(candidate.street));
+  if (usable) return usable;
+  throw firstError || new Error("Address could not be located with a matching street and ZIP.");
 }
 
 async function calculateRouteMiles(pickup, delivery, pickupExpected, deliveryExpected) {
@@ -222,12 +249,22 @@ async function calculateRouteMiles(pickup, delivery, pickupExpected, deliveryExp
   url.searchParams.set("units", "imperial");
   url.searchParams.set("format", "json");
   url.searchParams.set("apiKey", apiKey);
-  const result = await fetch(url);
-  if (!result.ok) throw new Error("Route calculation failed.");
-  const payload = await result.json();
-  const miles = Number(payload?.results?.[0]?.distance);
-  if (!Number.isFinite(miles) || miles <= 0) throw new Error("Route mileage was unavailable.");
-  return { miles: Math.round(miles * 10) / 10, start, finish };
+  async function route(format) {
+    url.searchParams.set("format", format);
+    let result;
+    try { result = await fetch(url, { signal: AbortSignal.timeout(3500) }); }
+    catch (_) { throw new Error("Routing request timed out or network unavailable."); }
+    if (!result.ok) throw new Error("Route calculation failed (HTTP " + result.status + ").");
+    const payload = await result.json();
+    const data = payload?.results?.[0] || payload?.features?.[0]?.properties;
+    const miles = Number(data?.distance);
+    if (!Number.isFinite(miles) || miles <= 0) throw new Error("Route mileage was unavailable.");
+    return miles;
+  }
+  let miles;
+  try { miles = await route("json"); }
+  catch (_) { miles = await route("geojson"); }
+  return { miles: Math.max(0.1, Math.round(miles * 10) / 10), start, finish };
 
 }
 
@@ -480,6 +517,7 @@ exports.handler = async function handler(event) {
       internal_dispatch_notes: needsCustomReview ? [
         outsideServiceArea ? "CUSTOM QUOTE REQUIRED: OUTSIDE SERVICE AREA" : "",
         addressNeedsVerification ? "ADDRESS VERIFICATION REQUIRED: CUSTOM QUOTE" : "",
+        routeError ? "MAP LOOKUP: " + (routeError.message || "Unavailable") : "",
         ...verificationIssues
       ].filter(Boolean).join("\n") : null,
       // Only a dispatch approval flow may set approved_price/customer_charge.
