@@ -283,7 +283,7 @@
       display: none !important;
     }
 
-    @media (max-width: 900px) {
+    @media screen and (max-width: 900px) {
       .bol-header {
         grid-template-columns: 1fr;
       }
@@ -345,7 +345,69 @@
       }
     }
   </style>
-  <link rel="stylesheet" href="/assets/css/vice-city-theme.css?v=20261121-sunset-theme-v2">
+  <style id="mg-document-paper-and-portal-chrome">
+    /* Document paper remains independent of the dispatch portal theme. */
+    :root {--ink:#17212f;--line:#c6cdd6;--line-soft:#d9dfe6;--paper:#fff;--accent:#273b54}
+    .bol-document,.invoice-document {color:var(--ink);background:#fff}
+    .bol-header,.invoice-header {border:0;border-bottom:2px solid #273b54;padding:0 0 10px;margin-bottom:10px;align-items:start;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr)}
+    .brand-logo {width:172px;height:75px;max-height:75px;object-fit:contain;object-position:left center;margin-bottom:5px}
+    .doc-title {font-size:25px;line-height:1.1;color:#17212f;letter-spacing:.015em}
+    .doc-subtitle {color:#48566a;font-size:10px;letter-spacing:.065em}
+    .head-grid,.header-meta {border:1px solid #c6cdd6;border-radius:5px;overflow:hidden}
+    .head-row,.header-meta-row {font-size:11px;grid-template-columns:118px minmax(0,1fr);min-height:23px}
+    .head-row .label,.header-meta-row .meta-label {color:#35465c;background:#f4f6f8}
+    .section,.panel,.service-table,.package-grid,.instructions-block,.footer-bar {border:1px solid #c6cdd6;border-radius:5px;padding:8px;margin-bottom:8px;background:#fff;box-shadow:none}
+    .section-title {color:#273b54;border-bottom:1px solid #c6cdd6;font-size:11px;font-weight:800;padding-bottom:5px;margin-bottom:4px}
+    .line {font-size:11px;line-height:1.25;grid-template-columns:108px minmax(0,1fr);min-height:21px;border-color:#dce1e7}
+    .line .label {color:#48566a;font-size:10px;font-weight:700}
+    .line .value {color:#17212f}
+    .service-grid .line,.package-lines .line,.return-lines .line,.footer-grid .line {grid-template-columns:110px minmax(0,1fr);border-color:#dce1e7}
+    .instructions-text {font-size:11px;line-height:1.35;color:#17212f}
+    .footer-bar {margin-bottom:0}
+    .footer-doc {margin-top:5px;color:#48566a}
+    .invoice-table {font-size:11px}
+    .invoice-table th,.invoice-table td {border-color:#c6cdd6;padding:6px 7px}
+    .invoice-table th {color:#273b54;background:#f1f4f7;font-size:10px}
+    .invoice-table .money {text-align:right}
+    .totals-grid {padding-top:3px}
+    .status-badge.paid {background:#fff;color:#21653e;border-color:#21653e}
+    .invoice-document .value a {color:#174e91;text-decoration:underline}
+    .invoice-document .value strong {color:#17212f;font-size:12px}
+    @media screen {
+      html,body {background:#17051f;color:#fff8ff}
+      body {background:linear-gradient(180deg,rgba(24,4,39,.16),rgba(24,4,39,.60) 250px,#17051f 470px),url("/assets/images/vice-city-dashboard-banner.png") center top / 100% 340px no-repeat,#17051f;background-attachment:fixed}
+      .screen-shell {padding:18px 14px 30px;gap:15px}
+      .controls {width:min(100%,980px);border:1px solid rgba(192,75,255,.66);background:rgba(35,8,56,.55);border-radius:12px;backdrop-filter:blur(7px);padding:10px 12px}
+      .btn {background:rgba(44,11,65,.46);color:#fff8ff;border:1px solid rgba(255,100,190,.72);border-radius:9px;min-height:36px;padding:8px 12px}
+      .btn:hover {background:rgba(192,75,255,.20)}
+      .btn:focus-visible {outline:2px solid #ff963f;outline-offset:2px}
+      .status-text {color:#f3e5f5;font-size:12px}
+      .error-box {background:rgba(35,8,56,.82);border:1px solid #ff7389;border-radius:10px;color:#fff8ff}
+      #bolDocument,#invoiceDocument {width:7.9in;min-width:7.9in;max-width:none;padding:0.25in;border:1px solid #dce1e7;box-shadow:0 12px 40px rgba(5,0,16,.32)}
+      .route-grid,.service-grid,.package-lines,.return-lines,.footer-grid,.bill-grid,.summary-grid,.totals-grid {grid-template-columns:repeat(2,minmax(0,1fr))}
+      .invoice-modal {background:#210b35;color:#fff8ff;border:1px solid rgba(192,75,255,.72);border-radius:14px;padding:16px}
+    }
+    @media screen and (max-width:720px) {
+      .screen-shell {padding:10px 8px 20px}
+      .controls {gap:8px;padding:8px}
+      .control-actions {gap:5px}
+      .btn {font-size:12px;padding:6px 9px}
+    }
+    @media print {
+      html,body {background:#fff!important;color:#17212f!important}
+      .screen-shell {display:block;min-height:0;padding:0;gap:0}
+      #bolDocument,#invoiceDocument {width:100%;min-width:0;max-width:none;padding:0;border:0;box-shadow:none}
+      .bol-header,.invoice-header {grid-template-columns:minmax(0,1.25fr) minmax(0,1fr)}
+      .route-grid,.service-grid,.package-lines,.return-lines,.footer-grid,.bill-grid,.summary-grid,.totals-grid {grid-template-columns:repeat(2,minmax(0,1fr))}
+      .brand-logo {height:65px;max-height:65px}
+      .section,.panel,.service-table,.package-grid,.instructions-block,.footer-bar {padding:6px;margin-bottom:6px}
+      .line {font-size:10.5px;min-height:19px}
+      .line .label {font-size:9.5px}
+      .section-title {padding-bottom:3px}
+      .controls,.error-box,.status-text,.invoice-modal-backdrop {display:none!important}
+      .invoice-table tr {break-inside:avoid}
+    }
+  </style>
 </head>
 <body>
   <div class="screen-shell">
@@ -692,7 +754,7 @@
         bolDocument.innerHTML = ""
           + "<header class=\"bol-header\">"
           + "  <div>"
-          + "    <img class=\"brand-logo\" src=\"/assets/images/mg-express-logo-2026.svg\" alt=\"MG Express\">"
+          + "    <img class=\"brand-logo\" src=\"https://migenteexpress.com/assets/mg-express-logo-2026.jpg\" alt=\"MG Express\">"
           + "    <div class=\"doc-title\">BILL OF LADING</div>"
           + "    <div class=\"doc-subtitle\">Delivery Documentation</div>"
           + "  </div>"
