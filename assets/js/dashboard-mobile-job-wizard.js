@@ -261,7 +261,7 @@
   }, true);
   form.addEventListener("keydown", event => {
     if (!workstationMode() || stepIndex === steps.length - 1 || event.key !== "Enter"
-      || !event.target.matches("input:not([type=button]):not([type=submit])") || event.isComposing) return;
+      || event.defaultPrevented || !event.target.matches("input:not([type=button]):not([type=submit]):not([type=search])") || event.isComposing) return;
     event.preventDefault();
     goNext();
   });
@@ -299,6 +299,10 @@
     if (mobileMode()) form.scrollTop = 0;
   }
 
+  const testButton = document.getElementById("createTestJobBtn");
+  if (testButton) new MutationObserver(() => {
+    if (workstationMode() && !testButton.querySelector(".mg-desktop-action-icon")) syncHeaderIcons();
+  }).observe(testButton,{childList:true});
   window.addEventListener("mg-create-job-expanded", sync);
   mobile.addEventListener?.("change", sync);
   desktopWorkstation.addEventListener?.("change", sync);
