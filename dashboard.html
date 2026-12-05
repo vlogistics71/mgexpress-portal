@@ -5384,12 +5384,12 @@
       });
     })();
   </script>
-  <script src="/dispatch-menu.js?v=20261201-mobile-home-fix-v1"></script>
+  <script src="/dispatch-menu.js?v=20261204-mobile-revenue-more-v1"></script>
   <script>
     // Recover a failed navigation script request without duplicating an initialized menu.
     if (matchMedia("(max-width:720px)").matches && !document.getElementById("mgMobileNav") && !document.querySelector(".dispatch-side-menu")) {
       const retry = document.createElement("script");
-      retry.src = "/dispatch-menu.js?v=20261201-mobile-home-fix-v1-retry";
+      retry.src = "/dispatch-menu.js?v=20261204-mobile-revenue-more-v1-retry";
       document.body.appendChild(retry);
     }
   </script>
@@ -5701,41 +5701,15 @@
       }
     }
   </style>
-<style id="mg-mobile-home-blue-map-20261204">
+<style id="mg-mobile-home-map-only-20261204">
   @media screen and (max-width:720px) {
-    html body.mg-main-dashboard:not(.mobile-create-expanded) main.container > .stats > :is(#cardPendingPayment,#cardReadyDispatch,#cardLiveJobs,#cardCompletedJobs,#mgMobileCreateJobCard),
-    html body.mg-main-dashboard:not(.mobile-create-expanded) .page-heading #newQuoteButton {display:none!important}
+    html body.mg-main-dashboard:not(.mobile-create-expanded) main.container > .stats,
+    html body.mg-main-dashboard:not(.mobile-create-expanded) .page-heading #newQuoteButton {
+      display:none!important;
+    }
     html body.mg-main-dashboard:not(.mobile-create-expanded) main.container > .page-heading {
-      border:0!important;box-shadow:none!important;margin-bottom:clamp(32px,13dvh,112px)!important;
-    }
-    html body.mg-main-dashboard:not(.mobile-create-expanded) main.container > .stats {
-      display:grid!important;grid-template-columns:minmax(0,1fr)!important;
-      grid-template-rows:clamp(44px,7.5dvh,54px)!important;grid-auto-rows:0!important;
-      border:0!important;padding:0!important;gap:0!important;margin:0 0 8px!important;
-      flex:0 0 auto!important;min-height:0!important;height:auto!important;
-    }
-    html body.mg-main-dashboard:not(.mobile-create-expanded) main.container > .stats > #cardRevenueToday {
-      grid-row:1!important;grid-column:1!important;
-      grid-template-columns:30px minmax(0,1fr) auto!important;grid-template-rows:1fr!important;
-      align-items:center!important;justify-items:stretch!important;
-      min-height:0!important;padding:5px 12px!important;
-      border:2px solid #19c9ff!important;
-      box-shadow:0 0 10px rgba(0,190,255,.48),inset 0 0 5px rgba(0,190,255,.14)!important;
-    }
-    html body.mg-main-dashboard:not(.mobile-create-expanded) main.container > .stats > #cardRevenueToday::before {
-      grid-column:1!important;grid-row:1!important;width:22px!important;height:22px!important;
-    }
-    html body.mg-main-dashboard:not(.mobile-create-expanded) main.container > .stats > #cardRevenueToday::after {
-      grid-column:1!important;grid-row:1!important;justify-self:end!important;align-self:center!important;
-      width:2px!important;height:75%!important;min-height:20px!important;margin:0!important;
-    }
-    html body.mg-main-dashboard:not(.mobile-create-expanded) main.container > .stats > #cardRevenueToday .stat-label {
-      grid-column:2!important;grid-row:1!important;justify-self:center!important;align-self:center!important;
-      text-align:center!important;font-size:clamp(9px,2.8vw,11px)!important;
-    }
-    html body.mg-main-dashboard:not(.mobile-create-expanded) main.container > .stats > #cardRevenueToday .stat-number {
-      grid-column:3!important;grid-row:1!important;justify-self:end!important;align-self:center!important;
-      font-size:clamp(20px,6vw,25px)!important;
+      border:0!important;box-shadow:none!important;
+      margin-bottom:clamp(44px,20dvh,164px)!important;
     }
     html body.mg-main-dashboard:not(.mobile-create-expanded) main.container > #pickupMapSection {
       border:2px solid #19c9ff!important;
