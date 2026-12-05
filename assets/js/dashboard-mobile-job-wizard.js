@@ -105,6 +105,38 @@
   const bars = Array.from(progress.querySelectorAll(".mg-wizard-bars i"));
   const tabs = Array.from(progress.querySelectorAll("[data-job-section]"));
   const mobile = window.matchMedia("(max-width: 650px)");
+  const desktopWorkstation = window.matchMedia("(min-width: 721px)");
+  const tabIcons = [accordionIcons.Customer, accordionIcons.Pickup, accordionIcons.Service, accordionIcons["AI Pricing Assistant"]];
+  tabs.forEach((tab,index) => {
+    const icon = document.createElement("span");
+    icon.className = "mg-desktop-tab-icon";
+    icon.innerHTML = tabIcons[index];
+    tab.prepend(icon);
+  });
+  const desktopHeaderButtons = [
+    [collapseButton,"Home",'<path d="m3 10 9-7 9 7v10h-6v-6H9v6H3z"/>'],
+    [document.getElementById("createTestJobBtn"),"Create Test Job",'<path d="M9 3h6M10 3v6l-5 9a2 2 0 0 0 2 3h10a2 2 0 0 0 2-3l-5-9V3M8 15h8"/>'],
+    [refreshButton,"Refresh",'<path d="M20 11a8 8 0 1 0-2 6M20 4v7h-7"/>']
+  ];
+  function workstationMode() { return desktopWorkstation.matches && formExpanded(); }
+  function syncHeaderIcons() {
+    desktopHeaderButtons.forEach(([button,label,paths]) => {
+      if (!button) return;
+      if (workstationMode()) {
+        button.setAttribute("aria-label",label);
+        button.title = label;
+        if (!button.querySelector(".mg-desktop-action-icon")) {
+          const icon = document.createElement("span");
+          icon.className = "mg-desktop-action-icon";
+          icon.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">' + paths + '</svg>';
+          button.prepend(icon);
+        }
+      } else {
+        button.querySelector(".mg-desktop-action-icon")?.remove();
+        if (button === collapseButton) { button.removeAttribute("aria-label"); button.removeAttribute("title"); }
+      }
+    });
+  }
   const extraPricing = document.getElementById("pricingExtraOptions");
   if (!mobile.matches && extraPricing) extraPricing.removeAttribute("open");
 
@@ -132,10 +164,15 @@
 
   function render() {
     document.body.classList.toggle("desktop-create-expanded", desktopMode());
+    document.body.classList.toggle("mg-desktop-workstation", workstationMode());
+    form.classList.toggle("mg-desktop-address-step", workstationMode() && stepIndex === 1);
+    if (workstationMode()) body.appendChild(progress);
+    else if (progress.nextElementSibling !== form) body.insertBefore(progress,form);
     if (!formExpanded()) {
       restoreSubmit();
       panels.forEach(item => item.classList.remove("mg-wizard-active"));
       if (serviceTitle) serviceTitle.textContent = "Service";
+      syncHeaderIcons();
       return;
     }
 
@@ -148,7 +185,7 @@
     tabs.forEach((tab, index) => tab.setAttribute("aria-pressed", String(index === stepIndex)));
     bars.forEach((bar, index) => bar.classList.toggle("active", index <= stepIndex));
 
-    if (mobileMode()) {
+    if (mobileMode() || workstationMode()) {
       next.hidden = stepIndex === steps.length - 1;
       submitSlot.hidden = !next.hidden;
       if (next.hidden) moveSubmitToFooter();
@@ -164,6 +201,7 @@
       back.hidden = true;
       if (collapseButton) collapseButton.textContent = "Home";
     }
+    syncHeaderIcons();
   }
 
   function showStep(index, focusField = false) {
@@ -193,7 +231,7 @@
   }
 
   function goNext() {
-    if (!mobileMode()) return;
+    if (!mobileMode() && !workstationMode()) return;
     const invalid = firstInvalidInStep(stepIndex);
     if (invalid) {
       invalid.focus();
@@ -209,10 +247,24 @@
     });
   });
   back.addEventListener("click", () => {
-    if (mobileMode() && stepIndex > 0) showStep(stepIndex - 1);
+    if ((mobileMode() || workstationMode()) && stepIndex > 0) showStep(stepIndex - 1);
     else collapseButton?.click();
   });
   next.addEventListener("click", goNext);
+
+  form.addEventListener("submit", event => {
+    if (workstationMode() && stepIndex < steps.length - 1) {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      goNext();
+    }
+  }, true);
+  form.addEventListener("keydown", event => {
+    if (!workstationMode() || stepIndex === steps.length - 1 || event.key !== "Enter"
+      || !event.target.matches("input:not([type=button]):not([type=submit])") || event.isComposing) return;
+    event.preventDefault();
+    goNext();
+  });
 
   originalSubmit.addEventListener("click", event => {
     if (!formExpanded()) return;
@@ -249,6 +301,7 @@
 
   window.addEventListener("mg-create-job-expanded", sync);
   mobile.addEventListener?.("change", sync);
+  desktopWorkstation.addEventListener?.("change", sync);
   window.addEventListener("resize", sync);
   refreshButton?.addEventListener("click", () => showStep(0));
   sync();
