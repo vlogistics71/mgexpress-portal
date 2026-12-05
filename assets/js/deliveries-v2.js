@@ -913,7 +913,7 @@
       const statusClass = isComplete(delivery) ? "stat" : isRejected(delivery) ? "return" : "";
       const serviceLabel = [delivery.delivery_speed, delivery.service_level].filter(Boolean).join(" • ");
       return `
-        <div class="card ${categoryClass}" data-delivery-id="${escapeHtml(String(delivery.id || ""))}" role="button" tabindex="0" aria-label="Open ${escapeHtml(delivery.job_number || "delivery")} details">
+        <div class="card ${categoryClass}" data-job-stage="${escapeHtml(statusLabel.toLowerCase().replace(/\s+/g, "-"))}" data-delivery-id="${escapeHtml(String(delivery.id || ""))}" role="button" tabindex="0" aria-label="Open ${escapeHtml(delivery.job_number || "delivery")} details">
           <div class="card-main">
             <div class="job-identity">
               <div class="job-heading">
