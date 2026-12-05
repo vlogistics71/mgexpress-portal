@@ -6,7 +6,7 @@
   <title>Deliveries | MG Express Dispatch</title>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="assets/js/config.js"></script>
-  <script defer src="assets/js/deliveries-v2.js?v=20261201-mobile-orders-v1"></script>
+  <script defer src="assets/js/deliveries-v2.js?v=20261204-mobile-orders-cards-v2"></script>
   <link rel="stylesheet" href="/assets/css/mobile-delivery-details-steps.css?v=20261116-overview2">
   <style>
     * { box-sizing: border-box; }
@@ -800,6 +800,13 @@
         <h1 class="page-title"><span class="order-desktop-title">Active Jobs</span><span class="order-mobile-title">Orders</span></h1>
       </div>
       <div class="active-jobs-actions"><button class="action-btn primary-compact" id="newDeliveryButton" type="button"><span class="active-jobs-full">+ Create New Job</span><span class="active-jobs-short">+ New Job</span></button></div>
+    </section>
+
+    <section id="mgMobileOrdersCards" aria-label="Order overview">
+      <button type="button" class="mg-order-overview-card" data-order-filter="mobile_pending" style="--order-accent:#ff2998"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 2 10 5-10 5L2 7l10-5ZM2 12l10 5 10-5M2 17l10 5 10-5"/></svg><span class="mg-order-overview-label">New / Pending Payment</span><strong id="mgOrdersPendingCount">--</strong></button>
+      <button type="button" class="mg-order-overview-card" data-order-filter="mobile_live" style="--order-accent:#c04bff"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 5h13v12H2zM15 9h4l3 4v4h-7"/><circle cx="6" cy="19" r="2"/><circle cx="18" cy="19" r="2"/></svg><span class="mg-order-overview-label">Live Jobs</span><strong id="mgOrdersLiveCount">--</strong></button>
+      <button type="button" class="mg-order-overview-card" data-order-filter="mobile_completed_today" style="--order-accent:#ff6477"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m7 12 3 3 7-7"/></svg><span class="mg-order-overview-label">Completed Jobs</span><strong id="mgOrdersCompletedCount">--</strong><small>Today</small></button>
+      <button type="button" class="mg-order-overview-card mg-order-create" id="mgOrdersCreateJob" style="--order-accent:#ff963f"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 7v10M7 12h10"/></svg><span class="mg-order-overview-label">Create New Job</span></button>
     </section>
 
     <section class="summary-grid">
@@ -1884,6 +1891,35 @@
       outline:2px solid #ff9ed5!important;outline-offset:2px!important;
     }
     html body.mg-deliveries-page.mg-dispatch-neon .mg-job-action-dialog button:disabled {opacity:.55!important}
+  }
+</style>
+<style id="mg-mobile-orders-relocated-cards">
+  #mgMobileOrdersCards {display:none!important}
+  @media screen and (max-width:720px) {
+    html body.mg-deliveries-page main.container > .summary-grid,
+    html body.mg-deliveries-page .page-head .active-jobs-actions {display:none!important}
+    html body.mg-deliveries-page main.container > #mgMobileOrdersCards {
+      display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;
+      flex:0 0 auto;min-width:0;margin:0 0 7px;
+    }
+    html body.mg-deliveries-page #mgMobileOrdersCards > .mg-order-overview-card {
+      display:flex!important;flex-direction:column;align-items:center;justify-content:center;
+      gap:2px;min-width:0;min-height:86px;padding:5px 2px!important;
+      border:1.5px solid var(--order-accent)!important;border-radius:12px!important;
+      background:rgba(35,9,53,.42)!important;background-image:none!important;
+      box-shadow:0 0 9px color-mix(in srgb,var(--order-accent) 25%,transparent)!important;
+      color:#fff8ff!important;-webkit-text-fill-color:currentColor!important;
+      font-family:inherit;text-align:center;cursor:pointer;touch-action:manipulation;
+    }
+    html body.mg-deliveries-page #mgMobileOrdersCards svg {width:20px;height:20px;flex:none;color:var(--order-accent)}
+    html body.mg-deliveries-page #mgMobileOrdersCards .mg-order-overview-label {
+      display:block;max-width:100%;font-size:clamp(8px,2.45vw,11px);font-weight:800;line-height:1.1;text-transform:uppercase;
+    }
+    html body.mg-deliveries-page #mgMobileOrdersCards strong {font-size:23px;line-height:1}
+    html body.mg-deliveries-page #mgMobileOrdersCards small {font-size:8px;line-height:1;text-transform:uppercase;color:#fff8ff!important}
+    html body.mg-deliveries-page #mgMobileOrdersCards .mg-order-create {gap:7px}
+    html body.mg-deliveries-page #mgMobileOrdersCards .mg-order-create svg {width:25px;height:25px}
+    html body.mg-deliveries-page #mgMobileOrdersCards button:focus-visible {outline:2px solid #fff;outline-offset:2px}
   }
 </style>
 </body>
