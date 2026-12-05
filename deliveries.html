@@ -6,7 +6,7 @@
   <title>Deliveries | MG Express Dispatch</title>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="assets/js/config.js"></script>
-  <script defer src="assets/js/deliveries-v2.js?v=20261205-approve-payment-v1"></script>
+  <script defer src="assets/js/deliveries-v2.js?v=20261205-desktop-queue-glass-v1"></script>
   <link rel="stylesheet" href="/assets/css/mobile-delivery-details-steps.css?v=20261116-overview2">
   <style>
     * { box-sizing: border-box; }
@@ -811,19 +811,19 @@
 
     <section class="summary-grid">
       <div class="summary-card">
-        <div class="summary-label"><span class="summary-dot general"></span>Total Open</div>
+        <div class="summary-label"><span class="summary-dot general"></span>Total Open</div><svg class="mg-queue-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 2 10 5-10 5L2 7l10-5ZM2 12l10 5 10-5M2 17l10 5 10-5"/></svg>
         <div class="summary-value" id="summaryTotalOpen">--</div>
       </div>
       <div class="summary-card order-unassigned-counter">
-        <div class="summary-label"><span class="summary-dot medical"></span>Unassigned</div>
+        <div class="summary-label"><span class="summary-dot medical"></span>Unassigned</div><svg class="mg-queue-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="7" r="4"/><path d="M4 21v-2a8 8 0 0 1 16 0v2Z"/></svg>
         <div class="summary-value" id="summaryUnassigned">--</div>
       </div>
       <div class="summary-card">
-        <div class="summary-label"><span class="summary-dot special"></span>In Transit</div>
+        <div class="summary-label"><span class="summary-dot special"></span>In Transit</div><svg class="mg-queue-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 5h13v12H2zM15 9h4l3 4v4h-7"/><circle cx="6" cy="19" r="2"/><circle cx="18" cy="19" r="2"/></svg>
         <div class="summary-value" id="summaryInTransit">--</div>
       </div>
       <div class="summary-card">
-        <div class="summary-label"><span class="summary-dot legal"></span>Waiting Payment</div>
+        <div class="summary-label"><span class="summary-dot legal"></span>Waiting Payment</div><svg class="mg-queue-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 4 16 4 16 0V5M4 12c0 4 16 4 16 0"/></svg>
         <div class="summary-value" id="summaryWaitingPayment">--</div>
       </div>
     </section>
@@ -854,7 +854,7 @@
         <option value="delivery_time">Delivery Time</option>
         <option value="customer">Customer</option>
       </select>
-      <button class="action-btn secondary hidden" id="refreshButton" type="button">Refresh</button>
+      <button class="action-btn secondary hidden" id="refreshButton" type="button" title="Refresh jobs" aria-label="Refresh jobs"><svg class="mg-queue-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2 6M20 4v7h-7"/></svg><span>Refresh</span></button>
     </section>
 
     <section class="panel">
@@ -1920,6 +1920,131 @@
     html body.mg-deliveries-page #mgMobileOrdersCards .mg-order-create {gap:7px}
     html body.mg-deliveries-page #mgMobileOrdersCards .mg-order-create svg {width:25px;height:25px}
     html body.mg-deliveries-page #mgMobileOrdersCards button:focus-visible {outline:2px solid #fff;outline-offset:2px}
+  }
+</style>
+<style id="mg-desktop-active-jobs-glass-20261205">
+  .mg-queue-icon{display:none}
+  @media screen and (min-width:721px) {
+    html body.mg-deliveries-page.mg-dispatch-neon main.container{
+      width:min(1440px,100%)!important;max-width:1440px!important;
+      padding:14px clamp(16px,2vw,28px) 24px!important;
+    }
+    html body.mg-deliveries-page.mg-dispatch-neon .page-head{margin:0 0 10px!important;min-height:40px;align-items:center;padding-right:58px}
+    html body.mg-deliveries-page .page-head .eyebrow{display:none!important}
+    html body.mg-deliveries-page .page-head .page-title{font-size:clamp(26px,2.8vw,38px)!important;line-height:1.1}
+    html body.mg-deliveries-page .summary-grid{gap:10px!important;margin:0 0 10px!important}
+    html body.mg-deliveries-page.mg-dispatch-neon .summary-grid>.summary-card{
+      --queue-accent:#ff64bd;
+      position:relative;display:grid!important;grid-template-columns:34px minmax(0,1fr) auto;
+      grid-template-rows:auto;align-items:center!important;align-content:center!important;
+      justify-content:stretch!important;min-height:58px!important;padding:9px 12px!important;
+      gap:8px!important;text-align:left!important;
+      background:rgba(33,9,52,.48)!important;background-image:none!important;
+      border:1px solid var(--queue-accent)!important;border-radius:13px!important;
+      box-shadow:0 0 10px color-mix(in srgb,var(--queue-accent) 18%,transparent)!important;
+    }
+    html body.mg-deliveries-page.mg-dispatch-neon .summary-grid>.summary-card:nth-child(2){--queue-accent:#ff963f}
+    html body.mg-deliveries-page.mg-dispatch-neon .summary-grid>.summary-card:nth-child(3){--queue-accent:#c04bff}
+    html body.mg-deliveries-page.mg-dispatch-neon .summary-grid>.summary-card:nth-child(4){--queue-accent:#ffb66a}
+    html body.mg-deliveries-page .summary-card .summary-dot{display:none!important}
+    html body.mg-deliveries-page .summary-grid .mg-queue-icon{display:block;width:29px;height:29px;grid-column:1;grid-row:1;color:var(--queue-accent)}
+    html body.mg-deliveries-page .summary-grid .summary-label{grid-column:2;grid-row:1;justify-content:start!important;font-size:clamp(10px,1vw,14px)!important;letter-spacing:0!important;line-height:1.15!important}
+    html body.mg-deliveries-page .summary-grid .summary-value{grid-column:3;grid-row:1;font-size:28px!important}
+    html body.mg-deliveries-page.mg-dispatch-neon main.container>.toolbar{
+      display:grid!important;grid-template-columns:minmax(0,1.65fr) minmax(145px,.75fr) 40px;
+      gap:6px 9px!important;padding:0!important;margin:0 0 8px!important;
+      background:transparent!important;background-image:none!important;box-shadow:none!important;border:0!important;
+      align-items:end;
+    }
+    html body.mg-deliveries-page .toolbar .control label{font-size:10px!important;margin-bottom:4px!important}
+    html body.mg-deliveries-page.mg-dispatch-neon .toolbar .control :is(input,select){
+      height:38px!important;min-height:38px!important;padding:6px 12px!important;
+      background:rgba(28,7,48,.55)!important;background-image:none!important;
+      font-size:13px!important;border-color:rgba(192,75,255,.78)!important;
+    }
+    html body.mg-deliveries-page.mg-dispatch-neon .toolbar #refreshButton{
+      display:grid!important;place-items:center;width:40px;height:38px;min-height:38px;padding:0!important;
+      background:rgba(30,8,50,.42)!important;background-image:none!important;
+      border:1px solid rgba(192,75,255,.78)!important;border-radius:10px!important;
+    }
+    html body.mg-deliveries-page .toolbar #refreshButton .mg-queue-icon{display:block;width:20px;height:20px}
+    html body.mg-deliveries-page .toolbar #refreshButton span{display:none}
+    html body.mg-deliveries-page .toolbar #statusSummary{grid-column:1/-1;font-size:11px!important;min-height:0}
+    html body.mg-deliveries-page .toolbar #categoryFilters{display:flex!important;grid-column:1/-1;flex-wrap:wrap;gap:6px}
+    html body.mg-deliveries-page.mg-dispatch-neon .toolbar #categoryFilters .chip{
+      min-height:29px!important;padding:4px 12px!important;font-size:11px!important;
+      background:rgba(36,9,56,.42)!important;background-image:none!important;
+      border:1px solid rgba(192,75,255,.62)!important;border-radius:9px!important;box-shadow:none!important;
+      color:#f8efff!important;-webkit-text-fill-color:currentColor!important;
+    }
+    html body.mg-deliveries-page.mg-dispatch-neon .toolbar #categoryFilters .chip.active{
+      background:rgba(255,41,152,.13)!important;background-image:none!important;
+      border-color:#ff70bf!important;box-shadow:0 0 7px rgba(255,41,152,.2)!important;
+    }
+    html body.mg-deliveries-page.mg-dispatch-neon main.container>.panel{
+      margin:0!important;padding:0!important;border:0!important;background:transparent!important;background-image:none!important;box-shadow:none!important;overflow:visible!important;
+    }
+    html body.mg-deliveries-page #deliveryList{gap:5px!important;padding:0!important}
+    html body.mg-deliveries-page.mg-dispatch-neon #deliveryList .card[role="button"]{
+      --job-accent:#ff64bd;
+      min-height:58px!important;padding:6px 10px!important;gap:8px!important;
+      grid-template-columns:minmax(0,1fr) 26px!important;
+      border:1px solid rgba(192,75,255,.65)!important;border-left:4px solid var(--job-accent)!important;
+      border-radius:12px!important;background:rgba(34,8,52,.49)!important;background-image:none!important;
+      box-shadow:0 2px 9px rgba(8,0,23,.16)!important;
+    }
+    html body.mg-deliveries-page #deliveryList .card[data-job-stage="ready"]{--job-accent:#ff963f}
+    html body.mg-deliveries-page #deliveryList .card:is([data-job-stage="assigned"],[data-job-stage="accepted"],[data-job-stage="in-transit"]){--job-accent:#c04bff}
+    html body.mg-deliveries-page #deliveryList .card[data-job-stage="completed"]{--job-accent:#58d397}
+    html body.mg-deliveries-page #deliveryList .card:is([data-job-stage="cancelled"],[data-job-stage="rejected"]){--job-accent:#ff7389}
+    html body.mg-deliveries-page #deliveryList .card-main{
+      grid-template-columns:minmax(0,1.1fr) minmax(0,1.45fr) minmax(0,1fr)!important;gap:10px!important;
+    }
+    html body.mg-deliveries-page #deliveryList .job-identity{gap:3px!important;min-width:0}
+    html body.mg-deliveries-page #deliveryList .job-heading{gap:6px!important;flex-wrap:wrap}
+    html body.mg-deliveries-page #deliveryList .job-number{font-size:clamp(12px,1.15vw,15px)!important;line-height:1.15;overflow-wrap:anywhere;white-space:normal}
+    html body.mg-deliveries-page #deliveryList .card-topline{flex-wrap:wrap!important;overflow:visible!important;gap:3px!important}
+    html body.mg-deliveries-page.mg-dispatch-neon #deliveryList .badge{
+      min-height:15px!important;padding:1px 5px!important;font-size:9px!important;line-height:1.15;
+      background:rgba(192,75,255,.10)!important;background-image:none!important;
+      border:1px solid rgba(192,75,255,.55)!important;color:#f9eaff!important;-webkit-text-fill-color:currentColor!important;
+      box-shadow:none!important;letter-spacing:0!important;white-space:normal;
+    }
+    html body.mg-deliveries-page.mg-dispatch-neon #deliveryList .job-heading .badge{
+      border-color:var(--job-accent)!important;color:var(--job-accent)!important;
+      background:color-mix(in srgb,var(--job-accent) 12%,transparent)!important;
+      font-size:10px!important;
+    }
+    html body.mg-deliveries-page.mg-dispatch-neon #deliveryList .card-topline .badge.return{
+      border-color:rgba(255,182,106,.65)!important;background:rgba(255,182,106,.10)!important;color:#ffd2a0!important;
+    }
+    html body.mg-deliveries-page #deliveryList .customer{font-size:12px!important;line-height:1.2!important}
+    html body.mg-deliveries-page.mg-dispatch-neon #deliveryList .card .route{
+      background:transparent!important;background-image:none!important;box-shadow:none!important;
+      border:0!important;border-left:1px solid rgba(192,75,255,.3)!important;border-radius:0!important;
+      padding:0 0 0 10px!important;gap:4px!important;margin:0!important;
+    }
+    html body.mg-deliveries-page #deliveryList .route-line{grid-template-columns:32px minmax(0,1fr)!important;gap:6px!important}
+    html body.mg-deliveries-page #deliveryList .route-tag{
+      text-align:center;padding:2px 3px;border:1px solid currentColor;border-radius:5px;font-size:9px!important;line-height:1.1;
+    }
+    html body.mg-deliveries-page #deliveryList .pickup-tag{color:#ffad55!important}
+    html body.mg-deliveries-page #deliveryList .delivery-tag{color:#c98aff!important}
+    html body.mg-deliveries-page #deliveryList .route-address{font-size:12px!important;line-height:1.2;white-space:normal!important;overflow-wrap:anywhere}
+    html body.mg-deliveries-page #deliveryList .card-facts{border-left:1px solid rgba(192,75,255,.3);padding-left:10px;gap:3px}
+    html body.mg-deliveries-page #deliveryList .card-facts .meta{font-size:11px!important;line-height:1.25!important;gap:2px 7px!important}
+    html body.mg-deliveries-page #deliveryList .card-facts .meta:empty{display:none}
+    html body.mg-deliveries-page #deliveryList .card-chevron{display:grid;place-items:center;min-width:24px;height:27px;border:1px solid rgba(192,75,255,.45);border-radius:7px;background:rgba(31,7,50,.22)!important;font-size:17px!important}
+    html body.mg-deliveries-page #deliveryList .card:hover,
+    html body.mg-deliveries-page #deliveryList .card:focus-visible{outline:1px solid #e291ff;outline-offset:1px}
+    html body.mg-deliveries-page.mg-dispatch-neon main.container :is(button,input,select):focus-visible{outline:2px solid #e291ff;outline-offset:2px}
+  }
+  @media screen and (min-width:721px) and (max-width:1000px) {
+    html body.mg-deliveries-page.mg-dispatch-neon .summary-grid>.summary-card{grid-template-columns:24px minmax(0,1fr) auto;padding:7px!important;gap:5px!important}
+    html body.mg-deliveries-page .summary-grid .mg-queue-icon{width:22px;height:22px}
+    html body.mg-deliveries-page #deliveryList .card-main{gap:7px!important}
+    html body.mg-deliveries-page #deliveryList .route-address{font-size:11px!important}
+    html body.mg-deliveries-page #deliveryList .card-facts .meta{font-size:10px!important}
   }
 </style>
 </body>
