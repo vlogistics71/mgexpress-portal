@@ -5629,6 +5629,15 @@
     }
   </style>
   <style id="mg-mobile-address-accordions">
+    /* The JS creates accordion controls on all viewports, but desktop uses section tabs. */
+    @media screen and (min-width:721px) {
+      html body.mg-main-dashboard #createJobForm .mg-mobile-accordion-toggle {
+        display:none !important;
+      }
+      html body.mg-main-dashboard #createJobForm .mg-mobile-accordion-toggle svg {
+        width:22px !important;height:22px !important;max-width:22px;max-height:22px;
+      }
+    }
     @media (max-width: 720px) {
       body.mg-main-dashboard.mobile-create-expanded #createJobForm .mg-mobile-accordion-desktop-title {
         display: none !important;
