@@ -762,10 +762,10 @@ function renderDriversGrid() {
           <div class="mobile-driver-line mobile-driver-last"><span>Last active: ${escapeHtml(formatDateTime(summary.lastActiveAt))}</span><span aria-hidden="true">›</span></div>
         </div>
         <div class="card-grid">
-          <div class="metric"><div class="metric-label">Active Assigned</div><div class="metric-value">${escapeHtml(String(summary.activeAssignedJobs))}</div></div>
-          <div class="metric"><div class="metric-label">Pickups Remaining</div><div class="metric-value">${escapeHtml(String(summary.pickupRemaining))}</div></div>
-          <div class="metric"><div class="metric-label">Deliveries Remaining</div><div class="metric-value">${escapeHtml(String(summary.deliveryRemaining))}</div></div>
-          <div class="metric"><div class="metric-label">Completed Today</div><div class="metric-value">${escapeHtml(String(summary.completedToday))}</div></div>
+          <div class="metric"><div class="metric-label" title="Active Assigned"><span class="mg-driver-full-label">Active Assigned</span><span class="mg-driver-short-label">Assigned</span></div><div class="metric-value">${escapeHtml(String(summary.activeAssignedJobs))}</div></div>
+          <div class="metric"><div class="metric-label" title="Pickups Remaining"><span class="mg-driver-full-label">Pickups Remaining</span><span class="mg-driver-short-label">Pickups</span></div><div class="metric-value">${escapeHtml(String(summary.pickupRemaining))}</div></div>
+          <div class="metric"><div class="metric-label" title="Deliveries Remaining"><span class="mg-driver-full-label">Deliveries Remaining</span><span class="mg-driver-short-label">Deliveries</span></div><div class="metric-value">${escapeHtml(String(summary.deliveryRemaining))}</div></div>
+          <div class="metric"><div class="metric-label" title="Completed Today"><span class="mg-driver-full-label">Completed Today</span><span class="mg-driver-short-label">Done today</span></div><div class="metric-value">${escapeHtml(String(summary.completedToday))}</div></div>
           <div class="metric"><div class="metric-label">Last Active</div><div class="metric-value">${escapeHtml(formatDateTime(summary.lastActiveAt))}</div></div>
           <div class="metric"><div class="metric-label">Vehicle</div><div class="metric-value">${escapeHtml(vehicleText)}</div></div>
         </div>
@@ -1067,6 +1067,9 @@ function closeAddDriverModal() {
   state.savingNewDriver = false;
   elements.addDriverModal.classList.remove("open");
   elements.addDriverModal.setAttribute("aria-hidden", "true");
+  if (new URLSearchParams(window.location.search).get("add") === "onboarding") {
+    window.location.assign("/driver-onboarding.html");
+  }
 }
 
 async function saveNewDriver() {
@@ -1817,6 +1820,8 @@ async function loadAvailabilityWorkspace() {
 }
 
 function updateActiveChip() {
+  const desktopStatus = document.getElementById("desktopDriverStatus");
+  if (desktopStatus) desktopStatus.value = state.availabilityFilter;
   document.querySelectorAll("[data-filter]").forEach(chip => {
     chip.classList.toggle("active", chip.getAttribute("data-filter") === state.availabilityFilter);
   });
@@ -1836,6 +1841,12 @@ function bindEvents() {
     });
   });
 
+  const desktopStatus = document.getElementById("desktopDriverStatus");
+  desktopStatus?.addEventListener("change", () => {
+    state.availabilityFilter = desktopStatus.value;
+    updateActiveChip();
+    renderDriversGrid();
+  });
   elements.refreshDriversBtn.addEventListener("click", loadAvailabilityWorkspace);
   elements.addDriverBtn.addEventListener("click", openAddDriverModal);
   elements.saveDriverBtn.addEventListener("click", saveNewDriver);
@@ -1967,6 +1978,9 @@ function openDriverFromQueryIfPresent() {
     updateActiveChip();
     await loadAvailabilityWorkspace();
     openDriverFromQueryIfPresent();
+    if (new URLSearchParams(window.location.search).get("add") === "onboarding") {
+      openAddDriverModal();
+    }
   } catch (error) {
     const message = error.message || "Unable to open Driver Availability workspace.";
     setLoadError(message);
