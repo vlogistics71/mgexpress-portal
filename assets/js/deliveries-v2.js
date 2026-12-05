@@ -792,6 +792,18 @@
     return (publicSource || flagged) && !(Number(delivery?.approved_price) > 0);
   }
 
+  function quotePaymentAction(delivery) {
+    if (isComplete(delivery) || isCancelled(delivery) || isRejected(delivery) || isAssigned(delivery) || isReady(delivery)) return "";
+    const source = clean(delivery.request_source);
+    const status = clean(delivery.status);
+    const payment = clean(delivery.payment_status);
+    if (!["website","web","online","instant","voice","call","phone","retell","telephone","customer_portal"].includes(source)) return "";
+    if (!["new","pending","pending_approval","pending approval","quoted","quote","approved","waiting_payment","awaiting_payment","unpaid","review"].includes(status)) return "";
+    if (["paid","refunded","partially_refunded","test","test_job"].includes(payment)) return "";
+    return ["waiting_payment","payment_sent","sent","pending"].includes(payment) && Number(delivery.approved_price)>0
+      ? "resend" : "approve";
+  }
+
   function canMarkReady(delivery) {
     return !requiresUnpricedCustomReview(delivery) && !isReady(delivery) && !isAssigned(delivery) && !isComplete(delivery) && !isCancelled(delivery) && !isRejected(delivery);
   }
@@ -1677,6 +1689,10 @@
         <div class="ios-price">${visibleTotal != null ? formatMoney(visibleTotal) : "Pricing pending"}</div>
         <div class="ios-payment-line">${paymentBadgeMarkup(delivery.payment_status)} <span>${paymentCopy}${!hasApprovedPrice ? " · Quote not yet approved" : ""}</span></div>
         ${needsReview && reviewCopy ? `<div class="ios-review-alert">${escapeHtml(reviewCopy)}</div>` : ""}
+        ${!readOnlyMode && quotePaymentAction(delivery) ? `<div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:12px;">
+          <button class="action-btn secondary" type="button" style="flex:1;min-height:42px;" data-details-action="approve-send-payment" data-delivery-id="${escapeHtml(String(delivery.id))}" ${customerEmail ? "" : "disabled"}>${quotePaymentAction(delivery)==="resend" ? "Resend Payment Link" : "Approve &amp; Send Payment Link"}</button>
+          ${customerEmail ? "" : '<span class="sheet-note">Add a customer email in Edit Job first.</span>'}
+        </div>` : ""}
       </section>
 
       <section class="details-card ios-route-card">
@@ -2645,6 +2661,43 @@
     return token;
   }
 
+  async function approveSendPayment(delivery, button) {
+    const action = quotePaymentAction(delivery);
+    if (!action || state.readOnlyDetails) return;
+    const email = String(delivery.customer_email || "").trim();
+    if (!email) throw new Error("Add a customer email in Edit Job first.");
+    const proposed = Number(delivery.approved_price) > 0 ? Number(delivery.approved_price) : Number(delivery.preliminary_quote_amount);
+    const value = action === "resend" ? Number(delivery.approved_price).toFixed(2) : window.prompt(
+      "Review the pickup and delivery addresses, mileage and availability. Enter the FINAL approved customer price (USD):",
+      Number.isFinite(proposed) && proposed > 0 ? proposed.toFixed(2) : ""
+    );
+    if (value === null) return;
+    const amount = Number(String(value).trim().replace(/[$,]/g,""));
+    if (!Number.isFinite(amount) || amount < 0.01 || amount > 100000 || Math.abs(amount*100-Math.round(amount*100))>0.00001) throw new Error("Enter a valid price from $0.01 to $100,000, with no more than two decimal places.");
+    if (!window.confirm((action === "resend" ? "Resend" : "Confirm route and approve") + " the " + formatMoney(amount) + " payment request for " + (delivery.job_number || "this job") + "? A real Stripe payment link will be emailed to " + email + ". No payment is collected until the customer pays.")) return;
+    const original = button?.textContent;
+    if (button) { button.disabled=true; button.textContent="Sending…"; }
+    try {
+      const payload = { quote_id: delivery.id, mode:"email" };
+      if (action === "approve") payload.final_amount = amount;
+      const response = await fetch("/api/send-payment-link", {
+        method:"POST",
+        headers:{"Content-Type":"application/json",Authorization:"Bearer "+await dispatchAccessToken()},
+        body:JSON.stringify(payload)
+      });
+      const data = await response.json().catch(()=>({}));
+      if (!response.ok || !data.ok) throw new Error(data.error || "Unable to send the payment link.");
+      showToast(data.sent ? "Payment link emailed. Waiting for customer payment." : "Payment link created but email was not confirmed: "+(data.errors||[]).join("; "), data.sent?"success":"error");
+      await refreshDeliveries({keepSelection:delivery.id});
+    } catch (error) {
+      // The server may have saved the approval before checkout or mail failed.
+      await refreshDeliveries({keepSelection:delivery.id});
+      throw error;
+    } finally {
+      if (button) { button.disabled=false; button.textContent=original; }
+    }
+  }
+
   async function issuePaymentRefund(delivery) {
     const originalAmount = Number(delivery.customer_charge ?? delivery.approved_price ?? 0);
     const choice = window.prompt(
@@ -2804,7 +2857,12 @@
     if (actionButton) {
       const deliveryId = String(actionButton.getAttribute("data-delivery-id") || state.selectedDelivery?.id || "");
       const delivery = state.deliveries.find(item => String(item.id || "") === deliveryId) || state.selectedDelivery;
-      handleDeliveryDetailsAction(String(actionButton.getAttribute("data-details-action") || ""), delivery);
+      const action = String(actionButton.getAttribute("data-details-action") || "");
+      if (action === "approve-send-payment") {
+        if (delivery && !actionButton.disabled) approveSendPayment(delivery, actionButton).catch(error => showToast(error.message || "Unable to send payment link.", "error"));
+        return;
+      }
+      handleDeliveryDetailsAction(action, delivery);
       return;
     }
 
