@@ -169,6 +169,7 @@
     if (workstationMode()) body.appendChild(progress);
     else if (progress.nextElementSibling !== form) body.insertBefore(progress,form);
     if (!formExpanded()) {
+      originalSubmit.hidden = false;
       restoreSubmit();
       panels.forEach(item => item.classList.remove("mg-wizard-active"));
       if (serviceTitle) serviceTitle.textContent = "Service";
@@ -185,10 +186,11 @@
     tabs.forEach((tab, index) => tab.setAttribute("aria-pressed", String(index === stepIndex)));
     bars.forEach((bar, index) => bar.classList.toggle("active", index <= stepIndex));
 
+    originalSubmit.hidden = workstationMode() && stepIndex < steps.length - 1;
     if (mobileMode() || workstationMode()) {
       next.hidden = stepIndex === steps.length - 1;
-      submitSlot.hidden = !next.hidden;
-      if (next.hidden) moveSubmitToFooter();
+      submitSlot.hidden = workstationMode() ? false : !next.hidden;
+      if (next.hidden || workstationMode()) moveSubmitToFooter();
       else restoreSubmit();
       back.hidden = stepIndex === 0;
       back.textContent = "← Back";
