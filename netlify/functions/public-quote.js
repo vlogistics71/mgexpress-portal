@@ -190,7 +190,7 @@ async function geocodeAddress(input, expected) {
   url.searchParams.set("text", input + ", USA");
   url.searchParams.set("format", "json");
   url.searchParams.set("limit", "5");
-  url.searchParams.set("filter", "rect:-109.06,36.99,-102.04,41.00|countrycode:us");
+  url.searchParams.set("filter", "countrycode:us");
   url.searchParams.set("apiKey", apiKey);
   async function lookup(requestUrl) {
     let result;
@@ -237,12 +237,41 @@ async function geocodeAddress(input, expected) {
     candidate.housenumber.toLowerCase() === (expected.street.match(/^\S+/)?.[0] || "").toLowerCase() &&
     normStreet(expected.street.replace(STREET_NUMBER, "")) === normStreet(candidate.street));
   if (usable) return usable;
-  throw firstError || new Error("Address could not be located with a matching street and ZIP.");
+  const sameState = candidate => candidate.stateCode.toUpperCase() === expected.state &&
+    (!candidate.countryCode || candidate.countryCode === "us");
+  const sameCity = candidate => candidate.city.toLowerCase().replace(/[^a-z0-9]/g,"") === expected.city.toLowerCase().replace(/[^a-z0-9]/g,"");
+  const sameZip = candidate => candidate.postcode.slice(0,5) === expected.zip.slice(0,5);
+  const sameStreet = candidate => candidate.street &&
+    normStreet(expected.street.replace(STREET_NUMBER,"")) === normStreet(candidate.street);
+  const streetMatch = candidates.find(candidate => sameState(candidate) &&
+    (sameCity(candidate) || sameZip(candidate)) && sameStreet(candidate) &&
+    candidate.housenumber.toLowerCase() === (expected.street.match(/^\S+/)?.[0] || "").toLowerCase());
+  if (streetMatch) return { ...streetMatch, approximate: true };
+  const streetLevel = candidates.find(candidate => sameState(candidate) &&
+    (sameCity(candidate) || sameZip(candidate)) && sameStreet(candidate) &&
+    candidate.resultType === "street");
+  if (streetLevel) return { ...streetLevel, approximate: true };
+  // Use actual geocoded ZIP/city centers for provisional mileage, not guessed miles.
+  const areaLookup = async (text, type, matches) => {
+    const area = new URL(url);
+    area.searchParams.set("text", text);
+    area.searchParams.set("type", type);
+    try {
+      const options = await lookup(area);
+      const found = options.find(candidate => sameState(candidate) && matches(candidate));
+      return found ? { ...found, approximate: true } : null;
+    } catch (_) { return null; }
+  };
+  const [zipCenter, cityCenter] = await Promise.all([
+    areaLookup(expected.zip.slice(0,5) + ", " + expected.state + ", USA", "postcode", sameZip),
+    areaLookup(expected.city + ", " + expected.state + ", USA", "city", sameCity)
+  ]);
+  if (zipCenter || cityCenter) return zipCenter || cityCenter;
+  throw firstError || new Error("No matching street, ZIP or city could be located.");
 }
 
-async function calculateRouteMiles(pickup, delivery, pickupExpected, deliveryExpected) {
+async function calculateRouteMiles(start, finish) {
   const apiKey = String(process.env.GEOAPIFY_API_KEY || "34d895e9c6cd4d1faf0692f758aac8ac").trim();
-  const [start, finish] = await Promise.all([geocodeAddress(pickup, pickupExpected), geocodeAddress(delivery, deliveryExpected)]);
   const url = new URL("https://api.geoapify.com/v1/routing");
   url.searchParams.set("waypoints", `${start.lat},${start.lon}|${finish.lat},${finish.lon}`);
   url.searchParams.set("mode", "drive");
@@ -257,7 +286,9 @@ async function calculateRouteMiles(pickup, delivery, pickupExpected, deliveryExp
     if (!result.ok) throw new Error("Route calculation failed (HTTP " + result.status + ").");
     const payload = await result.json();
     const data = payload?.results?.[0] || payload?.features?.[0]?.properties;
-    const miles = Number(data?.distance);
+    const distance = Number(data?.distance);
+    const unit = String(data?.distance_units || "").toLowerCase();
+    const miles = ["m","meter","meters"].includes(unit) ? distance / 1609.344 : distance;
     if (!Number.isFinite(miles) || miles <= 0) throw new Error("Route mileage was unavailable.");
     return miles;
   }
@@ -447,28 +478,36 @@ exports.handler = async function handler(event) {
     let routeMiles = null;
     let routeData = null;
     let routeError = null;
-    try {
-      routeData = await calculateRouteMiles(pickupRouteAddress, deliveryRouteAddress, pickupLocation, deliveryLocation);
-      routeMiles = routeData.miles;
-    } catch (error) {
-      routeError = error;
-      console.error("public quote route calculation failed", { message: error?.message });
+    const [pickupLookup, deliveryLookup] = await Promise.allSettled([
+      geocodeAddress(pickupRouteAddress, pickupLocation),
+      geocodeAddress(deliveryRouteAddress, deliveryLocation)
+    ]);
+    const start = pickupLookup.status === "fulfilled" ? pickupLookup.value : null;
+    const finish = deliveryLookup.status === "fulfilled" ? deliveryLookup.value : null;
+    if (start && finish) {
+      try {
+        routeData = await calculateRouteMiles(start, finish);
+        routeMiles = routeData.miles;
+      } catch (error) { routeError = error; }
+    } else {
+      routeError = pickupLookup.reason || deliveryLookup.reason || new Error("Map lookup unavailable.");
     }
+    if (routeError) console.error("public quote route calculation failed", { message: routeError?.message });
 
-    // Never offer an automatic estimate for a street-only geocode, ambiguous house
-    // number, mismatched city/ZIP or unavailable lookup. The quote can still be
-    // saved for dispatch review if the customer supplied a complete typed address.
-    const pickupAddressVerified = !!routeData && geocodeMatches(routeData.start, pickupLocation);
-    const deliveryAddressVerified = !!routeData && geocodeMatches(routeData.finish, deliveryLocation);
+    // Separate address verification from route availability. Approximate mapped
+    // mileage is a preliminary estimate, not confirmation of the street address.
+    const pickupAddressVerified = !!start && !start.approximate && geocodeMatches(start, pickupLocation);
+    const deliveryAddressVerified = !!finish && !finish.approximate && geocodeMatches(finish, deliveryLocation);
     const addressNeedsVerification = !pickupAddressVerified || !deliveryAddressVerified;
     const verificationIssues = addressNeedsVerification ? [
-      !pickupAddressVerified ? describeAddressIssue(routeData?.start, pickupLocation, "Pickup") : null,
-      !deliveryAddressVerified ? describeAddressIssue(routeData?.finish, deliveryLocation, "Delivery") : null
+      !pickupAddressVerified ? describeAddressIssue(start, pickupLocation, "Pickup") : null,
+      !deliveryAddressVerified ? describeAddressIssue(finish, deliveryLocation, "Delivery") : null
     ].filter(Boolean) : [];
-    const pickupOutside = !!routeData && distanceMiles(LOCAL_COVERAGE_CENTER, routeData.start) > LOCAL_COVERAGE_MILES;
-    const deliveryOutside = !!routeData && distanceMiles(LOCAL_COVERAGE_CENTER, routeData.finish) > LOCAL_COVERAGE_MILES;
+    const pickupOutside = !!start && distanceMiles(LOCAL_COVERAGE_CENTER, start) > LOCAL_COVERAGE_MILES;
+    const deliveryOutside = !!finish && distanceMiles(LOCAL_COVERAGE_CENTER, finish) > LOCAL_COVERAGE_MILES;
     const outsideServiceArea = pickupOutside || deliveryOutside;
-    const needsCustomReview = outsideServiceArea || addressNeedsVerification;
+    const approximateRoute = !!(start?.approximate || finish?.approximate || addressNeedsVerification);
+    const needsCustomReview = outsideServiceArea || addressNeedsVerification || routeMiles == null;
     // A preliminary estimate is still helpful when the map returns driving miles
     // but address components or the service area require dispatch approval.
     // Never treat this estimated amount as payment approval.
@@ -517,6 +556,7 @@ exports.handler = async function handler(event) {
       internal_dispatch_notes: needsCustomReview ? [
         outsideServiceArea ? "CUSTOM QUOTE REQUIRED: OUTSIDE SERVICE AREA" : "",
         addressNeedsVerification ? "ADDRESS VERIFICATION REQUIRED: CUSTOM QUOTE" : "",
+        routeMiles != null && approximateRoute ? "MILEAGE ESTIMATE: approximate street, ZIP or city route; confirm exact mileage before approval." : "",
         routeError ? "MAP LOOKUP: " + (routeError.message || "Unavailable") : "",
         ...verificationIssues
       ].filter(Boolean).join("\n") : null,
@@ -700,7 +740,7 @@ exports.handler = async function handler(event) {
       amount: customerPrice,
       provisional_estimate: needsCustomReview,
       pricing_breakdown: priceBreakdown,
-      mileage_basis: "pickup_to_delivery_driving",
+      mileage_basis: approximateRoute ? "approximate_area_driving" : "pickup_to_delivery_driving",
       discount_percent: 14,
       amount_label: customerPrice != null
         ? new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(customerPrice)
@@ -709,7 +749,7 @@ exports.handler = async function handler(event) {
       review_token: quote?.id ? createReviewToken(quote.id) : null,
       customer_email_sent: customerEmailSent,
       message: needsCustomReview
-        ? `${customerPrice != null ? "This is a tentative estimate using mapped driving miles between pickup and drop-off. " : "We could not calculate reliable driving miles, so dispatch will prepare your estimate. "}${verificationIssues.join(" ")}${outsideServiceArea ? " Route is outside our standard Denver metro coverage. " : " "}Dispatch must verify your route, availability and final price. No payment has been taken.`
+        ? `${customerPrice != null ? "This is a tentative estimate using mapped driving miles, which may use street, ZIP or city locations if an exact address is unavailable. " : "We could not calculate reliable driving miles, so dispatch will prepare your estimate. "}${verificationIssues.join(" ")}${outsideServiceArea ? " Route is outside our standard Denver metro coverage. " : " "}Dispatch must verify your route, availability and final price. No payment has been taken.`
         : customerPrice != null
         ? `Your preliminary estimate uses ${routeMiles} pickup-to-delivery driving miles and the 14% introductory delivery discount. Dispatch will confirm the final price and send a secure payment link only after approval. No payment has been taken.`
         : "Driving mileage or pricing was unavailable. Dispatch will contact you with a manually calculated quote before requesting payment."
