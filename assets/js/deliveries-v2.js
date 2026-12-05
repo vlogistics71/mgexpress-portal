@@ -630,8 +630,29 @@
     return deliverySearchText(delivery).includes(query);
   }
 
+  // Mobile Home cards relocated to Orders; preserve dashboard counting rules.
+  function mobilePending(delivery) {
+    return !isComplete(delivery) && !isCancelled(delivery) && !isRejected(delivery)
+      && !isAssigned(delivery) && !isReady(delivery)
+      && ["new","waiting_payment","pending_approval","pending approval"].includes(clean(delivery?.status));
+  }
+  function mobileLive(delivery) {
+    return (isAssigned(delivery) || isInTransit(delivery) || clean(delivery?.status) === "assigned")
+      && !isRejected(delivery) && !isComplete(delivery) && !isCancelled(delivery);
+  }
+  function mobileCompletedToday(delivery) {
+    if (!isComplete(delivery)) return false;
+    const date = parseDate(delivery.completed_at || delivery.updated_at || delivery.created_at);
+    const start = new Date(); start.setHours(0,0,0,0);
+    const end = new Date(start); end.setDate(end.getDate()+1);
+    return Boolean(date && date >= start && date < end);
+  }
+
   function matchesStatusFilter(delivery) {
     const filter = selectedStatusFilter();
+    if (filter === "mobile_pending") return mobilePending(delivery);
+    if (filter === "mobile_live") return mobileLive(delivery);
+    if (filter === "mobile_completed_today") return mobileCompletedToday(delivery);
 
     if (filter === "completed") {
       return isComplete(delivery);
@@ -723,6 +744,14 @@
     const unassigned = openRows.filter(delivery => !isAssigned(delivery)).length;
     const inTransit = activeRows.filter(isInTransit).length;
     const waitingPayment = openRows.filter(delivery => clean(delivery.payment_status) !== "paid").length;
+    for (const [id, predicate] of [
+      ["mgOrdersPendingCount", mobilePending],
+      ["mgOrdersLiveCount", mobileLive],
+      ["mgOrdersCompletedCount", mobileCompletedToday]
+    ]) {
+      const node = document.getElementById(id);
+      if (node) node.textContent = String(state.deliveries.filter(predicate).length);
+    }
 
     if (elements.summaryTotalOpen) {
       elements.summaryTotalOpen.textContent = String(openRows.length);
@@ -2851,6 +2880,33 @@
     elements.refreshButton.addEventListener("click", () => {
       refreshDeliveries({ keepSelection: state.selectedDelivery?.id || null });
     });
+
+    const mobileCards = document.getElementById("mgMobileOrdersCards");
+    if (mobileCards && elements.statusFilter) {
+      const phone = window.matchMedia("(max-width:720px)");
+      const choices = [["mobile_pending","New / Pending Payment"],["mobile_live","Live Jobs"],["mobile_completed_today","Completed Today"]];
+      function syncMobileChoices() {
+        if (phone.matches) {
+          choices.forEach(([value,label]) => {
+            if (!Array.from(elements.statusFilter.options).some(option => option.value === value))
+              elements.statusFilter.add(new Option(label,value));
+          });
+        } else {
+          if (choices.some(([value]) => value === elements.statusFilter.value)) elements.statusFilter.value = "all_open";
+          Array.from(elements.statusFilter.options).filter(option => choices.some(([value]) => value === option.value)).forEach(option => option.remove());
+          renderDeliveries();
+        }
+      }
+      if (phone.matches) syncMobileChoices();
+      phone.addEventListener("change",syncMobileChoices);
+      mobileCards.addEventListener("click",event => {
+        const button = event.target.closest("button[data-order-filter]");
+        if (!button) return;
+        elements.statusFilter.value = button.dataset.orderFilter;
+        renderDeliveries();
+      });
+      document.getElementById("mgOrdersCreateJob")?.addEventListener("click",() => elements.newDeliveryButton.click());
+    }
 
     elements.newDeliveryButton.addEventListener("click", () => {
       window.location.href = "/dashboard.html#create-job";
