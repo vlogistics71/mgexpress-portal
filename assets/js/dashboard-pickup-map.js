@@ -9,7 +9,13 @@
   if (!container || !countNode || !statusNode || !filterNode || !resetButton) return;
 
   const geoKey = String(window.MG_CONFIG?.geoapifyApiKey || window.MG_GEOAPIFY_API_KEY || "").trim();
+  const desktopQuery = window.matchMedia("(min-width: 721px)");
+  const isDesktop = () => desktopQuery.matches;
   const cacheKey = "mgexpress.dispatch.pickup-map.locations.v1";
+  const desktopCacheKey = "mgexpress.dispatch.pickup-map.locations.desktop.v2";
+  const desktopCache = new Map();
+  const currentCache = () => isDesktop() ? desktopCache : cache;
+  const markerColors = {pending:"#ff2998",ready:"#ff963f",live:"#c04bff"};
   const cacheLifetime = 12 * 60 * 60 * 1000;
   const cache = new Map();
   let jobs = [];
@@ -29,6 +35,18 @@
   function statusKind(job) {
     const value = String(job?.status || "").trim().toLowerCase();
     const workflow = String(job?.driver_workflow_status || "").trim().toLowerCase();
+    if (isDesktop()) {
+      const rejected = String(job?.driver_acceptance_status || "").trim().toLowerCase() === "rejected";
+      if (rejected || ["cancelled","canceled","rejected"].includes(value)) return "cancelled";
+      if (["completed","delivered","closed"].includes(value) || workflow === "delivered") return "completed";
+      const assigned = Boolean(String(job?.assigned_driver_id || "").trim());
+      const transit = ["assigned","in_progress","en_route","en_route_pickup","arrived_pickup","picked_up","en_route_delivery","arrived_delivery"].includes(value)
+        || ["in_progress","en_route","en_route_pickup","arrived_pickup","picked_up","en_route_delivery","arrived_delivery"].includes(workflow);
+      if (assigned || transit) return "live";
+      if (["ready","ready_to_dispatch"].includes(value)) return "ready";
+      if (["new","waiting_payment","pending_approval","pending approval"].includes(value)) return "pending";
+      return "excluded";
+    }
     if (["cancelled", "canceled", "rejected"].includes(value)) return "cancelled";
     if (["completed", "delivered", "closed"].includes(value) || workflow === "delivered") return "completed";
     if (["assigned", "in_progress", "en_route", "en_route_pickup", "arrived_pickup", "picked_up", "en_route_delivery", "arrived_delivery"].includes(value)
@@ -39,6 +57,7 @@
   }
 
   function kindLabel(kind) {
+    if (isDesktop() && kind === "pending") return "New / Pending Payment";
     return ({ pending: "Pending review", ready: "Ready to dispatch", live: "Live / assigned",
       completed: "Completed", cancelled: "Cancelled / rejected" })[kind] || "Pending";
   }
@@ -64,6 +83,7 @@
     return jobs.filter(job => {
       const kind = statusKind(job);
       return filter === "pending" ? kind === "pending"
+        : filter === "ready" && isDesktop() ? kind === "ready"
         : filter === "live" ? kind === "live"
         : ["pending", "ready", "live"].includes(kind);
     });
@@ -71,8 +91,8 @@
 
   function saveCache() {
     try {
-      const rows = [...cache.entries()].slice(-600).map(([key, value]) => [key, value]);
-      sessionStorage.setItem(cacheKey, JSON.stringify(rows));
+      const rows = [...currentCache().entries()].slice(-600).map(([key, value]) => [key, value]);
+      sessionStorage.setItem(isDesktop() ? desktopCacheKey : cacheKey, JSON.stringify(rows));
     } catch (_error) { /* Cache is optional. */ }
   }
 
@@ -85,6 +105,14 @@
       });
     }
   } catch (_error) { /* Continue without cache. */ }
+
+  try {
+    const rows = JSON.parse(sessionStorage.getItem(desktopCacheKey) || "[]");
+    if (Array.isArray(rows)) rows.forEach(([key,item]) => {
+      if (typeof key === "string" && item?.point && Number.isFinite(item.at)
+          && Date.now() - item.at < cacheLifetime) desktopCache.set(key,item);
+    });
+  } catch (_error) { /* Cache is optional. */ }
 
   function storedPoint(job) {
     const latValue = job?.pickup_lat ?? job?.pickup_latitude;
@@ -99,7 +127,7 @@
   function pointForJob(job) {
     const direct = storedPoint(job);
     if (direct) return direct;
-    const cached = cache.get(addressKey(job));
+    const cached = currentCache().get(addressKey(job));
     return cached?.point || null;
   }
 
@@ -116,7 +144,32 @@
     return Number.isFinite(Number(candidate.lat)) && Number.isFinite(Number(candidate.lon));
   }
 
+  async function locateGoogleAddress(job) {
+    await getGoogleMaps();
+    if (!window.google?.maps?.Geocoder) return null;
+    const response = await new google.maps.Geocoder().geocode({address:pickupAddress(job),region:"US",componentRestrictions:{country:"US"}});
+    const house = String(job?.pickup_address || "").match(/^\s*(\d+[A-Za-z]?(?:-\d+[A-Za-z]?)?)(?:\s|$)/)?.[1];
+    const zip = String(job?.pickup_zip || "").trim().slice(0,5);
+    const state = String(job?.pickup_state || "").trim().toUpperCase();
+    const match = (response.results || []).find(result => {
+      if (result.partial_match || !["ROOFTOP","RANGE_INTERPOLATED"].includes(result.geometry?.location_type)) return false;
+      const component = type => result.address_components?.find(c => c.types.includes(type))?.short_name || "";
+      return Boolean(house) && component("street_number").toLowerCase() === house.toLowerCase()
+        && (!zip || component("postal_code") === zip)
+        && (!state || component("administrative_area_level_1").toUpperCase() === state || state.length !== 2);
+    });
+    return match ? [match.geometry.location.lat(),match.geometry.location.lng()] : null;
+  }
+
   async function locateAddress(key, job) {
+    if (!isDesktop()) return locateGeoapifyAddress(key,job);
+    let point = null;
+    try { point = await locateGeoapifyAddress(key,job); } catch (_error) { /* Try Google next. */ }
+    if (point) return point;
+    return locateGoogleAddress(job);
+  }
+
+  async function locateGeoapifyAddress(key, job) {
     if (!geoKey) return null;
     const url = new URL("https://api.geoapify.com/v1/geocode/search");
     url.search = new URLSearchParams({
@@ -169,8 +222,8 @@
     visible.forEach(job => {
       const key = addressKey(job);
       const point = pointForJob(job);
-      if (!key || !point) {
-        if (key && !cache.has(key) && geoKey && !failedLookupKeys.has(key)) waiting++;
+      if ((!key && !isDesktop()) || !point) {
+        if (key && !currentCache().has(key) && geoKey && !failedLookupKeys.has(key)) waiting++;
         else unlocated++;
         return;
       }
@@ -187,12 +240,15 @@
       bounds.extend(position);
       const priorities = ["live", "ready", "pending", "completed", "cancelled"];
       const kind = priorities.find(k => localJobs.some(job => statusKind(job) === k)) || "pending";
-      const color = ({live:"#3b82f6",ready:"#22c55e",pending:"#f4bd4f",completed:"#64748b",cancelled:"#ef4444"})[kind] || "#f4bd4f";
+      const color = isDesktop() ? markerColors[kind] : (({live:"#3b82f6",ready:"#22c55e",pending:"#f4bd4f",completed:"#64748b",cancelled:"#ef4444"})[kind] || "#f4bd4f");
+      const kinds = [...new Set(localJobs.map(statusKind))];
+      const stripes = isDesktop() && kinds.length > 1 ? '<defs><linearGradient id="mixed" x1="0%" x2="100%" y1="0%" y2="0%">' + kinds.map((k,i) => '<stop offset="' + (i/kinds.length*100) + '%" stop-color="' + markerColors[k] + '"/><stop offset="' + ((i+1)/kinds.length*100) + '%" stop-color="' + markerColors[k] + '"/>').join("") + '</linearGradient></defs>' : "";
+      const fill = stripes ? "url(#mixed)" : color;
       const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="44" height="52" viewBox="0 0 44 52">'
-        + '<path d="M22 2C10.4 2 1 11.2 1 22.5c0 15.4 21 28 21 28s21-12.6 21-28C43 11.2 33.6 2 22 2z" fill="' + color + '" stroke="white" stroke-width="3"/>'
+        + stripes + '<path d="M22 2C10.4 2 1 11.2 1 22.5c0 15.4 21 28 21 28s21-12.6 21-28C43 11.2 33.6 2 22 2z" fill="' + fill + '" stroke="white" stroke-width="3"/>'
         + '<circle cx="22" cy="22" r="13" fill="white"/><text x="22" y="27" text-anchor="middle" font-family="Arial,sans-serif" font-size="14" font-weight="700" fill="#123b2e">' + localJobs.length + '</text></svg>';
       const marker = new google.maps.Marker({
-        map, position, title: localJobs.length + " pickup job" + (localJobs.length === 1 ? "" : "s"),
+        map, position, title: localJobs.length + " pickup job" + (localJobs.length === 1 ? "" : "s") + (isDesktop() ? " · " + kinds.map(kindLabel).join(" / ") : ""),
         icon: {url: "data:image/svg+xml;charset=UTF-8," + encodeURIComponent(svg), scaledSize: new google.maps.Size(44,52), anchor: new google.maps.Point(22,50)}
       });
       marker.addListener("click", () => {
@@ -217,16 +273,21 @@
     }
   }
 
+  let sourceJobs = [];
   async function update(data, options = {}) {
-    jobs = Array.isArray(data) ? data.filter(job => job && job.id
-      && ["pending", "ready", "live"].includes(statusKind(job))) : [];
+    sourceJobs = Array.isArray(data) ? data : [];
+    jobs = sourceJobs.filter(job => job && job.id
+      && ["pending", "ready", "live"].includes(statusKind(job)));
+    const lookupCache = currentCache();
+    const desktopAtStart = isDesktop();
+    const fitAfterLookup = desktopAtStart && firstFit;
     const current = ++revision;
     failedLookupKeys.clear();
     showVisibleJobs({recenter: Boolean(options.recenter)});
     const pending = new Map();
     jobs.forEach(job => {
       const key = addressKey(job);
-      if (key && !storedPoint(job) && !cache.has(key) && !pending.has(key)) pending.set(key, job);
+      if (key && !storedPoint(job) && !lookupCache.has(key) && !pending.has(key)) pending.set(key, job);
     });
     const entries = [...pending];
     let cursor = 0;
@@ -236,8 +297,10 @@
         try {
           const point = await locateAddress(key, job);
           if (current !== revision) return;
-          cache.set(key, {point, at: Date.now()});
-          failedLookupKeys.delete(key);
+          if (point || !desktopAtStart) {
+            lookupCache.set(key, {point, at: Date.now()});
+            failedLookupKeys.delete(key);
+          } else failedLookupKeys.add(key);
         } catch (error) {
           if (current !== revision) return;
           failedLookupKeys.add(key);
@@ -252,10 +315,15 @@
       }
     });
     await Promise.all(workers);
-    if (current === revision) showVisibleJobs();
+    if (current === revision) showVisibleJobs({recenter:fitAfterLookup && entries.length > 0});
   }
 
   let infoWindow;
+  let googleMapsPromise;
+  function getGoogleMaps() {
+    if (!googleMapsPromise) googleMapsPromise = loadGoogleMaps();
+    return googleMapsPromise;
+  }
   function loadGoogleMaps() {
     return new Promise((resolve, reject) => {
       if (window.google?.maps?.Map) return resolve();
@@ -280,7 +348,7 @@
 
   if (geoKey) {
     statusNode.textContent = "Loading Google Maps…";
-    loadGoogleMaps().then(() => {
+    getGoogleMaps().then(() => {
       map = new google.maps.Map(container, {
         center: {lat:39.7392, lng:-104.9903}, zoom:10,
         mapTypeControl:false, streetViewControl:false, fullscreenControl:false,
@@ -300,6 +368,24 @@
     statusNode.textContent = "Map geocoding is not configured. Contact dispatch setup.";
     countNode.textContent = "Pickup map unavailable";
   }
+
+  function syncDesktopFilter() {
+    let readyOption = filterNode.querySelector('option[value="ready"]');
+    if (isDesktop() && !readyOption) {
+      readyOption = document.createElement("option");
+      readyOption.value = "ready";
+      readyOption.textContent = "Ready only";
+      filterNode.insertBefore(readyOption,filterNode.querySelector('option[value="live"]'));
+    } else if (!isDesktop() && readyOption) {
+      if (filterNode.value === "ready") filterNode.value = "active";
+      readyOption.remove();
+    }
+  }
+  syncDesktopFilter();
+  desktopQuery.addEventListener("change", () => {
+    syncDesktopFilter();
+    update(sourceJobs,{recenter:true}).catch(error => console.warn("[MG Pickup Map] Resize update failed:",error));
+  });
 
   filterNode.addEventListener("change", () => {
     showVisibleJobs({recenter: true});
