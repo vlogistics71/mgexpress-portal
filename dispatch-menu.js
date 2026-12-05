@@ -343,6 +343,20 @@
     mobileStyle.id = "mg-mobile-navigation-style";
     mobileStyle.textContent = `
       #mgMobileNav { display:none; }
+      #mgMobileRevenue {display:none!important}
+      @media screen and (max-width:720px) {
+        html body.mg-mobile-nav-enabled .dispatch-side-menu #mgMobileRevenue {
+          display:grid!important;grid-template-columns:30px minmax(0,1fr) auto;
+          align-items:center;gap:9px;min-height:54px;padding:9px 12px;
+          margin:0 0 8px;border:2px solid #19c9ff;border-radius:12px;
+          background:rgba(35,8,55,.48)!important;
+          box-shadow:0 0 10px rgba(0,190,255,.34);
+          color:#fff8ff!important;
+        }
+        #mgMobileRevenue svg {width:24px;height:24px;fill:none;stroke:#ff55ad;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+        #mgMobileRevenue .mg-revenue-label {font-size:12px;font-weight:800;text-transform:uppercase}
+        #mgMobileRevenue strong {font-size:clamp(16px,5vw,24px);line-height:1.1;text-align:right;overflow-wrap:anywhere}
+      }
       html body.mg-main-dashboard .stats > #mgMobileCreateJobCard { display:none !important; }
 
       /* Mobile overview: greeting and date replace the branding and page title. */
@@ -564,7 +578,61 @@
     more.setAttribute("aria-controls",menu.id);
     if (currentPage === "settings.html") more.setAttribute("aria-current","page");
     more.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg><span>More</span>';
-    more.addEventListener("click",() => { if(menu.classList.contains("open")) closeMenu(); else openMenu(); });
+    const revenue = document.createElement("section");
+    revenue.id = "mgMobileRevenue";
+    revenue.setAttribute("aria-label","Today's revenue");
+    revenue.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v5c0 4 16 4 16 0V5M4 10v5c0 4 16 4 16 0v-5M4 15v4c0 4 16 4 16 0v-4"/></svg><span class="mg-revenue-label">Today’s Revenue</span><strong aria-live="polite">—</strong>';
+    menu.querySelector(".dispatch-menu-links").prepend(revenue);
+    let revenueLoading = false;
+    async function refreshMobileRevenue() {
+      if (revenueLoading || !window.matchMedia("(max-width:720px)").matches) return;
+      const value = revenue.querySelector("strong");
+      revenueLoading = true;
+      value.textContent = "…";
+      try {
+        let db = window.mgDispatchClient || window.mgSupabaseClient || window.mgSupabase || window.client;
+        if (!db?.auth && window.supabase) {
+          await new Promise((resolve,reject) => {
+            const script = document.createElement("script");
+            script.src = "/assets/js/config.js";
+            script.onload = resolve;script.onerror = reject;
+            document.head.appendChild(script);
+          });
+          db = window.mgSupabase;
+        }
+        if (!db?.auth) throw new Error("Dispatch connection unavailable");
+        const auth = await db.auth.getSession();
+        const session = auth.data?.session;
+        if (auth.error || !session) throw new Error("No dispatch session");
+        const profile = await db.from("profiles").select("role").eq("id",session.user.id).maybeSingle();
+        if (profile.error || !["admin","staff","dispatcher"].includes(String(profile.data?.role || "").toLowerCase())) throw new Error("Dispatch access required");
+        const start = new Date();start.setHours(0,0,0,0);
+        const end = new Date(start);end.setDate(end.getDate()+1);
+        let total = 0;
+        // Match the dashboard's paid-date and charge fallback rules.
+        for (let offset=0;;offset+=500) {
+          const result = await db.from("quotes").select("*").eq("payment_status","paid").order("id",{ascending:true}).range(offset,offset+499);
+          if (result.error) throw result.error;
+          const rows = result.data || [];
+          for (const job of rows) {
+            const paid = new Date(job.payment_received_at || job.paid_at || job.updated_at || job.created_at || "");
+            if (!(paid >= start && paid < end)) continue;
+            const charge = Number(job.customer_charge);
+            const approved = Number(job.approved_price);
+            total += Number.isFinite(charge) ? charge : Number.isFinite(approved) ? approved : 0;
+          }
+          if (rows.length < 500) break;
+        }
+        value.textContent = new Intl.NumberFormat("en-US",{style:"currency",currency:"USD"}).format(total);
+      } catch (error) {
+        value.textContent = "Unavailable";
+        console.warn("MG Express mobile revenue:",error?.message || error);
+      } finally {revenueLoading=false;}
+    }
+    more.addEventListener("click",() => {
+      if(menu.classList.contains("open")) closeMenu();
+      else {openMenu();refreshMobileRevenue();}
+    });
     nav.appendChild(more);
     document.body.appendChild(nav);
     // Keep the original job form and Ready count wired up; change only the phone presentation.
