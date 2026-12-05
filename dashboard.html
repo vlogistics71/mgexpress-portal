@@ -5386,7 +5386,7 @@
       }
     })();
   </script>
-  <script src="/assets/js/dashboard-mobile-job-wizard.js?v=20261125-all-step-accordions-v1"></script>
+  <script src="/assets/js/dashboard-mobile-job-wizard.js?v=20261205-desktop-workstation-v1"></script>
   <script src="/assets/js/dashboard-pickup-map.js?v=20261205-desktop-pickup-map-v2"></script>
   <script>
     (() => {
@@ -5859,6 +5859,120 @@
   }
   @media screen and (min-width:901px) {
     html body.mg-main-dashboard .stats {grid-template-columns:repeat(4,minmax(0,1fr)) minmax(0,1.3fr) !important}
+  }
+</style>
+<style id="mg-desktop-create-workstation-20261205">
+  .mg-desktop-tab-icon,.mg-desktop-action-icon {display:none}
+  @media screen and (min-width:721px) {
+    html body.mg-main-dashboard.mg-desktop-workstation main.container {
+      padding:10px 24px 16px !important;
+      width:min(1440px,100%) !important;max-width:1440px !important;
+      min-height:0;flex:1 1 0;
+    }
+    html body.mg-main-dashboard.mg-desktop-workstation #createJobSection.panel.create-section {
+      padding:14px 18px !important;gap:0;overflow:hidden;flex:1 1 0;
+    }
+    html body.mg-main-dashboard.mg-desktop-workstation .create-section-head h2 {
+      font-size:23px !important;
+    }
+    html body.mg-main-dashboard.mg-desktop-workstation .create-section-actions button {
+      width:40px !important;min-width:40px !important;height:38px !important;
+      min-height:38px !important;padding:0 !important;display:grid !important;
+      place-items:center;font-size:0 !important;line-height:0 !important;
+    }
+    html body.mg-main-dashboard.mg-desktop-workstation .mg-desktop-action-icon,
+    html body.mg-main-dashboard.mg-desktop-workstation .mg-desktop-tab-icon {
+      display:inline-flex;flex:none;align-items:center;justify-content:center;
+    }
+    html body.mg-main-dashboard.mg-desktop-workstation :is(.mg-desktop-action-icon,.mg-desktop-tab-icon) svg {
+      width:21px !important;height:21px !important;max-width:21px;max-height:21px;
+      fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;
+    }
+    html body.mg-main-dashboard.mg-desktop-workstation #createJobBody {
+      gap:7px;min-height:0;flex:1 1 0;display:flex !important;flex-direction:column;
+    }
+    html body.mg-main-dashboard.mg-desktop-workstation #createJobForm {
+      flex:1 1 0;min-height:0;overflow:auto;gap:10px;
+    }
+    html body.mg-main-dashboard.mg-desktop-workstation #createJobForm.mg-desktop-address-step {
+      display:grid !important;grid-template-columns:repeat(2,minmax(0,1fr));
+      grid-template-rows:minmax(min-content,1fr);align-items:stretch;gap:12px;
+    }
+    html body.mg-main-dashboard.mg-desktop-workstation #createJobForm.mg-desktop-address-step > .form-group.mg-wizard-active {
+      min-width:0;min-height:min-content;overflow:visible;align-content:start;
+    }
+    html body.mg-main-dashboard.mg-desktop-workstation #createJobForm.mg-desktop-address-step > .form-group:nth-of-type(2) {
+      border-color:rgba(255,150,63,.76) !important;
+    }
+    html body.mg-main-dashboard.mg-desktop-workstation #createJobForm.mg-desktop-address-step > .form-group:nth-of-type(3) {
+      border-color:rgba(192,75,255,.88) !important;
+    }
+    html body.mg-main-dashboard.mg-desktop-workstation #createJobForm.mg-desktop-address-step #paymentPanel {
+      grid-column:1/-1;
+    }
+    html body.mg-main-dashboard.mg-desktop-workstation #createJobForm>.form-group>h3 {
+      font-size:19px !important;
+    }
+    html body.mg-main-dashboard.mg-desktop-workstation #createJobForm .form-grid.two-up {
+      grid-template-columns:repeat(2,minmax(0,1fr));column-gap:12px;row-gap:9px;
+    }
+    html body.mg-main-dashboard.mg-desktop-workstation #createJobForm .field label {
+      font-size:12px !important;line-height:1.2 !important;letter-spacing:0;
+    }
+    html body.mg-main-dashboard.mg-desktop-workstation #createJobForm .field :is(input,select,textarea) {
+      font-size:14px !important;min-height:37px !important;padding:7px 10px;
+    }
+    html body.mg-main-dashboard.mg-desktop-workstation .mg-wizard-progress {
+      order:3;flex:none;gap:5px;padding:5px 0 0;border-top:1px solid rgba(192,75,255,.42);
+    }
+    html body.mg-main-dashboard.mg-desktop-workstation .mg-wizard-progress-header {
+      padding:0 3px;
+    }
+    html body.mg-main-dashboard.mg-desktop-workstation .mg-wizard-tab {
+      display:flex !important;flex-direction:column;justify-content:center;align-items:center;
+      gap:4px;min-height:55px;padding:6px 4px;
+      font-size:12px !important;line-height:1.2;white-space:normal;text-align:center;
+      background:rgba(30,8,48,.38) !important;border-color:rgba(192,75,255,.48) !important;
+    }
+    html body.mg-main-dashboard.mg-desktop-workstation .mg-wizard-tab-number {display:none}
+    html body.mg-main-dashboard.mg-desktop-workstation .mg-wizard-tab[aria-pressed="true"] {
+      color:#fff1fa !important;border-color:#ff963f !important;
+      background:rgba(255,150,63,.12) !important;
+      box-shadow:inset 0 0 0 1px rgba(255,150,63,.18),0 0 10px rgba(255,150,63,.18) !important;
+    }
+    html body.mg-main-dashboard.mg-desktop-workstation .mg-wizard-tab[aria-pressed="true"] .mg-desktop-tab-icon {color:#ff963f}
+    html body.mg-main-dashboard.mg-desktop-workstation .mg-wizard-footer {
+      order:2;flex:none;display:flex;align-items:center;gap:8px;padding:6px 0 0;border:0 !important;
+    }
+    html body.mg-main-dashboard.mg-desktop-workstation .mg-wizard-footer [hidden] {
+      display:none !important;
+    }
+    html body.mg-main-dashboard.mg-desktop-workstation .mg-wizard-next {
+      order:3;margin-left:auto;min-width:170px;flex:none;
+    }
+    html body.mg-main-dashboard.mg-desktop-workstation .mg-wizard-submit-slot {
+      order:2;flex:1;min-width:0;
+    }
+    html body.mg-main-dashboard.mg-desktop-workstation .mg-wizard-submit-slot .create-actions {
+      display:flex;align-items:center;justify-content:flex-end;gap:8px;
+    }
+    html body.mg-main-dashboard.mg-desktop-workstation .mg-wizard-footer button {
+      min-height:37px !important;padding:7px 13px !important;
+      background:rgba(45,10,65,.55) !important;
+    }
+    html body.mg-main-dashboard.mg-desktop-workstation .mg-wizard-next {
+      border-color:#ff963f !important;
+    }
+    html body.mg-main-dashboard.mg-desktop-workstation .mg-wizard-footer button:focus-visible,
+    html body.mg-main-dashboard.mg-desktop-workstation .mg-wizard-tab:focus-visible,
+    html body.mg-main-dashboard.mg-desktop-workstation .create-section-actions button:focus-visible {
+      outline:2px solid #ff963f;outline-offset:2px;
+    }
+  }
+  @media screen and (min-width:721px) and (max-height:720px) {
+    html body.mg-main-dashboard.mg-desktop-workstation #createJobSection.panel.create-section {padding:10px 14px !important}
+    html body.mg-main-dashboard.mg-desktop-workstation #createJobForm .field :is(input,select) {min-height:34px !important}
+    html body.mg-main-dashboard.mg-desktop-workstation .mg-wizard-tab {min-height:46px}
   }
 </style>
 </body>
