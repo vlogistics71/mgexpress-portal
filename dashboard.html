@@ -2235,6 +2235,13 @@
         </div>
       </div>
       <div id="dispatchPickupMap" role="region" aria-label="Interactive map of job pickup locations with zoom and clickable job pins"></div>
+      <aside class="mg-desktop-map-legend" aria-label="Active job marker colors">
+        <strong>Map Legend</strong>
+        <span><i style="background:#ff2998"></i>New / Pending Payment</span>
+        <span><i style="background:#ff963f"></i>Ready to Dispatch</span>
+        <span><i style="background:#c04bff"></i>Live Jobs</span>
+        <small>Completed jobs not shown</small>
+      </aside>
       <div class="pickup-map-footer">
         <div>
           <div id="dispatchPickupMapCount" aria-live="polite">Loading pickup locations…</div>
@@ -5362,7 +5369,7 @@
     })();
   </script>
   <script src="/assets/js/dashboard-mobile-job-wizard.js?v=20261125-all-step-accordions-v1"></script>
-  <script src="/assets/js/dashboard-pickup-map.js?v=20261112-google-maps-secure-key"></script>
+  <script src="/assets/js/dashboard-pickup-map.js?v=20261205-desktop-pickup-map-v2"></script>
   <script>
     (() => {
       const panel=document.getElementById("pickupMapSection");
@@ -5770,6 +5777,49 @@
   else if (mq.addListener) mq.addListener(loadMobileCoast);
 })();
 </script>
+<style id="mg-desktop-revenue-map-20261205">
+  .mg-desktop-map-legend {display:none}
+  @media screen and (min-width:721px) {
+    html body.mg-main-dashboard .stats > #cardRevenueToday {
+      grid-template-columns:28px minmax(0,1fr) auto !important;
+      gap:7px !important;
+      padding:12px !important;
+      container-type:inline-size;
+    }
+    html body.mg-main-dashboard .stats > #cardRevenueToday::before {width:26px !important;height:26px !important}
+    html body.mg-main-dashboard .stats > #cardRevenueToday::after {content:none !important;display:none !important}
+    html body.mg-main-dashboard .stats > #cardRevenueToday .stat-label {
+      max-width:none !important;min-width:0;line-height:1.15 !important;
+      font-size:clamp(10px,1vw,14px) !important;text-align:left !important;
+    }
+    html body.mg-main-dashboard .stats > #cardRevenueToday .stat-number {
+      font-size:clamp(19px,1.95vw,33px) !important;
+      font-size:clamp(16px,12cqi,33px) !important;max-width:100%;
+    }
+    @container (max-width:175px) {
+      html body.mg-main-dashboard .stats > #cardRevenueToday .stat-label {grid-column:2 / 4 !important;grid-row:1 !important}
+      html body.mg-main-dashboard .stats > #cardRevenueToday .stat-number {grid-column:2 / 4 !important;grid-row:2 !important;justify-self:start !important}
+    }
+    html body.mg-main-dashboard #pickupMapSection {display:grid !important;grid-template-columns:minmax(0,1fr)}
+    html body.mg-main-dashboard #pickupMapSection .pickup-map-head {grid-column:1;grid-row:1}
+    html body.mg-main-dashboard #dispatchPickupMap {grid-column:1;grid-row:2}
+    html body.mg-main-dashboard #pickupMapSection .pickup-map-footer {grid-column:1;grid-row:3}
+    html body.mg-main-dashboard #pickupMapSection .pickup-map-footer .pickup-map-legend {display:none}
+    html body.mg-main-dashboard .mg-desktop-map-legend {
+      display:grid;gap:7px;grid-column:1;grid-row:2;align-self:start;justify-self:end;
+      margin:12px 14px 0 0;padding:12px 14px;z-index:1;pointer-events:none;
+      border:1px solid rgba(255,255,255,.25);border-radius:12px;background:rgba(35,8,56,.90);
+      color:#fff8ff;font-size:12px;line-height:1.25;box-shadow:0 4px 14px rgba(0,0,0,.22)
+    }
+    .mg-desktop-map-legend strong {font-size:13px}
+    .mg-desktop-map-legend span {display:flex;align-items:center;gap:8px}
+    .mg-desktop-map-legend i {width:11px;height:11px;border-radius:50%;flex:none}
+    .mg-desktop-map-legend small {color:#e2d2e9;font-size:10px;margin-top:2px}
+  }
+  @media screen and (min-width:901px) {
+    html body.mg-main-dashboard .stats {grid-template-columns:repeat(4,minmax(0,1fr)) minmax(0,1.3fr) !important}
+  }
+</style>
 </body>
 </html>
 
