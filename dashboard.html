@@ -4024,6 +4024,24 @@
       elements.toggleCreateJobBtn.textContent = shouldExpand ? "Collapse" : "Expand";
       sessionStorage.setItem(CREATE_JOB_EXPANDED_KEY, shouldExpand ? "1" : "0");
       window.dispatchEvent(new CustomEvent("mg-create-job-expanded", {detail: {expanded: shouldExpand}}));
+      if (window.matchMedia("(min-width: 721px)").matches) {
+        if (shouldExpand) {
+          const mapPanel = document.getElementById("pickupMapSection");
+          if (mapPanel?.classList.contains("map-expanded")) {
+            document.getElementById("dispatchPickupMapExpand")?.click();
+          }
+          window.scrollTo({top:0,behavior:"instant"});
+        } else {
+          if (clean(window.location.hash || "").replace(/^#/, "") === "create-job") {
+            history.replaceState(null,"",window.location.pathname + window.location.search);
+          }
+          window.scrollTo({top:0,behavior:"instant"});
+          window.requestAnimationFrame(() => {
+            window.MGDispatchPickupMap?.resize?.();
+            elements.newQuoteButton?.focus({preventScroll:true});
+          });
+        }
+      }
       if (!shouldExpand && window.matchMedia("(max-width: 650px)").matches) {
         window.scrollTo({top:0,behavior:"instant"});
         window.requestAnimationFrame(() => window.MGDispatchPickupMap?.resize?.());
@@ -5800,7 +5818,21 @@
       html body.mg-main-dashboard .stats > #cardRevenueToday .stat-label {grid-column:2 / 4 !important;grid-row:1 !important}
       html body.mg-main-dashboard .stats > #cardRevenueToday .stat-number {grid-column:2 / 4 !important;grid-row:2 !important;justify-self:start !important}
     }
-    html body.mg-main-dashboard #pickupMapSection {display:grid !important;grid-template-columns:minmax(0,1fr)}
+    html body.mg-main-dashboard:not(.mobile-create-expanded):not(.desktop-create-expanded) #pickupMapSection {display:grid !important;grid-template-columns:minmax(0,1fr)}
+    html body.mg-main-dashboard.mobile-create-expanded #pickupMapSection,
+    html body.mg-main-dashboard.desktop-create-expanded #pickupMapSection {
+      display:none !important;
+    }
+    html body.mg-main-dashboard.mobile-create-expanded main.container > .page-heading,
+    html body.mg-main-dashboard.mobile-create-expanded main.container > .stats {
+      display:none !important;
+    }
+    html body.mg-main-dashboard.desktop-create-expanded #createJobSection.panel.create-section {
+      display:flex !important;flex-direction:column;flex:1 1 auto;min-height:0;
+    }
+    html body.mg-main-dashboard.desktop-create-expanded #createJobSection .create-section-head {
+      flex-shrink:0;
+    }
     html body.mg-main-dashboard #pickupMapSection .pickup-map-head {grid-column:1;grid-row:1}
     html body.mg-main-dashboard #pickupMapSection #dispatchPickupMap {grid-column:1;grid-row:2;height:clamp(440px,57vh,560px) !important;min-height:440px !important;max-height:none !important}
     html body.mg-main-dashboard #pickupMapSection .pickup-map-footer {grid-column:1;grid-row:3}
