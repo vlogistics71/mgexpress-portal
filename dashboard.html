@@ -5734,6 +5734,42 @@
     html body.mg-main-dashboard:not(.mobile-create-expanded) main.container > .page-heading {margin-bottom:12px!important}
   }
 </style>
+<style id="mg-mobile-coastal-home-20261204">
+  /* Home only: retain the existing artwork until the new asset is actually available. */
+  @media screen and (max-width:720px) and (min-height:561px) {
+    html.mg-mobile-coast-ready body.mg-dispatch-neon.mg-main-dashboard:not(.mobile-create-expanded):not(.dispatch-map-expanded) {
+      --mg-coast-height:min(59.72vw,32dvh);
+      background:
+        linear-gradient(180deg,rgba(23,5,31,.10) 0,transparent 48px,transparent calc(var(--mg-coast-height) - 38px),#17051f var(--mg-coast-height)),
+        url("/assets/images/mobile-coastal-dashboard.webp") center top / 100% auto no-repeat,
+        #17051f !important;
+    }
+    html.mg-mobile-coast-ready body.mg-dispatch-neon.mg-main-dashboard:not(.mobile-create-expanded):not(.dispatch-map-expanded) main.container > .page-heading {
+      margin-bottom:clamp(44px,calc(var(--mg-coast-height) - 50px),180px)!important;
+      text-shadow:0 2px 8px rgba(15,5,30,.7);
+    }
+  }
+</style>
+<script>
+(function () {
+  const mq = window.matchMedia("(max-width:720px) and (min-height:561px)");
+  let loading = false;
+  function loadMobileCoast() {
+    if (!mq.matches || loading || document.documentElement.classList.contains("mg-mobile-coast-ready")) return;
+    loading = true;
+    const asset = new Image();
+    asset.onload = function () {
+      loading = false;
+      document.documentElement.classList.add("mg-mobile-coast-ready");
+    };
+    asset.onerror = function () { loading = false; };
+    asset.src = "/assets/images/mobile-coastal-dashboard.webp";
+  }
+  loadMobileCoast();
+  if (mq.addEventListener) mq.addEventListener("change", loadMobileCoast);
+  else if (mq.addListener) mq.addListener(loadMobileCoast);
+})();
+</script>
 </body>
 </html>
 
