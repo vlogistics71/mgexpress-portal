@@ -5703,6 +5703,16 @@
   </style>
 <style id="mg-mobile-home-map-only-20261204">
   @media screen and (max-width:720px) {
+    /* Preserve the original 3:1 artwork rather than stretching it vertically. */
+    html body.mg-dispatch-neon.mg-main-dashboard:not(.mobile-create-expanded):not(.dispatch-map-expanded) {
+      --mg-sunset-gap:clamp(44px,20dvh,164px);
+      --mg-sunset-bottom:calc(50px + var(--mg-sunset-gap));
+      --mg-sunset-top:max(0px,calc(var(--mg-sunset-bottom) - 33.333vw));
+      background:
+        linear-gradient(180deg,#210638 0px,#210638 var(--mg-sunset-top),rgba(33,6,56,.06) calc(var(--mg-sunset-top) + 28px),transparent calc(var(--mg-sunset-top) + 44px),transparent calc(var(--mg-sunset-bottom) - 12px),#17051f calc(var(--mg-sunset-bottom) + 12px)),
+        url("/assets/images/vice-city-dashboard-banner.png") center var(--mg-sunset-top) / 100% auto no-repeat,
+        #17051f !important;
+    }
     html body.mg-main-dashboard:not(.mobile-create-expanded) main.container > .stats,
     html body.mg-main-dashboard:not(.mobile-create-expanded) .page-heading #newQuoteButton {
       display:none!important;
@@ -5717,6 +5727,10 @@
     }
   }
   @media screen and (max-width:720px) and (max-height:560px) {
+    html body.mg-dispatch-neon.mg-main-dashboard:not(.mobile-create-expanded):not(.dispatch-map-expanded) {
+      --mg-sunset-gap:12px;
+      background:linear-gradient(180deg,rgba(33,6,56,.42),#17051f 100px),url("/assets/images/vice-city-dashboard-banner.png") center top / 100% auto no-repeat,#17051f!important;
+    }
     html body.mg-main-dashboard:not(.mobile-create-expanded) main.container > .page-heading {margin-bottom:12px!important}
   }
 </style>
