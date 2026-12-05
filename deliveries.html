@@ -1963,7 +1963,7 @@
       font-size:13px!important;border-color:rgba(192,75,255,.78)!important;
     }
     html body.mg-deliveries-page.mg-dispatch-neon .toolbar #refreshButton{
-      display:grid!important;place-items:center;width:40px;height:38px;min-height:38px;padding:0!important;
+      display:grid!important;grid-column:3;grid-row:1;place-items:center;width:40px;height:38px;min-height:38px;padding:0!important;
       background:rgba(30,8,50,.42)!important;background-image:none!important;
       border:1px solid rgba(192,75,255,.78)!important;border-radius:10px!important;
     }
@@ -1993,10 +1993,10 @@
       border-radius:12px!important;background:rgba(34,8,52,.49)!important;background-image:none!important;
       box-shadow:0 2px 9px rgba(8,0,23,.16)!important;
     }
-    html body.mg-deliveries-page #deliveryList .card[data-job-stage="ready"]{--job-accent:#ff963f}
-    html body.mg-deliveries-page #deliveryList .card:is([data-job-stage="assigned"],[data-job-stage="accepted"],[data-job-stage="in-transit"]){--job-accent:#c04bff}
-    html body.mg-deliveries-page #deliveryList .card[data-job-stage="completed"]{--job-accent:#58d397}
-    html body.mg-deliveries-page #deliveryList .card:is([data-job-stage="cancelled"],[data-job-stage="rejected"]){--job-accent:#ff7389}
+    html body.mg-deliveries-page.mg-dispatch-neon #deliveryList .card[data-job-stage="ready"]{--job-accent:#ff963f}
+    html body.mg-deliveries-page.mg-dispatch-neon #deliveryList .card:is([data-job-stage="assigned"],[data-job-stage="accepted"],[data-job-stage="in-transit"]){--job-accent:#c04bff}
+    html body.mg-deliveries-page.mg-dispatch-neon #deliveryList .card[data-job-stage="completed"]{--job-accent:#58d397}
+    html body.mg-deliveries-page.mg-dispatch-neon #deliveryList .card:is([data-job-stage="cancelled"],[data-job-stage="rejected"]){--job-accent:#ff7389}
     html body.mg-deliveries-page #deliveryList .card-main{
       grid-template-columns:minmax(0,1.1fr) minmax(0,1.45fr) minmax(0,1fr)!important;gap:10px!important;
     }
