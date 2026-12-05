@@ -194,8 +194,11 @@ async function createStripeCheckoutSession({ quote, amountCents, siteUrl, succes
   const body = new URLSearchParams();
 
   body.set("mode", "payment");
-  body.set("success_url", successUrl || `${siteUrl}/payment-success.html?quote_id=${encodeURIComponent(quote.id)}&session_id={CHECKOUT_SESSION_ID}`);
-  body.set("cancel_url", cancelUrl || `${siteUrl}/dashboard.html?payment=cancelled&quote_id=${encodeURIComponent(quote.id)}`);
+  // Customer-facing Checkout must never return to the authenticated dispatch application.
+  body.set("success_url", "https://migenteexpress.com/payment-success/");
+  body.set("cancel_url", "https://migenteexpress.com/");
+  // Explicit card checkout avoids automatically offering Stripe Link as a separate payment method.
+  body.set("payment_method_types[0]", "card");
   if (String(quote.customer_email || "").trim()) {
     body.set("customer_email", String(quote.customer_email || "").trim());
   }
