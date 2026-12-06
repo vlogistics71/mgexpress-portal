@@ -2,6 +2,38 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
+  <!-- Hold the first paint until the existing page and shared theme have initialized. -->
+  <style id="mg-first-paint-style">
+    html.mg-first-paint { background:#17051f !important; }
+    html.mg-first-paint body { opacity:0 !important; }
+  </style>
+  <script id="mg-first-paint-init">
+    (function () {
+      var root = document.documentElement;
+      var released = false;
+      function reveal() {
+        if (released) return;
+        released = true;
+        root.classList.remove("mg-first-paint");
+      }
+      var safety = setTimeout(reveal, 3500);
+      root.classList.add("mg-first-paint");
+      document.addEventListener("DOMContentLoaded", function () {
+        var waits = [];
+        var compact = document.querySelector('link[rel="stylesheet"][href*="dispatch-compact-workspaces.css"]');
+        if (compact && !compact.sheet) waits.push(new Promise(function (resolve) {
+          compact.addEventListener("load", resolve, {once:true});
+          compact.addEventListener("error", resolve, {once:true});
+        }));
+        if (window.mgInitialCoastAsset) waits.push(window.mgInitialCoastAsset);
+        function finish() { clearTimeout(safety); reveal(); }
+        if (!waits.length) { finish(); return; }
+        var limit = setTimeout(finish, 850);
+        Promise.all(waits).then(function () { clearTimeout(limit); finish(); }, finish);
+      }, {once:true});
+    })();
+  </script>
+
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Deliveries | MG Express Dispatch</title>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>

@@ -2,6 +2,61 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
+  <!-- Hold the first paint until the existing page and shared theme have initialized. -->
+  <style id="mg-first-paint-style">
+    html.mg-first-paint { background:#17051f !important; }
+    html.mg-first-paint body { opacity:0 !important; }
+  </style>
+  <script id="mg-first-paint-init">
+    (function () {
+      var root = document.documentElement;
+      var released = false;
+      function reveal() {
+        if (released) return;
+        released = true;
+        root.classList.remove("mg-first-paint");
+      }
+      var safety = setTimeout(reveal, 3500);
+      root.classList.add("mg-first-paint");
+      document.addEventListener("DOMContentLoaded", function () {
+        var waits = [];
+        var compact = document.querySelector('link[rel="stylesheet"][href*="dispatch-compact-workspaces.css"]');
+        if (compact && !compact.sheet) waits.push(new Promise(function (resolve) {
+          compact.addEventListener("load", resolve, {once:true});
+          compact.addEventListener("error", resolve, {once:true});
+        }));
+        if (window.mgInitialCoastAsset) waits.push(window.mgInitialCoastAsset);
+        function finish() { clearTimeout(safety); reveal(); }
+        if (!waits.length) { finish(); return; }
+        var limit = setTimeout(finish, 850);
+        Promise.all(waits).then(function () { clearTimeout(limit); finish(); }, finish);
+      }, {once:true});
+    })();
+  </script>
+<script>
+(function () {
+  const mq = window.matchMedia("(max-width:720px) and (min-height:561px)");
+  let loading = false;
+  let settleInitial;
+  if (mq.matches) window.mgInitialCoastAsset = new Promise(resolve => { settleInitial = resolve; });
+  function loadMobileCoast() {
+    if (!mq.matches || loading || document.documentElement.classList.contains("mg-mobile-coast-ready")) return;
+    loading = true;
+    const asset = new Image();
+    asset.onload = function () {
+      loading = false;
+      document.documentElement.classList.add("mg-mobile-coast-ready");
+      if (settleInitial) settleInitial();
+    };
+    asset.onerror = function () { loading = false; if (settleInitial) settleInitial(); };
+    asset.src = "/assets/images/mobile-coastal-dashboard.webp";
+  }
+  loadMobileCoast();
+  if (mq.addEventListener) mq.addEventListener("change", loadMobileCoast);
+  else if (mq.addListener) mq.addListener(loadMobileCoast);
+})();
+</script>
+
 
   <meta
     name="viewport"
@@ -5784,26 +5839,7 @@
     }
   }
 </style>
-<script>
-(function () {
-  const mq = window.matchMedia("(max-width:720px) and (min-height:561px)");
-  let loading = false;
-  function loadMobileCoast() {
-    if (!mq.matches || loading || document.documentElement.classList.contains("mg-mobile-coast-ready")) return;
-    loading = true;
-    const asset = new Image();
-    asset.onload = function () {
-      loading = false;
-      document.documentElement.classList.add("mg-mobile-coast-ready");
-    };
-    asset.onerror = function () { loading = false; };
-    asset.src = "/assets/images/mobile-coastal-dashboard.webp";
-  }
-  loadMobileCoast();
-  if (mq.addEventListener) mq.addEventListener("change", loadMobileCoast);
-  else if (mq.addListener) mq.addListener(loadMobileCoast);
-})();
-</script>
+
 <style id="mg-desktop-revenue-map-20261205">
   .mg-desktop-map-legend {display:none}
   @media screen and (min-width:721px) {
