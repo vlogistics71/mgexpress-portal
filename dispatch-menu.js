@@ -662,11 +662,53 @@
   }
 
   const existingEmail=document.getElementById("staffEmail")?.textContent?.trim(); const menuUser=document.getElementById("dispatchMenuUser"); if(existingEmail && menuUser) menuUser.textContent=existingEmail;
-  // Compact pages scroll inside panels; restore Android swipe-to-refresh.
-  if (!document.querySelector('script[data-mg-pull-refresh]')) {
-    const refreshScript = document.createElement("script");
-    refreshScript.src = "/assets/js/mobile-pull-refresh.js?v=20261113-pull-v1";
-    refreshScript.dataset.mgPullRefresh = "true";
-    document.body.appendChild(refreshScript);
+  // Let the browser own pull-to-refresh. Keep the compact body and inner panels
+  // at their current dimensions; only allow the scroll chain to reach the viewport.
+  if (dispatchThemePage !== "index.html") {
+    document.documentElement.classList.add("mg-native-refresh");
+    const nativeRefreshStyle = document.createElement("style");
+    nativeRefreshStyle.id = "mg-native-refresh-style";
+    nativeRefreshStyle.textContent = `
+      @media screen and (max-width:720px) {
+        html.mg-native-refresh {
+          overflow-x:hidden !important;
+          overflow-y:auto !important;
+          overscroll-behavior-y:auto !important;
+        }
+        html.mg-native-refresh body {
+          overscroll-behavior-y:auto !important;
+        }
+        /* Allow read-only data lists to chain vertically at their top edge.
+           Keep horizontal containment and the existing panel sizes. */
+        html.mg-native-refresh body.mg-compact-screen > main > :is(.customer-list,.invoice-list,.driver-list,#historyList),
+        html.mg-native-refresh body.mg-compact-driver > main #driversGrid,
+        html.mg-native-refresh body.mg-compact-reports > main > .section-grid,
+        html.mg-native-refresh body.mg-compact-team > main .team-list,
+        html.mg-native-refresh body.mg-compact-screen[data-workspace] > main > .panel .rows,
+        html.mg-native-refresh body.mg-compact-driver-applications > main > #grid,
+        html.mg-native-refresh body.mg-compact-jobs > main > .jobs-list,
+        html.mg-native-refresh body.mg-compact-customer-details > main .page-grid,
+        html.mg-native-refresh body.mg-compact-inbound-calls > main > #cards,
+        html.mg-native-refresh body.mg-deliveries-page #deliveryList {
+          overscroll-behavior-y:auto !important;
+        }
+        /* Do not start browser refresh while an editor, dialog or expanded map
+           is active. No document touch listeners or synthetic reloads. */
+        html.mg-native-refresh:has(
+          body:is(.mobile-create-expanded,.desktop-create-expanded,.dispatch-map-expanded,.dispatch-menu-open,.mg-menu-open,.modal-open),
+          .modal-backdrop:is(.open,.show,.active,[aria-hidden="false"]),
+          dialog[open],
+          .job-modal:not([hidden]),
+          .route-modal:not([hidden]),
+          .mg-team-invite-open,
+          :is(input,textarea,select,[contenteditable="true"]):focus
+        ),
+        html.mg-native-refresh.mg-refresh-editor {
+          overscroll-behavior-y:contain !important;
+        }
+      }
+    `;
+    document.head.appendChild(nativeRefreshStyle);
+    if (compactPage === "job") document.documentElement.classList.add("mg-refresh-editor");
   }
 })();
