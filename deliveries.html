@@ -2079,5 +2079,99 @@
     html body.mg-deliveries-page #deliveryList .card-facts .meta{font-size:10px!important}
   }
 </style>
+
+  <!-- Mobile Assign Driver: scoped glass theme; existing assignment handlers unchanged. -->
+  <style id="mg-mobile-assign-glass">
+    @media screen and (max-width:720px) {
+      html body.mg-deliveries-page #assignModal .assign-panel {
+        border:0!important;box-shadow:none!important;min-height:0;
+      }
+      html body.mg-deliveries-page #assignModal .assign-panel-head {
+        min-height:54px!important;padding:7px 12px!important;
+        background:rgba(31,8,51,.58)!important;
+        border-bottom:1px solid rgba(192,89,224,.28)!important;
+      }
+      html body.mg-deliveries-page #assignModal .assign-panel-title {font-size:20px!important}
+      html body.mg-deliveries-page #assignModal .assign-panel-head .icon-btn {
+        width:38px!important;height:38px!important;min-width:38px!important;min-height:38px!important;
+      }
+      html body.mg-deliveries-page #assignModal .mg-workflow-progress {
+        padding:8px 12px!important;gap:6px!important;
+        background:rgba(35,8,54,.55)!important;
+        border-bottom:1px solid rgba(192,89,224,.26)!important;
+      }
+      html body.mg-deliveries-page #assignModal .mg-workflow-progress-header strong,
+      html body.mg-deliveries-page #assignModal .mg-workflow-progress-header span {
+        color:#e9d5f2!important;-webkit-text-fill-color:#e9d5f2!important;
+      }
+      html body.mg-deliveries-page #assignModal .mg-workflow-track i {background:rgba(192,89,224,.20)!important}
+      html body.mg-deliveries-page #assignModal .mg-workflow-track i.done {background:#c98aff!important}
+      html body.mg-deliveries-page #assignModal .mg-workflow-tabs {
+        display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;
+        background:transparent!important;background-image:none!important;
+      }
+      html body.mg-deliveries-page #assignModal .mg-workflow-tabs button,
+      html body.mg-deliveries-page #assignModal .mg-workflow-footer button,
+      html body.mg-deliveries-page #assignModal .assign-panel-body button {
+        background:rgba(192,75,255,.07)!important;background-image:none!important;
+        border:1px solid rgba(192,125,255,.50)!important;
+        color:#fff0fb!important;-webkit-text-fill-color:#fff0fb!important;
+        box-shadow:none!important;text-shadow:none!important;border-radius:10px!important;
+      }
+      html body.mg-deliveries-page #assignModal .mg-workflow-tabs button {
+        min-height:34px!important;padding:6px 8px!important;font-size:12px!important;
+      }
+      html body.mg-deliveries-page #assignModal .mg-workflow-tabs button[aria-current="step"],
+      html body.mg-deliveries-page #assignModal .mg-workflow-footer .mg-workflow-next {
+        background:rgba(192,75,255,.13)!important;border-color:#c98aff!important;
+      }
+      html body.mg-deliveries-page #assignModal .assign-panel-body {
+        background:transparent!important;padding:10px 12px!important;
+      }
+      html body.mg-deliveries-page #assignModal .assign-panel.mg-steps-ready .assign-panel-body > .mg-assign-active {
+        padding:10px!important;border-radius:13px!important;
+        background:rgba(64,20,91,.24)!important;
+        border:1px solid rgba(192,125,255,.40)!important;box-shadow:none!important;
+      }
+      html body.mg-deliveries-page #assignModal .assign-summary-grid {gap:0!important;margin-top:0!important}
+      html body.mg-deliveries-page #assignModal .assign-summary-row {
+        border:0!important;padding:6px 0!important;gap:9px!important;
+        display:grid!important;grid-template-columns:minmax(86px,.85fr) minmax(0,1.5fr);
+        align-items:center!important;min-height:0;
+      }
+      html body.mg-deliveries-page #assignModal .assign-summary-row strong {
+        font-size:10px!important;line-height:1.3!important;letter-spacing:.02em!important;
+      }
+      html body.mg-deliveries-page #assignModal .assign-summary-value {
+        min-width:0;font-size:13px!important;line-height:1.35!important;text-align:right;
+        overflow-wrap:anywhere;
+      }
+      html body.mg-deliveries-page #assignModal .assign-summary-row.total {
+        margin-top:5px;padding-top:9px!important;border-top:1px solid rgba(192,125,255,.26)!important;
+      }
+      html body.mg-deliveries-page #assignModal #assignDriverPayInput {
+        min-height:40px!important;max-width:140px;width:100%;font-size:16px!important;
+        background:rgba(20,7,43,.35)!important;box-shadow:none!important;
+      }
+      html body.mg-deliveries-page #assignModal #assignResetSuggestedPay {
+        min-height:36px!important;padding:6px 8px!important;font-size:11px!important;white-space:normal;
+      }
+      html body.mg-deliveries-page #assignModal .mg-assign-help {color:#e0c9ec!important}
+      html body.mg-deliveries-page #assignModal .mg-workflow-footer {
+        background:rgba(35,8,54,.65)!important;background-image:none!important;
+        border-top:1px solid rgba(192,89,224,.28)!important;
+        padding:8px 12px max(8px,env(safe-area-inset-bottom))!important;gap:8px!important;
+      }
+      html body.mg-deliveries-page #assignModal .mg-workflow-footer button {
+        min-height:44px!important;font-size:13px!important;padding:8px 12px!important;
+      }
+      html body.mg-deliveries-page #assignModal .mg-workflow-footer button[hidden] {display:none!important}
+      html body.mg-deliveries-page #assignModal button:focus-visible,
+      html body.mg-deliveries-page #assignModal input:focus-visible,
+      html body.mg-deliveries-page #assignModal select:focus-visible {outline:2px solid #e1b5ff!important;outline-offset:2px}
+      html body.mg-deliveries-page #assignModal button:disabled {opacity:.5!important}
+    }
+  </style>
+
 </body>
 </html>
