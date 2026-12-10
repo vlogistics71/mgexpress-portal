@@ -1118,7 +1118,7 @@
     </section>
   </div>
 
-  <script src="/assets/js/mobile-delivery-details-steps.js?v=20261116-overview2"></script>
+  <script src="/assets/js/mobile-delivery-details-steps.js?v=20261210-more-compact-v3"></script>
   <script src="/assets/js/mobile-delivery-workflows.js?v=20261204-bottom-icons"></script>
   <script src="/dispatch-menu.js?v=20261201-mobile-more-v1"></script>
 
@@ -2170,6 +2170,90 @@
       html body.mg-deliveries-page #assignModal input:focus-visible,
       html body.mg-deliveries-page #assignModal select:focus-visible {outline:2px solid #e1b5ff!important;outline-offset:2px}
       html body.mg-deliveries-page #assignModal button:disabled {opacity:.5!important}
+    }
+  </style>
+
+
+  <style id="mobile-more-details-compact-v3">
+    @media(max-width:720px) {
+      html body.mg-deliveries-page #deliveryDetailsModal .delivery-details-panel.mg-details-steps-active .mg-details-step-title {display:none!important}
+      html body.mg-deliveries-page #deliveryDetailsModal .delivery-details-panel.mg-details-steps-active .mg-details-steps {padding:7px 10px!important}
+      html body.mg-deliveries-page #deliveryDetailsModal .delivery-details-panel.mg-details-steps-active .mg-details-nav button,
+      html body.mg-deliveries-page #deliveryDetailsModal .delivery-details-panel.mg-details-steps-active .mg-details-step-footer button {
+        background:rgba(192,75,255,.065)!important;background-image:none!important;
+        color:#fff0fb!important;-webkit-text-fill-color:#fff0fb!important;
+        border:1px solid rgba(192,125,255,.55)!important;box-shadow:none!important;
+        border-radius:10px!important;
+      }
+      html body.mg-deliveries-page #deliveryDetailsModal .delivery-details-panel.mg-details-steps-active .mg-details-nav button[aria-current="step"] {
+        background:rgba(192,75,255,.14)!important;border-color:#d6a0f6!important;
+      }
+      html body.mg-deliveries-page #deliveryDetailsModal .delivery-details-panel.mg-details-page-more .mg-details-back {display:none!important}
+      html body.mg-deliveries-page #deliveryDetailsModal .delivery-details-panel.mg-details-page-more .delivery-details-body {padding:8px 10px 10px!important}
+      html body.mg-deliveries-page #deliveryDetailsModal .delivery-details-panel.mg-details-page-more .delivery-details-body > .details-card.mg-details-visible {
+        margin:0 0 7px!important;padding:10px 11px!important;border-radius:12px!important;
+        background:rgba(64,20,91,.12)!important;background-image:none!important;
+        border:1px solid rgba(192,125,255,.33)!important;box-shadow:none!important;
+      }
+      html body.mg-deliveries-page #deliveryDetailsModal .delivery-details-panel.mg-details-page-more .details-card h4 {
+        font-size:14px!important;line-height:1.2!important;margin:0 0 7px!important;letter-spacing:0!important;
+      }
+      html body.mg-deliveries-page #deliveryDetailsModal .delivery-details-panel.mg-details-page-more .compact-detail-grid {
+        display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:7px 10px!important;
+      }
+      html body.mg-deliveries-page #deliveryDetailsModal .delivery-details-panel.mg-details-page-more .details-kv {
+        min-width:0;display:grid!important;grid-template-columns:minmax(0,1fr)!important;gap:3px!important;
+        padding:0!important;margin:0!important;border:0!important;background:transparent!important;box-shadow:none!important;
+      }
+      html body.mg-deliveries-page #deliveryDetailsModal .delivery-details-panel.mg-details-page-more .details-kv strong {
+        font-size:10px!important;line-height:1.2!important;letter-spacing:.02em!important;
+        color:#cdb4e2!important;-webkit-text-fill-color:#cdb4e2!important;
+      }
+      html body.mg-deliveries-page #deliveryDetailsModal .delivery-details-panel.mg-details-page-more .details-kv span {
+        font-size:13px!important;line-height:1.35!important;overflow-wrap:anywhere;white-space:pre-wrap;
+      }
+      html body.mg-deliveries-page #deliveryDetailsModal .delivery-details-panel.mg-details-page-more .details-notes-card .detail-wide {
+        grid-column:1/-1!important;border-top:1px solid rgba(192,125,255,.20)!important;padding-top:6px!important;
+      }
+      html body.mg-deliveries-page #deliveryDetailsModal .delivery-details-panel.mg-details-page-more .delivery-details-body > .mg-quick-doc-source {
+        display:none!important;
+      }
+      html body.mg-deliveries-page #deliveryDetailsModal .delivery-details-panel.mg-details-page-more .delivery-details-body > .mg-quick-source {
+        padding:3px 0 0!important;border:0!important;background:transparent!important;box-shadow:none!important;
+      }
+      html body.mg-deliveries-page #deliveryDetailsModal .mg-quick-source .details-actions-section:has(.details-action-grid):not(:has(button)) {display:none!important}
+      html body.mg-deliveries-page #deliveryDetailsModal .mg-quick-grid {
+        display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:6px!important;
+      }
+      html body.mg-deliveries-page #deliveryDetailsModal .mg-quick-grid[hidden] {display:none!important}
+      html body.mg-deliveries-page #deliveryDetailsModal .mg-quick-grid button,
+      html body.mg-deliveries-page #deliveryDetailsModal .mg-quick-danger-grid button {
+        width:100%!important;min-width:0!important;min-height:54px!important;
+        display:flex!important;flex-direction:column;align-items:center;justify-content:center;gap:4px;
+        border:1px solid rgba(192,125,255,.52)!important;border-radius:10px!important;
+        padding:6px 4px!important;font-size:11px!important;line-height:1.2!important;text-align:center;
+        white-space:normal!important;overflow-wrap:anywhere;
+        color:#fff0fb!important;-webkit-text-fill-color:#fff0fb!important;
+        background:rgba(192,75,255,.06)!important;background-image:none!important;box-shadow:none!important;text-shadow:none!important;
+      }
+      html body.mg-deliveries-page #deliveryDetailsModal .mg-quick-grid button span {font-size:11px!important;font-weight:750;line-height:1.2!important}
+      html body.mg-deliveries-page #deliveryDetailsModal .mg-quick-icon {display:flex;align-items:center;justify-content:center}
+      html body.mg-deliveries-page #deliveryDetailsModal .mg-quick-icon svg {height:20px;width:20px;stroke:#d9abf5}
+      html body.mg-deliveries-page #deliveryDetailsModal .mg-quick-danger {
+        margin-top:8px;padding:0 10px;border-radius:10px;border:1px solid rgba(215,128,166,.38);background:rgba(192,75,255,.04);
+      }
+      html body.mg-deliveries-page #deliveryDetailsModal .mg-quick-danger summary {
+        min-height:44px;display:flex;align-items:center;gap:7px;cursor:pointer;font-size:12px;font-weight:750;list-style:none;
+      }
+      html body.mg-deliveries-page #deliveryDetailsModal .mg-quick-danger summary::-webkit-details-marker {display:none}
+      html body.mg-deliveries-page #deliveryDetailsModal .mg-quick-danger summary svg {width:18px;height:18px;flex-shrink:0;stroke:#eca1ab}
+      html body.mg-deliveries-page #deliveryDetailsModal .mg-quick-danger summary::after {content:"⌄";margin-left:auto;font-size:18px;color:#eca1ab}
+      html body.mg-deliveries-page #deliveryDetailsModal .mg-quick-danger[open] summary::after {content:"⌃"}
+      html body.mg-deliveries-page #deliveryDetailsModal .mg-quick-danger-grid {display:grid;gap:6px;padding:0 0 9px}
+      html body.mg-deliveries-page #deliveryDetailsModal .mg-quick-danger-grid button {min-height:44px!important;border-color:rgba(235,125,170,.6)!important;color:#ffdde6!important;-webkit-text-fill-color:#ffdde6!important}
+      html body.mg-deliveries-page #deliveryDetailsModal .mg-quick-actions button:disabled {opacity:.5!important}
+      html body.mg-deliveries-page #deliveryDetailsModal .mg-quick-actions button:focus-visible,
+      html body.mg-deliveries-page #deliveryDetailsModal .mg-quick-danger summary:focus-visible {outline:2px solid #e1b5ff!important;outline-offset:2px}
     }
   </style>
 
