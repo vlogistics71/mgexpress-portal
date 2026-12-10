@@ -1,5 +1,5 @@
 /* MG Express: compact mobile job-detail steps (regular deliveries only).
-   Read-only DOM navigation: existing workflow/document handlers remain untouched. */
+   Single-page mobile layout; existing workflow/document handlers remain untouched. */
 (() => {
   "use strict";
 
@@ -30,45 +30,6 @@
     ]}
   ];
 
-  const bar = document.createElement("div");
-  bar.className = "mg-details-steps";
-  bar.setAttribute("aria-label", "Job detail sections");
-
-  const barHeading = document.createElement("div");
-  barHeading.className = "mg-details-step-title";
-  const heading = document.createElement("strong");
-  const counter = document.createElement("span");
-  barHeading.append(heading, counter);
-  bar.appendChild(barHeading);
-
-  const tabBar = document.createElement("nav");
-  tabBar.className = "mg-details-nav";
-  tabBar.setAttribute("aria-label", "Jump to a job detail section");
-  const tabs = pages.map((page, index) => {
-    const tab = document.createElement("button");
-    tab.type = "button";
-    tab.textContent = page.name;
-    tab.addEventListener("click", () => show(index));
-    tabBar.appendChild(tab);
-    return tab;
-  });
-  bar.appendChild(tabBar);
-  panel.insertBefore(bar, body);
-
-  const footer = document.createElement("div");
-  footer.className = "mg-details-step-footer";
-  const back = document.createElement("button");
-  back.type = "button";
-  back.className = "mg-details-back";
-  const next = document.createElement("button");
-  next.type = "button";
-  next.className = "mg-details-next";
-  footer.append(back, next);
-  panel.appendChild(footer);
-
-  let active = 0;
-  let selectedJob = "";
-  let sectionsByPage = null;
   const phone = window.matchMedia("(max-width: 720px)");
   let compact = null;
   const actionIcons = {
@@ -157,82 +118,96 @@
     workflow.append(extra);
   }
 
-  function show(pageIndex, options = {}) {
-    if (!sectionsByPage) return;
-    active = Math.min(Math.max(0, pageIndex), pages.length - 1);
-    const showing = new Set(sectionsByPage[active]);
-    Array.from(body.children).forEach(node => {
-      if (node.matches?.("section.details-card")) {
-        node.classList.toggle("mg-details-visible", showing.has(node));
+  let single = null;
+  function restoreSingle() {
+    if(!single) return;
+    const old=single;single=null;
+    for(const entry of old.moves) entry.marker.replaceWith(entry.node);
+    for(const node of old.added) node.remove();
+    for(const node of old.hidden) node.classList.remove("mg-single-hidden");
+    for(const [node,label] of old.labels) node.textContent=label;
+  }
+  function arrangeSingle(groups) {
+    const [hero,route,customer,order]=groups[0];
+    const [driver,notes,workflow]=groups[1];
+    const mainGrid=order.querySelector(".compact-detail-grid");
+    const more=order.querySelector(".ios-more-details");
+    if(!mainGrid||!more||!compact)return;
+    single={moves:[],added:[],hidden:[],labels:[],hero};
+    const move=(node,target,before=null)=>{
+      if(!node)return;
+      const marker=document.createComment("single details original position");
+      node.before(marker);
+      single.moves.push({node,marker});
+      target.insertBefore(node,before);
+    };
+    const hide=node=>{if(node){node.classList.add("mg-single-hidden");single.hidden.push(node);}};
+    const label=(node,value)=>{if(node){single.labels.push([node,node.textContent]);node.textContent=value;}};
+    const speed=[...more.querySelectorAll(".details-kv")].find(n=>n.querySelector("strong")?.textContent.trim().toLowerCase()==="delivery speed");
+    move(speed,mainGrid);
+    label(order.querySelector("h4"),"Order Details");
+    label(more.querySelector("summary"),"Additional Order Information");
+    const extra=compact.extra;
+    const danger=extra.querySelector(".mg-quick-danger");
+    move(more,extra,danger);
+    const contactRows=[...customer.querySelectorAll(":scope > .ios-contact-row")];
+    const contacts=document.createElement("details");
+    contacts.className="mg-single-contact";
+    const summary=document.createElement("summary");
+    summary.textContent="Contact information";
+    contacts.append(summary);
+    const shortcuts=document.createElement("div");
+    shortcuts.className="mg-single-contact-shortcuts";
+    for(const row of contactRows){
+      const link=row.querySelector("a[href]");
+      if(link){
+        const copy=link.cloneNode(false);
+        const isPhone=link.getAttribute("href").startsWith("tel:");
+        copy.setAttribute("aria-label",isPhone?"Call customer":"Email customer");
+        copy.innerHTML=svg(isPhone?'<path d="M22 16.9v3a2 2 0 0 1-2.2 2A19.8 19.8 0 0 1 3 5.2 2 2 0 0 1 5 3h3l2 5-2.4 2.4a16 16 0 0 0 6 6L16 14z"/>':'<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/>');
+        shortcuts.append(copy);
       }
-    });
-
-    heading.textContent = pages[active].name;
-    counter.textContent = "Page " + (active + 1) + " of " + pages.length;
-    panel.classList.toggle("mg-details-page-overview", active === 0);
-    panel.classList.toggle("mg-details-page-more", active === 1);
-    tabs.forEach((tab, index) => {
-      if (index === active) tab.setAttribute("aria-current", "step");
-      else tab.removeAttribute("aria-current");
-    });
-    back.textContent = active === 0 ? "← Close" : "← Back";
-    next.textContent = active === pages.length - 1 ? "Close Details" : "Next: " + pages[active + 1].name;
-
-    if (!options.keepScroll) body.scrollTop = 0;
-    if (window.matchMedia("(max-width: 720px)").matches) {
-      const current = tabs[active];
-      // Only scroll the horizontal tab row, never the delivery details page.
-      const target = current.offsetLeft - tabBar.offsetLeft -
-        (tabBar.clientWidth - current.offsetWidth) / 2;
-      tabBar.scrollTo({left: Math.max(0, target), behavior: "smooth"});
+      move(row,contacts);
+    }
+    if(shortcuts.children.length){customer.append(shortcuts);single.added.push(shortcuts);}
+    if(contactRows.length){customer.append(contacts);single.added.push(contacts);}
+    const driverGrid=driver.querySelector(".compact-detail-grid");
+    if(driverGrid){move(driverGrid,customer);hide(driver);}
+    const notesGrid=notes.querySelector(".compact-detail-grid");
+    if(notesGrid){
+      const notesDrop=document.createElement("details");
+      notesDrop.className="mg-single-notes";
+      const notesSummary=document.createElement("summary");
+      notesSummary.textContent="Instructions & Job Notes";
+      notesDrop.append(notesSummary);
+      // Retain every note, omitting only exact duplicate weight/piece fields.
+      for(const row of notesGrid.querySelectorAll(".details-kv")){
+        const key=row.querySelector("strong")?.textContent.trim().toLowerCase();
+        const mapped={"estimated weight":"weight","pieces / boxes":"pieces"}[key];
+        const value=row.querySelector("span")?.textContent.trim();
+        if(mapped&&[...mainGrid.querySelectorAll(".details-kv")].some(n=>n.querySelector("strong")?.textContent.trim().toLowerCase()===mapped&&n.querySelector("span")?.textContent.trim()===value))hide(row);
+      }
+      const visible=[...notesGrid.children].some(n=>!n.classList.contains("mg-single-hidden")&&!n.matches(".sheet-note"));
+      if(visible){move(notesGrid,notesDrop);extra.insertBefore(notesDrop,danger);single.added.push(notesDrop);}
+      hide(notes);
     }
   }
-
   function sync() {
-    if (compact && body.contains(compact.workflow)) restoreCompact();
-    else compact = null;
-    // Other delivery types have their own specialized actions/forms.
-    // Avoid changing their structure, validation, or scroll behavior.
-    const regular = body.querySelector(":scope > .ios-order-hero");
-    if (!regular) {
-      sectionsByPage = null;
-      panel.classList.remove("mg-details-steps-active", "mg-details-page-overview", "mg-details-page-more");
-      return;
-    }
-
-    const nextGroups = pages.map(page => page.find().filter(Boolean));
-    if (nextGroups.some(group => group.length === 0)) {
-      sectionsByPage = null;
-      panel.classList.remove("mg-details-steps-active", "mg-details-page-overview", "mg-details-page-more");
-      return;
-    }
-    const jobNumber = title.textContent.trim();
-    if (selectedJob !== jobNumber) active = 0;
-    selectedJob = jobNumber;
-    sectionsByPage = nextGroups;
-    compactActions(nextGroups);
-    panel.classList.add("mg-details-steps-active");
-    show(active);
+    if(single && body.contains(single.hero))restoreSingle();else single=null;
+    if(compact && body.contains(compact.workflow))restoreCompact();else compact=null;
+    panel.classList.remove("mg-details-steps-active","mg-details-page-overview","mg-details-page-more","mg-details-single-active");
+    if(!phone.matches || !body.querySelector(":scope > .ios-order-hero"))return;
+    const groups=pages.map(page=>page.find());
+    if(groups.some(group=>group.some(node=>!node)))return;
+    compactActions(groups);
+    arrangeSingle(groups);
+    if(single)panel.classList.add("mg-details-single-active");
   }
-
-  back.addEventListener("click", () => {
-    if (active === 0) closeButton.click();
-    else show(active - 1);
-  });
-  next.addEventListener("click", () => {
-    if (active === pages.length - 1) closeButton.click();
-    else show(active + 1);
-  });
 
   // The existing deliveries script reloads this body when jobs change or
   // workflow actions complete. Rebuild the section references after each load.
   const observer = new MutationObserver(sync);
   observer.observe(body, {childList: true});
   phone.addEventListener("change", sync);
-  closeButton.addEventListener("click", () => { selectedJob = ""; active = 0; });
-  modal.addEventListener("click", event => {
-    if (event.target === modal) { selectedJob = ""; active = 0; }
-  });
-
   sync();
 })();
