@@ -216,6 +216,13 @@ async function inviteDirectRosterDriver(application, input, accessToken) {
   } else if (application.auth_user_id) {
     return response(409,{error:"The linked login could not be verified. Contact dispatch support."});
   }
+  const numberRows = await supabaseRequest("driver_number_registry?select=driver_number,driver_id,state&driver_id=eq."+encodeURIComponent(application.id)+"&state=eq.assigned");
+  const existingNumber = numberRows?.[0]?.driver_number;
+  if (requested && existingNumber != null && Number(requested) !== Number(existingNumber)) return response(409,{error:"This driver already has an assigned number."});
+  if (requested && existingNumber == null) {
+    const claimed = await supabaseRequest("driver_number_registry?select=driver_id,state&driver_number=eq."+Number(requested));
+    if (claimed?.length) return response(409,{error:"That number is already assigned, reserved or retired. Choose an unused number."});
+  }
   const fullName = text(application.full_name || application.display_name || application.name || "MG Express Driver");
   const linkType = authUser ? "recovery" : "invite";
   const linkData = await generateActionLink(email,linkType,fullName);
@@ -229,7 +236,7 @@ async function inviteDirectRosterDriver(application, input, accessToken) {
     body:JSON.stringify({p_driver_id:application.id,p_driver_number:requested?Number(requested):null})
   });
   const allocated = await rpc.json();
-  if (!rpc.ok || !Number.isInteger(Number(allocated))) return response(409,{error:"Driver number unavailable or allocation failed. Choose an unused number."});
+  if (!rpc.ok || !Number.isInteger(Number(allocated)) || Number(allocated) < 30 || Number(allocated) > 99) return response(409,{error:"Driver number unavailable or allocation failed. Choose an unused number."});
   const number = Number(allocated);
   await supabaseRequest("drivers?id=eq."+encodeURIComponent(application.id),{
     method:"PATCH",headers:{"Content-Type":"application/json"},
