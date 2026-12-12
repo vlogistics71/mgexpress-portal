@@ -246,7 +246,7 @@ body.mg-vice-driver .summary-label {
   <div class="toast-wrap" id="toastWrap"></div>
 
   <script src="/assets/js/route-preview.js"></script>
-  <script src="/assets/js/driver-availability.js?v=20261205-desktop-drivers-v2"></script>
+  <script src="/assets/js/driver-availability.js?v=20261211-mobile-driver-details-v1"></script>
   <script src="/assets/js/filter-driver-applicants.js"></script>
   <script src="/dispatch-menu.js?v=20261201-mobile-more-v1"></script>
 <style id="mg-mobile-driver-monitor-v1">
@@ -387,6 +387,43 @@ body.mg-vice-driver .summary-label {
     html body.mg-vice-driver > main > .heading{margin-bottom:10px!important}
     html body.mg-vice-driver #driversGrid > .driver-card{padding:5px 8px!important;min-height:60px!important}
   }
+</style>
+
+<style id="mg-mobile-driver-details-v1">
+@media screen and (max-width:720px) {
+  body.mg-vice-driver #driverDetailsModal:has(.mg-mobile-driver-details) {align-items:center!important; padding:12px!important}
+  body.mg-vice-driver #driverDetailsModal:has(.mg-mobile-driver-details) > .driver-modal {width:min(100%,420px)!important;max-height:calc(100dvh - 24px)!important;min-height:0!important;height:auto!important;padding:16px!important;border-radius:22px!important;grid-template-rows:auto minmax(0,auto) auto!important;gap:0!important}
+  body.mg-vice-driver #driverDetailsModal:has(.mg-mobile-driver-details) .modal-head {padding:0 0 12px!important;border:0!important;border-bottom:1px solid rgba(222,155,255,.25)!important;background:transparent!important}
+  body.mg-vice-driver #driverDetailsModal:has(.mg-mobile-driver-details) .modal-head h3 {font-size:18px!important;color:#fff8ff!important}
+  body.mg-vice-driver #driverDetailsModal:has(.mg-mobile-driver-details) .modal-head [data-close-driver-modal] {font-size:0!important;width:40px!important;height:40px!important;min-height:40px!important;padding:0!important;border:0!important;background:transparent!important;box-shadow:none!important}
+  body.mg-vice-driver #driverDetailsModal:has(.mg-mobile-driver-details) .modal-head [data-close-driver-modal]::after {content:"×";font-size:28px;line-height:1;pointer-events:none}
+  body.mg-vice-driver #driverDetailsModal:has(.mg-mobile-driver-details) #driverDetailsBody {padding:14px 0!important;border:0!important;box-shadow:none!important;min-height:0!important;overflow:auto!important}
+  body.mg-vice-driver #driverDetailsBody .mg-desktop-driver-details {display:none!important}
+  body.mg-vice-driver #driverDetailsBody .mg-mobile-driver-details {display:flex!important;flex-direction:column;gap:14px;color:#fff8ff;text-align:left}
+  #driverDetailsBody .mg-driver-profile, #driverDetailsBody .mg-driver-vehicle {display:flex;align-items:center;gap:12px;min-width:0}
+  #driverDetailsBody .mg-driver-avatar {width:48px;height:48px;flex:0 0 48px;display:grid;place-items:center;border:1px solid rgba(229,131,218,.58);border-radius:50%;color:#e4a2da}
+  #driverDetailsBody .mg-mobile-driver-details svg {width:23px;height:23px;flex-shrink:0}
+  #driverDetailsBody .mg-driver-profile h4 {font-size:22px;line-height:1.2;margin:0 0 4px;color:#fff8ff!important;overflow-wrap:anywhere}
+  #driverDetailsBody .mg-driver-status {display:inline-flex;align-items:center;gap:6px;font-size:13px;color:#d7b9eb}
+  #driverDetailsBody .mg-driver-status::before {content:"";width:7px;height:7px;border-radius:50%;background:currentColor}
+  #driverDetailsBody .mg-driver-status.available {color:#6ee7a2}
+  #driverDetailsBody .mg-driver-status.busy {color:#ffd29b}
+  #driverDetailsBody .mg-driver-vehicle {padding:4px 0;color:#e4a2da}
+  #driverDetailsBody .mg-driver-vehicle div {min-width:0;display:grid;gap:4px}
+  #driverDetailsBody .mg-driver-vehicle span {font-size:12px;color:#d7c2e9}
+  #driverDetailsBody .mg-driver-vehicle strong {font-size:15px;line-height:1.35;color:#fff8ff;overflow-wrap:anywhere}
+  #driverDetailsBody .mg-driver-job-cards {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+  body.mg-vice-driver #driverDetailsBody .mg-driver-job-card {display:flex!important;flex-direction:column;align-items:center;justify-content:center;gap:5px;min-width:0;min-height:102px;padding:10px 6px!important;border-radius:14px!important;border:1px solid rgba(192,130,242,.75)!important;background:transparent!important;background-image:none!important;box-shadow:none!important;color:#d5a1ff!important;font:inherit;cursor:pointer}
+  body.mg-vice-driver #driverDetailsBody .mg-driver-job-card.mg-driver-closed {color:#6ee7a2!important;border-color:rgba(110,231,162,.55)!important}
+  #driverDetailsBody .mg-driver-job-card strong {font-size:26px;line-height:1;color:#fff8ff}
+  #driverDetailsBody .mg-driver-job-card span {font-size:13px;font-weight:700}
+  #driverDetailsBody .mg-driver-job-card small {font-size:10px;line-height:1;color:#d7c2e9}
+  #driverDetailsBody .mg-driver-job-card[aria-expanded="true"] {outline:2px solid currentColor;outline-offset:2px}
+  #driverDetailsBody .mg-driver-job-panel[hidden] {display:none!important}
+  body.mg-vice-driver #driverDetailsModal:has(.mg-mobile-driver-details) .modal-foot {padding:12px 0 0!important;border:0!important;border-top:1px solid rgba(222,155,255,.25)!important;display:flex!important;background:transparent!important}
+  body.mg-vice-driver #driverDetailsModal:has(.mg-mobile-driver-details) .modal-foot [data-close-driver-modal], body.mg-vice-driver #driverDetailsModal:has(.mg-mobile-driver-details) #viewDriverRouteBtn, body.mg-vice-driver #driverDetailsModal:has(.mg-mobile-driver-details) #editDriverBtn {display:none!important}
+  body.mg-vice-driver #driverDetailsModal:has(.mg-mobile-driver-details) #assignDeliveryBtn {width:100%!important;min-height:46px!important;display:block!important;border-radius:12px!important;background:transparent!important;background-image:none!important;border:1px solid rgba(238,99,218,.8)!important;box-shadow:none!important;font-size:15px!important}
+}
 </style>
 </body>
 </html>
