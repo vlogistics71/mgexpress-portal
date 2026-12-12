@@ -36,7 +36,7 @@
   <link rel="preload" as="style" href="/assets/css/dispatch-compact-workspaces.css?v=20261113-compact-all-v2">
 
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Driver Availability | MG Express Dispatch</title>
+  <title>Driver Management | MG Express Dispatch</title>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <link rel="stylesheet" href="/assets/css/driver-availability.css">
 <link rel="stylesheet" href="/assets/css/vice-city-theme.css?v=20261129-shared-theme">
@@ -249,9 +249,9 @@ body.mg-vice-driver .summary-label {
   <div class="toast-wrap" id="toastWrap"></div>
 
   <script src="/assets/js/route-preview.js"></script>
-  <script src="/assets/js/driver-availability.js?v=20261212-management-v1"></script>
+  <script src="/assets/js/driver-availability.js?v=20261212-management-v2"></script>
   <!-- Applicant filtering is now handled by driver-availability.js before rendering. -->
-  <script src="/dispatch-menu.js?v=20261201-mobile-more-v1"></script>
+  <script src="/dispatch-menu.js?v=20261212-driver-management-v1"></script>
 <style id="mg-mobile-driver-monitor-v1">
   .driver-mobile-title,.mobile-driver-overview {display:none !important}
   @media screen and (max-width:720px) {
@@ -616,6 +616,7 @@ html body.mg-vice-driver #driverDetailsModal .modal-foot .btn:disabled{opacity:.
 }
 </style>
 <style id="mg-desktop-driver-management">
+@media(max-width:720px){.mg-management-row,.mg-management-list-head{display:none!important}}
 @media(min-width:721px){
 html body.mg-vice-driver.mg-vice-driver > main > .driver-management-actions{display:flex!important;gap:8px!important;margin:0 0 9px!important}
 html body.mg-vice-driver.mg-vice-driver .driver-management-actions .primary-cta{background:rgba(56,189,248,.06)!important;background-image:none!important;border:1px solid #345b7b!important;color:#dcebff!important;box-shadow:none!important;backdrop-filter:none!important;min-height:34px!important;padding:6px 12px!important;font-size:13px!important}
@@ -673,6 +674,16 @@ html body.mg-vice-driver.mg-vice-driver #driverDetailsModal .mg-management-legac
 html body.mg-vice-driver.mg-vice-driver #driverDetailsModal [data-management-save]{margin-top:10px}
 html body.mg-vice-driver.mg-vice-driver #driverDetailsModal button:disabled{opacity:.55!important;cursor:default}
 html body.mg-vice-driver.mg-vice-driver #driverDetailsModal .modal-foot > [data-close-driver-modal]{display:none!important}
+}
+</style>
+
+<style id="mg-driver-management-final">
+@media(min-width:721px){
+html body.mg-vice-driver #driverDetailsModal .modal-foot .btn {background:rgba(56,189,248,.06)!important;background-image:none!important;border-color:#345b7b!important;color:#dcebff!important;box-shadow:none!important}
+html body.mg-vice-driver #driverDetailsModal #assignDeliveryBtn{border-color:#38bdf8!important;color:#38bdf8!important}
+html body.mg-vice-driver #driverDetailsModal :is(.assignment-row,.job-row){background:#111720!important;background-image:none!important;border-color:#345b7b!important;box-shadow:none!important}
+html body.mg-vice-driver #driverDetailsModal :is(.assignment-meta,.job-meta){color:#b8c7d8!important}
+html body.mg-vice-driver #driverDetailsModal:has([data-management-tab="portal"][aria-pressed="true"]) .modal-foot{display:none!important}
 }
 </style>
 </body>
