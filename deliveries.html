@@ -38,7 +38,7 @@
   <title>Deliveries | MG Express Dispatch</title>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="assets/js/config.js"></script>
-  <script defer src="assets/js/deliveries-v2.js?v=20261205-desktop-queue-glass-v1"></script>
+  <script defer src="assets/js/deliveries-v2.js?v=20261212-desktop-graphite-review-v2"></script>
   <link rel="stylesheet" href="/assets/css/mobile-delivery-details-steps.css?v=20261116-overview2">
   <style>
     * { box-sizing: border-box; }
@@ -2385,6 +2385,90 @@ html body.mg-deliveries-page.mg-deliveries-page.mg-deliveries-page #mgMobileNav 
 html body.mg-deliveries-page.mg-deliveries-page.mg-deliveries-page #mgMobileNav .mg-mobile-tab[aria-expanded='true'] {color:#38bdf8!important;background:rgba(56,189,248,.10)!important;border-color:#345b7b!important}
 html body.mg-deliveries-page.mg-deliveries-page.mg-deliveries-page #mgMobileNav .mg-mobile-tab:focus-visible {outline-color:#38bdf8!important}
 html body.mg-deliveries-page.mg-deliveries-page.mg-deliveries-page input::placeholder {color:#a1adbb!important;opacity:1!important}
+}
+</style>
+<style id="mg-desktop-delivery-graphite">
+@media(max-width:720px){#deliveryDetailsModal .mg-desktop-more-actions:not(:has(button)),#deliveryDetailsModal .mg-desktop-review-button,#deliveryDetailsModal .mg-desktop-contact-shortcuts{display:none!important}}
+@media(min-width:721px){
+html body.mg-deliveries-page #deliveryDetailsModal:has(.ios-order-hero){background:rgba(5,8,12,.73)!important;backdrop-filter:blur(3px)}
+html body.mg-deliveries-page #deliveryDetailsModal:has(.ios-order-hero) .delivery-details-panel{width:min(1180px,calc(100vw - 36px))!important;height:auto!important;max-height:94vh!important;max-height:94dvh!important;border-radius:16px!important;border:1px solid #345b7b!important;background:#101113!important;background-image:none!important;box-shadow:0 24px 65px rgba(0,0,0,.6)!important;color:#f5faff!important;grid-template-rows:auto minmax(0,1fr)!important;overflow:hidden!important}
+html body.mg-deliveries-page #deliveryDetailsModal:has(.ios-order-hero) .modal-head{background:#101113!important;background-image:none!important;border-color:#293c50!important;padding:12px 18px!important;align-items:center!important}
+html body.mg-deliveries-page #deliveryDetailsModal:has(.ios-order-hero) .modal-head .eyebrow{color:#38bdf8!important;font-size:11px!important;letter-spacing:.1em!important}
+html body.mg-deliveries-page #deliveryDetailsModal:has(.ios-order-hero) .modal-title{color:#f5faff!important;font-size:22px!important;line-height:1.15!important}
+html body.mg-deliveries-page #deliveryDetailsModal:has(.ios-order-hero) .modal-subtitle{color:#b8c7d8!important;font-size:13px!important}
+html body.mg-deliveries-page #deliveryDetailsModal:has(.ios-order-hero) .modal-head .icon-btn{width:38px!important;min-width:38px!important;height:38px!important;min-height:38px!important;background:#161b23!important;background-image:none!important;border-color:#345b7b!important;color:#f5faff!important;box-shadow:none!important}
+html body.mg-deliveries-page #deliveryDetailsModal:has(.ios-order-hero) .delivery-details-body{display:grid!important;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr)!important;grid-template-areas:'hero hero' 'route customer' 'route driver' 'order notes' 'docs docs' 'actions actions';align-content:start!important;align-items:stretch!important;gap:9px!important;padding:12px 16px 16px!important;min-height:0;overflow-y:auto!important;background:#101113!important;background-image:none!important;color:#f5faff!important;scrollbar-color:#345b7b #101113}
+html body.mg-deliveries-page #deliveryDetailsModal:has(.ios-order-hero) .delivery-details-body > .details-card{min-width:0;min-height:0;margin:0!important;padding:11px 13px!important;background:#161b23!important;background-image:none!important;border:1px solid #293c50!important;border-radius:11px!important;box-shadow:none!important;color:#f5faff!important;grid-column:auto!important}
+html body.mg-deliveries-page #deliveryDetailsModal:has(.ios-order-hero) .delivery-details-body > .ios-order-hero{grid-area:hero;grid-column:1/-1!important;display:grid!important;grid-template-columns:minmax(0,1fr) auto!important;grid-template-rows:auto auto auto;gap:4px 12px!important;align-items:center!important;padding:12px 15px!important;border-color:#345b7b!important}
+html body.mg-deliveries-page #deliveryDetailsModal:has(.ios-order-hero) .ios-hero-top{grid-column:2!important;grid-row:1!important;justify-content:flex-end!important;align-items:center!important}
+html body.mg-deliveries-page #deliveryDetailsModal:has(.ios-order-hero) .ios-hero-top > div{display:none!important}
+html body.mg-deliveries-page #deliveryDetailsModal:has(.ios-order-hero) .ios-price-label{grid-column:1!important;grid-row:1!important;margin:0!important;font-size:12px!important;color:#b8c7d8!important;-webkit-text-fill-color:currentColor!important}
+html body.mg-deliveries-page #deliveryDetailsModal:has(.ios-order-hero) .ios-price{grid-column:1!important;grid-row:2!important;margin:0!important;font-size:30px!important;line-height:1.08!important;color:#f5faff!important;-webkit-text-fill-color:currentColor!important}
+html body.mg-deliveries-page #deliveryDetailsModal:has(.ios-order-hero) .ios-payment-line{grid-column:2!important;grid-row:2!important;justify-content:flex-end!important;margin:0!important;font-size:12px!important}
+html body.mg-deliveries-page #deliveryDetailsModal:has(.ios-order-hero) .ios-status-pill{background:rgba(56,189,248,.09)!important;border:1px solid #345b7b!important;color:#38bdf8!important;-webkit-text-fill-color:currentColor!important;font-size:12px!important;box-shadow:none!important}
+html body.mg-deliveries-page #deliveryDetailsModal:has(.ios-order-hero) .ios-payment-line .payment-badge{border:1px solid currentColor!important;background:transparent!important;box-shadow:none!important;-webkit-text-fill-color:currentColor!important}
+html body.mg-deliveries-page #deliveryDetailsModal:has(.ios-order-hero) .ios-payment-line .payment-badge-paid{color:#6ee7a2!important}
+html body.mg-deliveries-page #deliveryDetailsModal:has(.ios-order-hero) .ios-payment-line .payment-badge-pending{color:#ffb35c!important}
+html body.mg-deliveries-page #deliveryDetailsModal:has(.ios-order-hero) .ios-payment-line .payment-badge-unpaid{color:#ffb4be!important}
+html body.mg-deliveries-page #deliveryDetailsModal:has(.ios-order-hero) .ios-review-alert{grid-column:1/-1!important;margin:3px 0 0!important;padding:7px 9px!important;background:rgba(255,179,92,.08)!important;border:1px solid #725334!important;color:#ffb35c!important;-webkit-text-fill-color:currentColor!important;font-size:12px!important}
+html body.mg-deliveries-page #deliveryDetailsModal:has(.ios-order-hero) .ios-order-hero > div:has([data-details-action='approve-send-payment']){grid-column:1/-1!important;margin-top:5px!important}
+html body.mg-deliveries-page #deliveryDetailsModal:has(.ios-order-hero) .delivery-details-body > .ios-route-card{grid-area:route}
+html body.mg-deliveries-page #deliveryDetailsModal:has(.ios-order-hero) .delivery-details-body > .ios-customer-card{grid-area:customer;position:relative}
+html body.mg-deliveries-page #deliveryDetailsModal:has(.ios-order-hero) .delivery-details-body > .ios-driver-card{grid-area:driver}
+html body.mg-deliveries-page #deliveryDetailsModal:has(.ios-order-hero) .delivery-details-body > .ios-order-card{grid-area:order}
+html body.mg-deliveries-page #deliveryDetailsModal:has(.ios-order-hero) .delivery-details-body > .details-notes-card{grid-area:notes}
+html body.mg-deliveries-page #deliveryDetailsModal:has(.ios-order-hero) .delivery-details-body > .mg-desktop-documents-card{grid-area:docs;grid-column:1/-1!important}
+html body.mg-deliveries-page #deliveryDetailsModal:has(.ios-order-hero) .delivery-details-body > .mg-desktop-workflow-card{grid-area:actions;grid-column:1/-1!important}
+html body.mg-deliveries-page #deliveryDetailsModal:has(.ios-order-hero) .details-card h4{color:#f5faff!important;-webkit-text-fill-color:currentColor!important;font-size:15px!important;line-height:1.2!important;margin:0 0 8px!important;font-weight:750!important}
+html body.mg-deliveries-page #deliveryDetailsModal:has(.ios-order-hero) .ios-stop{gap:9px!important}
+html body.mg-deliveries-page #deliveryDetailsModal:has(.ios-order-hero) .ios-stop-dot{box-shadow:none!important}
+html body.mg-deliveries-page #deliveryDetailsModal:has(.ios-order-hero) .ios-stop-label{color:#38bdf8!important;-webkit-text-fill-color:currentColor!important;font-size:11px!important;letter-spacing:.055em!important}
+html body.mg-deliveries-page #deliveryDetailsModal:has(.ios-order-hero) .ios-stop-pickup .ios-stop-label{color:#6ee7a2!important}
+html body.mg-deliveries-page #deliveryDetailsModal:has(.ios-order-hero) .ios-stop-delivery .ios-stop-dot{background:#38bdf8!important}
+html body.mg-deliveries-page #deliveryDetailsModal:has(.ios-order-hero) .ios-stop-business,
+html body.mg-deliveries-page #deliveryDetailsModal:has(.ios-order-hero) .ios-stop-address{font-size:14px!important;line-height:1.35!important;color:#f5faff!important;-webkit-text-fill-color:currentColor!important}
+html body.mg-deliveries-page #deliveryDetailsModal:has(.ios-order-hero) .ios-stop-time,
+html body.mg-deliveries-page #deliveryDetailsModal:has(.ios-order-hero) .ios-secondary-line,
+html body.mg-deliveries-page #deliveryDetailsModal:has(.ios-order-hero) .sheet-note,
+html body.mg-deliveries-page #deliveryDetailsModal:has(.ios-order-hero) .details-muted{font-size:12px!important;color:#b8c7d8!important;-webkit-text-fill-color:currentColor!important}
+html body.mg-deliveries-page #deliveryDetailsModal:has(.ios-order-hero) .ios-route-connector{border-color:#345b7b!important;height:13px!important}
+html body.mg-deliveries-page #deliveryDetailsModal:has(.ios-order-hero) .ios-return-route{background:#111720!important;color:#b8c7d8!important}
+html body.mg-deliveries-page #deliveryDetailsModal:has(.ios-order-hero) .ios-customer-name{font-size:16px!important;line-height:1.2!important;margin-bottom:5px!important}
+html body.mg-deliveries-page #deliveryDetailsModal:has(.ios-order-hero) .ios-contact-row{font-size:12px!important;padding:5px 0!important;border-color:#293c50!important;gap:10px!important}
+html body.mg-deliveries-page #deliveryDetailsModal:has(.ios-order-hero) .ios-contact-row > span,
+html body.mg-deliveries-page #deliveryDetailsModal:has(.ios-order-hero) .details-kv strong{color:#b8c7d8!important;-webkit-text-fill-color:currentColor!important}
+html body.mg-deliveries-page #deliveryDetailsModal:has(.ios-order-hero) .details-contact-link{color:#dcebff!important;-webkit-text-fill-color:currentColor!important;overflow-wrap:anywhere}
+html body.mg-deliveries-page #deliveryDetailsModal:has(.ios-order-hero) .mg-desktop-contact-shortcuts:has(a){display:flex!important;gap:5px;margin-top:7px}
+html body.mg-deliveries-page #deliveryDetailsModal:has(.ios-order-hero) .mg-desktop-contact-shortcuts a{display:inline-flex;align-items:center;gap:4px;border:1px solid #345b7b;border-radius:7px;background:rgba(56,189,248,.06)!important;padding:5px 8px;color:#38bdf8!important;-webkit-text-fill-color:currentColor!important;text-decoration:none;font-size:12px!important}
+html body.mg-deliveries-page #deliveryDetailsModal:has(.ios-order-hero) .mg-desktop-contact-shortcuts svg{width:15px;height:15px;flex:none}
+html body.mg-deliveries-page #deliveryDetailsModal:has(.ios-order-hero) .details-card-body.compact-detail-grid{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:6px 12px!important}
+html body.mg-deliveries-page #deliveryDetailsModal:has(.ios-order-hero) .details-kv{grid-template-columns:minmax(64px,.8fr) minmax(0,1fr)!important;align-items:baseline!important;gap:6px!important;line-height:1.35!important;background:transparent!important;border-color:#293c50!important}
+html body.mg-deliveries-page #deliveryDetailsModal:has(.ios-order-hero) .details-kv strong{font-size:11px!important;letter-spacing:0!important;text-transform:none!important}
+html body.mg-deliveries-page #deliveryDetailsModal:has(.ios-order-hero) .details-kv span{font-size:13px!important;line-height:1.35!important;color:#f5faff!important;-webkit-text-fill-color:currentColor!important;overflow-wrap:anywhere}
+html body.mg-deliveries-page #deliveryDetailsModal:has(.ios-order-hero) .details-notes-card .note-item{background:transparent!important;border-color:#293c50!important;box-shadow:none!important;padding:4px 0!important;font-size:12px!important}
+html body.mg-deliveries-page #deliveryDetailsModal:has(.ios-order-hero) .ios-more-details{border-color:#293c50!important;margin-top:7px!important}
+html body.mg-deliveries-page #deliveryDetailsModal:has(.ios-order-hero) .ios-more-details summary{font-size:12px!important;color:#38bdf8!important;-webkit-text-fill-color:currentColor!important;padding:6px 0!important;cursor:pointer}
+html body.mg-deliveries-page #deliveryDetailsModal:has(.ios-order-hero) .details-actions-section{gap:7px!important}
+html body.mg-deliveries-page #deliveryDetailsModal:has(.ios-order-hero) .details-action-grid{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:8px!important}
+html body.mg-deliveries-page #deliveryDetailsModal:has(.ios-order-hero) .action-btn,
+html body.mg-deliveries-page #deliveryDetailsModal:has(.ios-order-hero) .mg-desktop-more-actions summary{background:rgba(56,189,248,.045)!important;background-image:none!important;border:1px solid #345b7b!important;color:#dcebff!important;-webkit-text-fill-color:currentColor!important;box-shadow:none!important;text-shadow:none!important;backdrop-filter:none!important;border-radius:8px!important;min-height:37px!important;padding:8px 10px!important;font-size:13px!important;line-height:1.25!important}
+html body.mg-deliveries-page #deliveryDetailsModal:has(.ios-order-hero) .action-btn:hover:not(:disabled),
+html body.mg-deliveries-page #deliveryDetailsModal:has(.ios-order-hero) .mg-desktop-more-actions summary:hover{background:rgba(56,189,248,.12)!important;border-color:#38bdf8!important}
+html body.mg-deliveries-page #deliveryDetailsModal:has(.ios-order-hero) .action-btn[data-details-action='assign']{background:rgba(56,189,248,.10)!important;border-color:#38bdf8!important;color:#38bdf8!important;font-weight:750!important}
+html body.mg-deliveries-page #deliveryDetailsModal:has(.ios-order-hero) .action-btn.danger-btn{background:rgba(255,110,128,.07)!important;border-color:#a85c69!important;color:#ffb4be!important;-webkit-text-fill-color:currentColor!important}
+html body.mg-deliveries-page #deliveryDetailsModal:has(.ios-order-hero) .mg-desktop-workflow-card .details-action-grid{display:flex!important;flex-wrap:wrap!important;align-items:flex-start!important}
+html body.mg-deliveries-page #deliveryDetailsModal:has(.ios-order-hero) .mg-desktop-workflow-card .details-action-grid > .action-btn{flex:1 1 120px}
+html body.mg-deliveries-page #deliveryDetailsModal:has(.ios-order-hero) .mg-desktop-more-actions{flex:0 1 auto;min-width:145px;position:relative}
+html body.mg-deliveries-page #deliveryDetailsModal:has(.ios-order-hero) .mg-desktop-more-actions summary{display:flex;align-items:center;justify-content:center;gap:8px;cursor:pointer;list-style:none}
+html body.mg-deliveries-page #deliveryDetailsModal:has(.ios-order-hero) .mg-desktop-more-actions summary::-webkit-details-marker{display:none}
+html body.mg-deliveries-page #deliveryDetailsModal:has(.ios-order-hero) .mg-desktop-more-actions[open]{flex:1 1 100%}
+html body.mg-deliveries-page #deliveryDetailsModal:has(.ios-order-hero) .mg-desktop-more-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin-top:8px}
+html body.mg-deliveries-page #deliveryDetailsModal:has(.ios-order-hero) .mg-desktop-documents-card .details-action-grid:has(.mg-desktop-review-button){grid-template-columns:repeat(4,minmax(0,1fr))!important}
+html body.mg-deliveries-page #deliveryDetailsModal:has(.ios-order-hero) .mg-desktop-review-button{border-color:#38bdf8!important;color:#38bdf8!important}
+html body.mg-deliveries-page #deliveryDetailsModal:has(.ios-order-hero) .action-btn:disabled{opacity:.5!important;cursor:default}
+html body.mg-deliveries-page #deliveryDetailsModal:has(.ios-order-hero) .action-btn:focus-visible,
+html body.mg-deliveries-page #deliveryDetailsModal:has(.ios-order-hero) .mg-desktop-more-actions summary:focus-visible,
+html body.mg-deliveries-page #deliveryDetailsModal:has(.ios-order-hero) .mg-desktop-contact-shortcuts a:focus-visible{outline:2px solid #38bdf8!important;outline-offset:2px}
 }
 </style>
 </body>
