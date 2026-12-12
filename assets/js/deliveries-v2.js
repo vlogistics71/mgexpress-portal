@@ -868,6 +868,7 @@
       <button class="action-btn secondary${bolDisabled}" type="button" data-details-action="bol" data-delivery-id="${id}">View BOL</button>
       <button class="action-btn secondary${invoiceDisabled}" type="button" data-details-action="invoice" data-delivery-id="${id}">View Invoice</button>
       <button class="action-btn secondary${invoiceDisabled}" type="button" data-details-action="email-documents" data-delivery-id="${id}">Email PDF Package</button>
+      ${isComplete(delivery) && !isCancelled(delivery) && delivery.customer_email ? `<button class="action-btn secondary mg-desktop-review-button" type="button" data-details-action="google-review" data-delivery-id="${id}">Send Google Review Email</button>` : ""}
     `;
   }
 
@@ -2867,6 +2868,29 @@
       const deliveryId = String(actionButton.getAttribute("data-delivery-id") || state.selectedDelivery?.id || "");
       const delivery = state.deliveries.find(item => String(item.id || "") === deliveryId) || state.selectedDelivery;
       const action = String(actionButton.getAttribute("data-details-action") || "");
+      if (action === "google-review") {
+        if (!delivery || actionButton.disabled || !isComplete(delivery) || isCancelled(delivery)) return;
+        const recipient = String(delivery.customer_email || "").trim();
+        if (!recipient || !window.confirm("Send a Google review request to " + recipient + "?")) return;
+        actionButton.disabled = true;
+        (async () => {
+          try {
+            const response = await fetch("/.netlify/functions/send-google-review", {
+              method:"POST",
+              headers:{"Content-Type":"application/json", Authorization:"Bearer " + await dispatchAccessToken()},
+              body:JSON.stringify({quote_id:delivery.id})
+            });
+            const data = await response.json().catch(() => ({}));
+            if (!response.ok || !data.ok) throw new Error(data.error || "Unable to send review email.");
+            showToast("Google review email accepted for sending to " + data.sent_to + ".", "success");
+            actionButton.textContent = "Review Email Sent";
+          } catch(error) {
+            actionButton.disabled = false;
+            showToast(error.message || "Unable to send review email.", "error");
+          }
+        })();
+        return;
+      }
       if (action === "approve-send-payment") {
         if (delivery && !actionButton.disabled) approveSendPayment(delivery, actionButton).catch(error => showToast(error.message || "Unable to send payment link.", "error"));
         return;
