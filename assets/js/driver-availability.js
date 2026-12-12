@@ -2175,12 +2175,11 @@ function openDriverFromQueryIfPresent() {
     return;
   }
 
-  const found = state.summaries.find(item => item.id === driverId);
-  if (!found) {
-    return;
-  }
-
-  openDriverDetails(driverId);
+  const original=state.drivers.find(row=>String(row.id)===driverId);
+  const found = state.summaries.find(item => item.id === driverId) ||
+    state.summaries.find(item=>item.id===driverApplicationField(original?.service_area,"AU"));
+  if (!found) return;
+  openDriverDetails(found.id);
   if (params.get("tab") === "portal" && window.matchMedia("(min-width:721px)").matches) selectManagementTab("portal");
 }
 
