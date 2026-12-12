@@ -296,6 +296,7 @@
   overlay.className = "dispatch-menu-overlay";
   const menu = document.createElement("aside");
   menu.className = "dispatch-side-menu";
+  menu.id = "mgDispatchSideMenu";
 
   const links = pageGroups.map(group => {
     const groupLinks = group.pages.filter(page => !window.matchMedia("(min-width:721px)").matches || fileName(page.href) !== "driver-onboarding.html").map(page => {
@@ -716,4 +717,48 @@
     document.head.appendChild(nativeRefreshStyle);
     if (compactPage === "job") document.documentElement.classList.add("mg-refresh-editor");
   }
+
+  // The shared desktop menu uses an isolated palette; phone navigation and page backgrounds are untouched.
+  const graphiteMenuStyle = document.createElement("style");
+  graphiteMenuStyle.id = "mg-desktop-command-graphite";
+  graphiteMenuStyle.textContent = `
+@media screen and (min-width:721px){
+html body #mgDispatchSideMenu.dispatch-side-menu{width:min(88vw,360px)!important;background:#101113!important;background-image:none!important;color:#f5faff!important;border-left:1px solid #345b7b!important;box-shadow:-16px 0 50px rgba(0,0,0,.42)!important;color-scheme:dark}
+html body #mgDispatchSideMenu.dispatch-side-menu .dispatch-menu-header{min-height:70px!important;justify-content:flex-start!important;padding:12px 56px 12px 16px!important;background:#101113!important;background-image:none!important;border-bottom:1px solid #293c50!important;box-shadow:none!important}
+html body #mgDispatchSideMenu.dispatch-side-menu .dispatch-menu-brand{font-family:system-ui,-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif!important;font-size:19px!important;font-weight:750!important;letter-spacing:-.02em!important;line-height:1.2!important;text-align:left!important;text-transform:none!important;background:none!important;color:#f5faff!important;-webkit-text-fill-color:#f5faff!important;text-shadow:none!important}
+html body #mgDispatchSideMenu.dispatch-side-menu .dispatch-menu-brand::after{content:'MG EXPRESS • DISPATCH'!important;display:block!important;font-size:10px!important;line-height:1.4!important;font-weight:600!important;letter-spacing:.09em!important;color:#38bdf8!important;-webkit-text-fill-color:#38bdf8!important;margin-top:5px}
+html body #mgDispatchSideMenu.dispatch-side-menu .dispatch-menu-close{right:12px!important;width:34px!important;height:34px!important;min-height:34px!important;border:1px solid #345b7b!important;border-radius:8px!important;background:#161b23!important;background-image:none!important;color:#b8c7d8!important;-webkit-text-fill-color:#b8c7d8!important;box-shadow:none!important;font-size:23px!important;line-height:1!important}
+html body #mgDispatchSideMenu.dispatch-side-menu .dispatch-menu-links{background:#101113!important;background-image:none!important;padding:10px 12px!important;scrollbar-width:thin;scrollbar-color:#345b7b #101113;overflow-y:auto!important}
+html body #mgDispatchSideMenu.dispatch-side-menu .dispatch-menu-group{margin:0 0 11px!important}
+html body #mgDispatchSideMenu.dispatch-side-menu .dispatch-menu-group:last-child{margin-bottom:0!important}
+html body #mgDispatchSideMenu.dispatch-side-menu .dispatch-menu-group-title{font-family:system-ui,-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif!important;font-size:11px!important;line-height:1.2!important;letter-spacing:.08em!important;font-weight:650!important;color:#94a5b8!important;-webkit-text-fill-color:#94a5b8!important;text-shadow:none!important;margin:0 2px 6px!important}
+html body #mgDispatchSideMenu.dispatch-side-menu .dispatch-menu-group-title::after{background:#293c50!important;background-image:none!important;height:1px!important}
+html body #mgDispatchSideMenu.dispatch-side-menu .dispatch-menu-group-links{display:grid!important;grid-template-columns:1fr!important;gap:4px!important}
+html body #mgDispatchSideMenu.dispatch-side-menu .dispatch-menu-links a.dispatch-menu-link,html body #mgDispatchSideMenu.dispatch-side-menu.dispatch-menu-links a.dispatch-menu-link:visited{box-sizing:border-box!important;min-height:37px!important;height:auto!important;padding:6px 10px!important;gap:10px!important;border:1px solid #293c50!important;border-radius:8px!important;background:#161b23!important;background-image:none!important;color:#f5faff!important;-webkit-text-fill-color:#f5faff!important;box-shadow:none!important;backdrop-filter:none!important;font-family:system-ui,-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif!important;font-size:13px!important;font-weight:600!important;line-height:1.2!important;text-shadow:none!important;transform:none!important;filter:none!important}
+html body #mgDispatchSideMenu.dispatch-side-menu .dispatch-menu-links a.dispatch-menu-link .dispatch-menu-icon{color:#38bdf8!important;flex:0 0 19px!important;width:19px!important;height:19px!important}
+html body #mgDispatchSideMenu.dispatch-side-menu .dispatch-menu-icon svg{width:19px!important;height:19px!important;stroke:currentColor!important}
+html body #mgDispatchSideMenu.dispatch-side-menu .dispatch-menu-links a.dispatch-menu-link::after{content:''!important;display:block!important;width:5px;height:5px;border-top:1.5px solid #64748b;border-right:1.5px solid #64748b;transform:rotate(45deg);margin-left:auto;flex:none}
+html body #mgDispatchSideMenu.dispatch-side-menu .dispatch-menu-links a.dispatch-menu-link.active,html body #mgDispatchSideMenu.dispatch-side-menu.dispatch-menu-links a.dispatch-menu-link.active:visited{background:#142b39!important;background-image:none!important;border-color:#38bdf8!important;color:#38bdf8!important;-webkit-text-fill-color:#38bdf8!important;box-shadow:none!important}
+html body #mgDispatchSideMenu.dispatch-side-menu .dispatch-menu-links a.dispatch-menu-link:hover{background:#1b2a37!important;background-image:none!important;border-color:#345b7b!important;filter:none!important;transform:none!important}
+html body #mgDispatchSideMenu.dispatch-side-menu .dispatch-menu-links a.dispatch-menu-link.active:hover{border-color:#38bdf8!important}
+html body #mgDispatchSideMenu.dispatch-side-menu .dispatch-menu-footer{padding:10px 12px!important;background:#101113!important;background-image:none!important;border-top:1px solid #293c50!important;box-shadow:none!important}
+html body #mgDispatchSideMenu.dispatch-side-menu .dispatch-menu-signout{min-height:38px!important;padding:8px 12px!important;border:1px solid #76505a!important;border-radius:8px!important;background:#21191e!important;background-image:none!important;color:#ff9ba9!important;-webkit-text-fill-color:#ff9ba9!important;font-family:system-ui,-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif!important;font-size:13px!important;font-weight:650!important;text-shadow:none!important;box-shadow:none!important}
+html body #mgDispatchSideMenu.dispatch-side-menu .dispatch-menu-signout:hover{background:#302028!important;border-color:#ff9ba9!important}
+html body #mgDispatchSideMenu.dispatch-side-menu :is(a,button):focus-visible{outline:2px solid #38bdf8!important;outline-offset:2px!important}
+html body .dispatch-menu-overlay{background:rgba(5,8,12,.68)!important}
+html body .dispatch-menu-button.dispatch-menu-button{background:#161b23!important;background-image:none!important;border-color:#345b7b!important;color:#38bdf8!important;-webkit-text-fill-color:#38bdf8!important;box-shadow:none!important}
+html body #mgDispatchSideMenu.dispatch-side-menu #mgMobileRevenue{display:none!important}
+}
+@media screen and (min-width:721px) and (max-height:760px){
+html body #mgDispatchSideMenu.dispatch-side-menu .dispatch-menu-header{min-height:58px!important;padding-top:8px!important;padding-bottom:8px!important}
+html body #mgDispatchSideMenu.dispatch-side-menu .dispatch-menu-links{padding-top:7px!important;padding-bottom:7px!important}
+html body #mgDispatchSideMenu.dispatch-side-menu .dispatch-menu-group{margin-bottom:8px!important}
+html body #mgDispatchSideMenu.dispatch-side-menu .dispatch-menu-group-title{margin-bottom:4px!important}
+html body #mgDispatchSideMenu.dispatch-side-menu .dispatch-menu-group-links{gap:3px!important}
+html body #mgDispatchSideMenu.dispatch-side-menu .dispatch-menu-links a.dispatch-menu-link{min-height:32px!important;padding:5px 10px!important}
+html body #mgDispatchSideMenu.dispatch-side-menu .dispatch-menu-footer{padding:8px 12px!important}
+html body #mgDispatchSideMenu.dispatch-side-menu .dispatch-menu-signout{min-height:34px!important}
+}
+`;
+  document.head.appendChild(graphiteMenuStyle);
 })();
