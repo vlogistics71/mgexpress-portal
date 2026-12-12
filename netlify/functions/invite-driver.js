@@ -1,7 +1,7 @@
 const { supabaseRequest, sendResendEmail, toJsonResponse } = require("./_shared");
 
 const ACTIVATION_URL = "https://portal.migenteexpress.com/driver-activate.html";
-const MAIN_SITE_URL = "https://migenteexpress.com";
+const DRIVER_PORTAL_URL = "https://drivers.migenteexpress.com";
 
 function requireEnv(name) {
   const value = String(process.env[name] || "").trim();
@@ -245,8 +245,8 @@ async function inviteDirectRosterDriver(application, input, accessToken) {
   const result = await sendResendEmail({
       from: "MG Express Dispatch <quotes@notify.migenteexpress.com>",
     to:[email],subject:"Set up your MG Express Driver Portal",
-    html:'<div style="font-family:Arial,sans-serif;line-height:1.55;color:#17221e"><h2>Welcome to MG Express</h2><p>Hi '+escapeHtml(fullName)+',</p><p>Your driver number is <strong>'+number+'</strong>.</p><p><a href="'+escapeHtml(actionLink)+'">Set up your driver password</a></p><p>Then open the Driver Portal at migenteexpress.com and sign in with your driver number and new password.</p></div>',
-    text:"Hi "+fullName+",\nYour driver number is "+number+".\nSet up your driver password: "+actionLink+"\nThen visit "+MAIN_SITE_URL+" and select Driver Portal."
+    html:'<div style="font-family:Arial,sans-serif;line-height:1.55;color:#17221e"><h2>Welcome to MG Express</h2><p>Hi '+escapeHtml(fullName)+',</p><p>Your driver number is <strong>'+number+'</strong>.</p><p><a href="'+escapeHtml(actionLink)+'">Set up your driver password</a></p><p>Then <a href="'+DRIVER_PORTAL_URL+'">open the Driver Portal</a> at drivers.migenteexpress.com and sign in with your driver number and new password.</p></div>',
+    text:"Hi "+fullName+",\nYour driver number is "+number+".\nSet up your driver password: "+actionLink+"\nThen sign in directly at "+DRIVER_PORTAL_URL+" with your driver number and new password."
   });
   if (!result.configured || !result.data?.id) throw new Error("Account linked, but email sending failed. Use Send Portal Invite again.");
   const invitedAt=new Date().toISOString();
@@ -314,11 +314,11 @@ exports.handler = async function handler(event) {
           <p>Hi ${safeName},</p>
           <p>Your MG Express driver account is ready. Use the button below to create or update your password.</p>
           <p style="margin:26px 0"><a href="${safeLink}" style="display:inline-block;background:#087455;color:#fff;text-decoration:none;font-weight:700;padding:13px 18px;border-radius:10px">Set Up Driver Portal</a></p>
-          <p>After your password is created, go to <strong>migenteexpress.com</strong> and choose the Driver Portal to sign in.</p>
+          <p>After your password is created, <a href="${DRIVER_PORTAL_URL}">open the Driver Portal at drivers.migenteexpress.com</a> to sign in.</p>
           <p>If you did not expect this message, contact MG Express Dispatch.</p>
         </div>
       `,
-      text: `Hi ${fullName},\n\nYour MG Express driver account is ready. Set up your password here:\n${actionLink}\n\nAfter setup, go to ${MAIN_SITE_URL} and choose the Driver Portal to sign in.`
+      text: `Hi ${fullName},\n\nYour MG Express driver account is ready. Set up your password here:\n${actionLink}\n\nAfter setup, sign in directly at ${DRIVER_PORTAL_URL}.`
     });
 
     if (!emailResult.configured) throw new Error("Driver email service is not configured on the portal.");
