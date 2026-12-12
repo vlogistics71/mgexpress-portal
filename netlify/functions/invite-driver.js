@@ -141,7 +141,7 @@ async function ensureDriverProfile(userId, fullName) {
 }
 
 function driverPortalRecord(application, userId) {
-  const record = { id: userId };
+  const record = { id: userId, auth_user_id: userId };
   const copyFields = [
     "full_name", "display_name", "name", "email", "phone", "mobile_phone",
     "vehicle_type", "vehicle", "current_area", "area", "city"
@@ -301,6 +301,10 @@ exports.handler = async function handler(event) {
     if (authUser) {
       const existingProfiles=await supabaseRequest(`profiles?select=id,role&id=eq.${encodeURIComponent(authUser.id)}`);
       if (text(existingProfiles?.[0]?.role).toLowerCase() !== "driver") return response(409,{error:"That email belongs to a non-driver account. Use a separate driver email."});
+      const linkedDrivers = await supabaseRequest("drivers?select=id&auth_user_id=eq."+encodeURIComponent(authUser.id));
+      if (linkedDrivers.some(row=>String(row.id)!==String(authUser.id) && String(row.id)!==String(application.id))) return response(409,{error:"That email is already linked to a different driver."});
+      const applicationLink = unpack(application.service_area,"AU");
+      if(applicationLink && applicationLink!==String(authUser.id)) return response(409,{error:"This application is linked to a different account."});
       linkType = "recovery";
       linkData = await generateActionLink(email, "recovery", fullName);
     } else {
@@ -316,6 +320,12 @@ exports.handler = async function handler(event) {
     await ensureDriverProfile(userId, fullName);
     await ensurePortalDriver(application, userId);
     await markApplicationLinked(application, userId);
+    const numberResponse = await fetch(requireEnv("SUPABASE_URL").replace(/\/$/,"")+"/rest/v1/rpc/staff_assign_driver_number",{
+      method:"POST",headers:{apikey:requireEnv("SUPABASE_SERVICE_ROLE_KEY"),Authorization:"Bearer "+accessToken,"Content-Type":"application/json"},
+      body:JSON.stringify({p_driver_id:userId,p_driver_number:null})
+    });
+    const number=Number(await numberResponse.json());
+    if(!numberResponse.ok || !Number.isInteger(number) || number<30 || number>99) return response(409,{error:"Driver account linked, but a driver number could not be allocated. Contact dispatch support before sending a new invite."});
 
     const safeName = escapeHtml(fullName);
     const safeLink = escapeHtml(actionLink);
@@ -327,16 +337,16 @@ exports.handler = async function handler(event) {
         <div style="font-family:Arial,sans-serif;line-height:1.55;color:#17221e;max-width:620px;margin:auto">
           <h2 style="color:#064f3b">Welcome to MG Express</h2>
           <p>Hi ${safeName},</p>
-          <p>Your MG Express driver account is ready. Use the button below to create or update your password.</p>
+          <p>Your MG Express driver account is ready. Your driver number is <strong>${number}</strong>. Use the button below to create or update your password.</p>
           <p style="margin:26px 0"><a href="${safeLink}" style="display:inline-block;background:#087455;color:#fff;text-decoration:none;font-weight:700;padding:13px 18px;border-radius:10px">Set Up Driver Portal</a></p>
           <p>After your password is created, <a href="${DRIVER_PORTAL_URL}">open the Driver Portal at drivers.migenteexpress.com</a> to sign in.</p>
           <p>If you did not expect this message, contact MG Express Dispatch.</p>
         </div>
       `,
-      text: `Hi ${fullName},\n\nYour MG Express driver account is ready. Set up your password here:\n${actionLink}\n\nAfter setup, sign in directly at ${DRIVER_PORTAL_URL}.`
+      text: `Hi ${fullName},\n\nYour MG Express driver account is ready. Your driver number is ${number}. Set up your password here:\n${actionLink}\n\nAfter setup, sign in directly at ${DRIVER_PORTAL_URL}.`
     });
 
-    if (!emailResult.configured) throw new Error("Driver email service is not configured on the portal.");
+    if (!emailResult.configured || !emailResult.data?.id) throw new Error("Driver email service could not send the invitation.");
 
     const marked = await markApplicationInviteSent(application);
     return response(200, {
@@ -344,7 +354,8 @@ exports.handler = async function handler(event) {
       message: linkType === "invite" ? "Driver portal invite sent." : "Driver portal access link resent.",
       invited_at: marked.invitedAt,
       service_area: marked.serviceArea,
-      auth_user_id: userId
+      auth_user_id: userId,
+      driver_number: number
     });
   } catch (error) {
     console.error("invite-driver error", error);
