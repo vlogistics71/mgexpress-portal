@@ -2065,6 +2065,12 @@
     return result.data || [];
   }
 
+  function driverCanBeAssigned(driver) {
+    return Boolean(driver) && driver.active !== false && driver.is_active !== false && driver.enabled !== false &&
+      !["inactive","disabled","deactivated"].includes(clean(driver.status)) &&
+      !["inactive","disabled","deactivated"].includes(clean(driver.availability_status));
+  }
+
   function driverSummary(driver) {
     const availability = getDriverAvailability(driver);
     const name = getDriverDisplayName(driver);
@@ -2098,7 +2104,7 @@
 
     const summary = state.selectedDelivery;
     const drivers = sortDrivers(
-      state.drivers.map(driverSummary).filter(driver => {
+      state.drivers.filter(driverCanBeAssigned).map(driverSummary).filter(driver => {
         const search = state.assignSearch.trim().toLowerCase();
         const filter = state.assignFilter;
         if (filter !== "all" && driver.availability !== filter) {
@@ -2309,6 +2315,12 @@
       return;
     }
 
+    // Recheck the driver before assigning, including changes made in another dispatch tab.
+    const currentDriver = await client.from("drivers").select("*").eq("id",selectedDriverId).maybeSingle();
+    if(currentDriver.error || !driverCanBeAssigned(currentDriver.data)){
+      showToast("Driver is inactive or unavailable for assignment. Refresh the driver list.","error");return;
+    }
+    if (state.isAssigning) return;
     const confirmed = window.confirm(`Assign ${delivery.job_number || "this delivery"} to the selected driver?`);
     if (!confirmed) {
       return;
