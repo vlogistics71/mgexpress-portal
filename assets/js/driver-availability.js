@@ -630,8 +630,41 @@ function todayEarnings(relatedQuotes) {
   }, 0);
 }
 
+// Applications and roster entries share the drivers table. Filter before rendering
+// so status totals, search, and cards all use the same approved driver roster.
+function driverApplicationField(value, key) {
+  const part = String(value || "").trim().split("||").find(item => item.startsWith(key + "="));
+  if (!part) return "";
+  try { return decodeURIComponent(part.slice(key.length + 1)); }
+  catch (_error) { return part.slice(key.length + 1); }
+}
+
+function isRosterDriver(driver) {
+  const hired = clean(driverApplicationField(driver.service_area, "H")) === "hired";
+  const linkedId = driverApplicationField(driver.service_area, "AU");
+  // Inviting a hired applicant creates a separate portal driver record and
+  // archives the application record. Never count both records.
+  if (hired) return !linkedId || linkedId === String(driver.id || "");
+
+  const marked = [
+    driver.vehicle_make_model, driver.service_area, driver.notes,
+    driver.internal_notes, driver.dispatch_notes, driver.status
+  ].some(value => String(value || "").includes("[DRIVER_APPLICATION]")) ||
+    clean(driver.status) === "applicant" ||
+    ["pending", "approved", "denied"].includes(clean(driverApplicationField(driver.service_area, "D")));
+
+  // Retain the legacy application's identification rule used by Driver Applications.
+  const legacy = new Date(driver.created_at || 0).getTime() >= Date.parse("2026-08-21T18:00:00Z") &&
+    (driver.active === false || driver.is_active === false || driver.enabled === false) &&
+    String(driver.email || "").trim() &&
+    String(driver.phone || driver.mobile_phone || "").trim() &&
+    String(driver.vehicle_make_model || "").trim();
+
+  return !marked && !legacy;
+}
+
 function buildDriverSummaries() {
-  const summaries = state.drivers.map(driver => {
+  const summaries = state.drivers.filter(isRosterDriver).map(driver => {
     const driverId = String(driver.id || "");
     const relatedQuotes = state.quotes.filter(quote => String(quote.assigned_driver_id || "") === driverId);
     const workload = calculateDriverWorkload(relatedQuotes);
@@ -664,7 +697,7 @@ function buildDriverSummaries() {
   };
 
   summaries.sort((a, b) => {
-    const groupDelta = (availabilityOrder[a.availability] || 99) - (availabilityOrder[b.availability] || 99);
+    const groupDelta = (availabilityOrder[a.availability] ?? 99) - (availabilityOrder[b.availability] ?? 99);
     if (groupDelta !== 0) {
       return groupDelta;
     }
