@@ -41,6 +41,8 @@
 
   const style = document.createElement("style");
   style.textContent = `
+    .mg-driver-nav-desktop{display:none}
+    @media(min-width:721px){.dispatch-menu-link.mg-legacy-onboard-nav,.mg-driver-nav-mobile{display:none!important}.mg-driver-nav-desktop{display:inline!important}}
     body.dispatch-menu-open { overflow:hidden !important; }
     .dispatch-menu-overlay { position:fixed; inset:0; z-index:998; background:rgba(9,2,18,.7); opacity:0; visibility:hidden; transition:opacity .22s ease,visibility .22s ease; backdrop-filter:blur(3px); }
     .dispatch-menu-overlay.open { opacity:1; visibility:visible; }
@@ -297,8 +299,11 @@
 
   const links = pageGroups.map(group => {
     const groupLinks = group.pages.map(page => {
-      const active = fileName(page.href) === currentPage ? " active" : "";
-      return `<a class="dispatch-menu-link${active}" href="${page.href}"><span class="dispatch-menu-icon" aria-hidden="true">${page.icon}</span><span>${page.label}</span></a>`;
+      const file = fileName(page.href);
+      const active = file === currentPage ? " active" : "";
+      const legacy = file === "driver-onboarding.html" ? " mg-legacy-onboard-nav" : "";
+      const label = file === "driver.html" ? '<span class="mg-driver-nav-desktop">Driver Management</span><span class="mg-driver-nav-mobile">Drivers</span>' : page.label;
+      return `<a class="dispatch-menu-link${active}${legacy}" href="${page.href}"><span class="dispatch-menu-icon" aria-hidden="true">${page.icon}</span><span>${label}</span></a>`;
     }).join("");
     return `<section class="dispatch-menu-group"><h2 class="dispatch-menu-group-title">${group.label}</h2><div class="dispatch-menu-group-links">${groupLinks}</div></section>`;
   }).join("");
