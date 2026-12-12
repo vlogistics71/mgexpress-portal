@@ -248,7 +248,7 @@ body.mg-vice-driver .summary-label {
   <div class="toast-wrap" id="toastWrap"></div>
 
   <script src="/assets/js/route-preview.js"></script>
-  <script src="/assets/js/driver-availability.js?v=20261211-fast-driver-list-v4"></script>
+  <script src="/assets/js/driver-availability.js?v=20261212-onboarding-v5"></script>
   <!-- Applicant filtering is now handled by driver-availability.js before rendering. -->
   <script src="/dispatch-menu.js?v=20261201-mobile-more-v1"></script>
 <style id="mg-mobile-driver-monitor-v1">
@@ -543,6 +543,44 @@ html body.mg-vice-driver.mg-vice-driver.mg-vice-driver #mgMobileNav .mg-mobile-t
 html body.mg-vice-driver.mg-vice-driver.mg-vice-driver #mgMobileNav .mg-mobile-tab[aria-expanded='true'] {color:#38bdf8!important;background:rgba(56,189,248,.10)!important;border-color:#345b7b!important}
 html body.mg-vice-driver.mg-vice-driver.mg-vice-driver #mgMobileNav .mg-mobile-tab:focus-visible {outline-color:#38bdf8!important}
 html body.mg-vice-driver.mg-vice-driver.mg-vice-driver input::placeholder {color:#a1adbb!important;opacity:1!important}
+}
+</style>
+<style id="mg-desktop-drivers-graphite">
+@media(min-width:721px){
+html body.mg-vice-driver.mg-vice-driver{background:#101113!important;background-image:none!important;color:#f5faff!important;color-scheme:dark}
+html body.mg-vice-driver.mg-vice-driver > main.container{padding:24px clamp(16px,2vw,28px) 24px!important}
+html body.mg-vice-driver.mg-vice-driver > main > .heading{margin:0 0 12px!important}
+html body.mg-vice-driver.mg-vice-driver > main > .heading h1{font-size:28px!important;color:#f5faff!important}
+html body.mg-vice-driver.mg-vice-driver > main > .summary-grid > .summary-card{--driver-accent:#38bdf8!important;background:#161b23!important;background-image:none!important;border-color:#345b7b!important;box-shadow:none!important}
+html body.mg-vice-driver.mg-vice-driver > main > .summary-grid > .summary-card:nth-child(2){--driver-accent:#6ee7a2!important;border-color:#4f9c78!important}
+html body.mg-vice-driver.mg-vice-driver .summary-card .summary-label,html body.mg-vice-driver.mg-vice-driver .summary-card .summary-value{color:#f5faff!important;-webkit-text-fill-color:currentColor!important}
+html body.mg-vice-driver.mg-vice-driver .toolbar #driverSearchInput,html body.mg-vice-driver.mg-vice-driver .toolbar #desktopDriverStatus,html body.mg-vice-driver.mg-vice-driver .toolbar #refreshDriversBtn{background:#111720!important;background-image:none!important;border-color:#345b7b!important;color:#f5faff!important;box-shadow:none!important}
+html body.mg-vice-driver.mg-vice-driver .toolbar #refreshDriversBtn{color:#38bdf8!important;border-color:#38bdf8!important}
+html body.mg-vice-driver.mg-vice-driver .toolbar .search-wrap span,html body.mg-vice-driver.mg-vice-driver .drivers-panel .panel-meta{color:#b8c7d8!important}
+html body.mg-vice-driver.mg-vice-driver #driversGrid > .driver-card{background:#161b23!important;background-image:none!important;border-color:#345b7b!important;box-shadow:none!important;min-height:76px!important}
+html body.mg-vice-driver.mg-vice-driver #driversGrid .driver-name{font-size:15px!important;color:#f5faff!important}
+html body.mg-vice-driver.mg-vice-driver #driversGrid .card-grid,html body.mg-vice-driver.mg-vice-driver #driversGrid .card-grid .metric:nth-child(-n+4),html body.mg-vice-driver.mg-vice-driver #driversGrid .card-grid .metric:nth-child(5),html body.mg-vice-driver.mg-vice-driver #driversGrid .card-grid .metric:nth-child(6){border-color:#293c50!important}
+html body.mg-vice-driver.mg-vice-driver #driversGrid .metric-label{font-size:11px!important;color:#b8c7d8!important}
+html body.mg-vice-driver.mg-vice-driver #driversGrid .metric-value{color:#f5faff!important;font-size:16px!important}
+html body.mg-vice-driver.mg-vice-driver #driversGrid .card-grid .metric:nth-child(n+5) .metric-value{font-size:12px!important}
+html body.mg-vice-driver.mg-vice-driver #driversGrid .status-badge.offline{color:#b8c7d8!important;border-color:#64748b!important;background:rgba(184,199,216,.07)!important}
+html body.mg-vice-driver.mg-vice-driver #driversGrid .card-foot::after{color:#38bdf8!important}
+html body.mg-vice-driver.mg-vice-driver #driversGrid .driver-card:focus-visible{outline-color:#38bdf8!important}
+html body.mg-vice-driver.mg-vice-driver #driversGrid .empty{color:#b8c7d8!important;background:transparent!important;border-color:#345b7b!important}
+html body.mg-vice-driver.mg-vice-driver #addDriverModal,html body.mg-vice-driver.mg-vice-driver #driverDetailsModal,html body.mg-vice-driver.mg-vice-driver #routePreviewModal{background:rgba(5,8,12,.76)!important;backdrop-filter:blur(3px)}
+html body.mg-vice-driver.mg-vice-driver #addDriverModal > .driver-modal,html body.mg-vice-driver.mg-vice-driver #driverDetailsModal > .driver-modal,html body.mg-vice-driver.mg-vice-driver #routePreviewModal > .driver-modal{background:#161b23!important;background-image:none!important;border:1px solid #345b7b!important;color:#f5faff!important;box-shadow:0 22px 54px rgba(0,0,0,.5)!important;max-height:94dvh!important}
+html body.mg-vice-driver.mg-vice-driver #addDriverModal > .driver-modal{width:min(760px,calc(100vw - 40px))!important}
+html body.mg-vice-driver.mg-vice-driver .driver-modal .modal-head,html body.mg-vice-driver.mg-vice-driver .driver-modal .modal-foot,html body.mg-vice-driver.mg-vice-driver .driver-modal .modal-body{background:#161b23!important;background-image:none!important;border-color:#293c50!important;color:#f5faff!important}
+html body.mg-vice-driver.mg-vice-driver .driver-modal .modal-head h3{font-size:20px!important;color:#f5faff!important}
+html body.mg-vice-driver.mg-vice-driver #addDriverModal .modal-body{padding:14px 18px!important}
+html body.mg-vice-driver.mg-vice-driver #addDriverModal .add-driver-form{gap:10px 14px!important}
+html body.mg-vice-driver.mg-vice-driver #addDriverModal .add-driver-field label{font-size:12px!important;text-transform:none!important;color:#b8c7d8!important}
+html body.mg-vice-driver.mg-vice-driver .driver-modal :is(input,select,textarea){background:#111720!important;background-image:none!important;border:1px solid #345b7b!important;color:#f5faff!important;-webkit-text-fill-color:currentColor!important;box-shadow:none!important;min-height:38px!important;font-size:14px!important}
+html body.mg-vice-driver.mg-vice-driver .driver-modal select option{background:#111720!important;color:#f5faff!important}
+html body.mg-vice-driver.mg-vice-driver .driver-modal :is(.btn,.icon-btn){background:rgba(56,189,248,.07)!important;background-image:none!important;border:1px solid #345b7b!important;color:#dcebff!important;box-shadow:none!important;backdrop-filter:none!important}
+html body.mg-vice-driver.mg-vice-driver #saveDriverBtn{border-color:#38bdf8!important;color:#38bdf8!important}
+html body.mg-vice-driver.mg-vice-driver .driver-modal :is(input,select,button):focus-visible{outline:2px solid #38bdf8!important;outline-offset:2px}
+html body.mg-vice-driver.mg-vice-driver .driver-modal .details-section,html body.mg-vice-driver.mg-vice-driver .driver-modal .detail-card,html body.mg-vice-driver.mg-vice-driver .driver-modal .metric{background:#111720!important;background-image:none!important;border-color:#345b7b!important;box-shadow:none!important}
 }
 </style>
 </body>
