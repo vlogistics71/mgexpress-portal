@@ -76,27 +76,21 @@ function missingColumnError(error) {
 }
 
 async function detectExistingColumns(tableName, candidateColumns) {
-  const existing = [];
-
-  for (const column of candidateColumns) {
-    const probe = await client
-      .from(tableName)
-      .select(column)
-      .limit(1);
-
-    if (!probe.error) {
-      existing.push(column);
-      continue;
-    }
-
-    if (missingColumnError(probe.error)) {
-      continue;
-    }
-
-    throw probe.error;
+  // Validate groups of the same candidate columns instead of making one
+  // network round trip per column. Split groups only for missing columns.
+  // Never request unrelated fields, and preserve all non-schema errors.
+  async function probe(columns) {
+    const result = await client.from(tableName).select(columns.join(",")).limit(1);
+    if (!result.error) return columns;
+    if (!missingColumnError(result.error) && !["42703", "PGRST204"].includes(result.error.code)) throw result.error;
+    if (columns.length === 1) return [];
+    const mid = Math.ceil(columns.length / 2);
+    const halves = await Promise.all([probe(columns.slice(0, mid)), probe(columns.slice(mid))]);
+    return halves.flat();
   }
-
-  return existing;
+  const groups = [];
+  for (let i = 0; i < candidateColumns.length; i += 8) groups.push(candidateColumns.slice(i, i + 8));
+  return (await Promise.all(groups.map(probe))).flat();
 }
 
 function hasDriverColumn(columnName) {
@@ -161,7 +155,8 @@ function firstExistingQuoteValue(quote, keys) {
 }
 
 async function inspectWorkspaceSchema() {
-  const driverColumns = await detectExistingColumns("drivers", [
+  const [driverColumns, quoteColumns, profileColumns] = await Promise.all([
+    detectExistingColumns("drivers", [
     "id",
     "full_name",
     "display_name",
@@ -193,9 +188,8 @@ async function inspectWorkspaceSchema() {
     "last_active_at",
     "last_seen_at",
     "created_at"
-  ]);
-
-  const quoteColumns = await detectExistingColumns("quotes", [
+    ]),
+    detectExistingColumns("quotes", [
     "id",
     "job_number",
     "assigned_driver_id",
@@ -213,9 +207,8 @@ async function inspectWorkspaceSchema() {
     "scheduled_at",
     "pickup_time",
     "delivery_time"
-  ]);
-
-  const profileColumns = await detectExistingColumns("profiles", [
+    ]),
+    detectExistingColumns("profiles", [
     "id",
     "full_name",
     "display_name",
@@ -223,6 +216,7 @@ async function inspectWorkspaceSchema() {
     "user_metadata",
     "raw_user_meta_data",
     "created_at"
+    ])
   ]);
 
   state.schema.drivers = new Set(driverColumns);
@@ -1862,10 +1856,9 @@ async function loadAvailabilityWorkspace() {
   try {
     const [drivers, quotes] = await Promise.all([
       loadDrivers(),
-      loadQuotes()
+      loadQuotes(),
+      loadProfiles()
     ]);
-
-    await loadProfiles();
 
     state.drivers = drivers;
     state.quotes = quotes;
