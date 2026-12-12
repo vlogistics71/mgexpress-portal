@@ -26,10 +26,8 @@
       padding: 32px 18px;
       font-family: Arial, Helvetica, sans-serif;
       color: var(--ink);
-      background-color: #263c34;
-      background-image:
-        linear-gradient(rgba(13, 27, 22, .22), rgba(13, 27, 22, .30)),
-        url("/assets/images/vice-city-dashboard-banner.png");
+      background-color: #101113;
+      background-image: none;
       background-position: center;
       background-size: cover;
       background-repeat: no-repeat;
@@ -183,9 +181,7 @@
     }
     @media (max-width: 600px) {
       body {
-        background-image:
-          linear-gradient(rgba(13, 27, 22, .20), rgba(13, 27, 22, .29)),
-          url("https://migenteexpress.com/assets/field-photo-01-v2.jpg");
+        background-image: none;
         background-position: center center;
         background-attachment: scroll;
       }
@@ -206,52 +202,98 @@
       .primary-button { transition: none; }
     }
   </style>
-  <link rel="stylesheet" href="/assets/css/vice-city-theme.css?v=20261121-sunset-theme-v2">
   <style id="dispatch-login-theme-fixes">
-    main.login-card :is(#signInButton, #mfaButton) {
-      background: linear-gradient(145deg, #321044, #230a37) !important;
-      color: #fff8ff !important;
-      -webkit-text-fill-color: #fff8ff !important;
-      border: 1px solid rgba(200, 89, 219, .55) !important;
-      border-radius: 12px;
-      box-shadow: 0 8px 20px rgba(8, 0, 23, .24) !important;
-      font-weight: 700;
+    :root {
+      --dark:#38bdf8; --green:#38bdf8; --ink:#f5faff;
+      --muted:#b8c7d8; --danger:#ffb4be;
+      color-scheme:dark;
     }
-
-    main.login-card {
-      background: rgba(24, 7, 39, .76) !important;
-      border: 1px solid rgba(255, 208, 245, .38);
-      color: #fff !important;
-      backdrop-filter: blur(8px);
-      -webkit-backdrop-filter: blur(8px);
+    html, body {
+      background:#101113 !important;
+      background-image:none !important;
+      color:#f5faff !important;
     }
-    main.login-card :is(h1, label, .portal-label, .subtitle, .help, .form-copy, .mfa-copy, .text-button) {
-      color: #fff !important;
+    html body main.login-card {
+      background:#161b23 !important;
+      background-image:none !important;
+      border:1px solid #345b7b !important;
+      color:#f5faff !important;
+      box-shadow:0 18px 54px rgba(0,0,0,.28) !important;
+      backdrop-filter:none !important;
+      -webkit-backdrop-filter:none !important;
     }
-    main.login-card input {
-      background: rgba(18, 10, 42, .88) !important;
-      border-color: #a48cc3 !important;
-      color: #fff !important;
+    html body main.login-card .logo {border-radius:8px;}
+    html body main.login-card :is(h1,label) {
+      color:#f5faff !important;
+      -webkit-text-fill-color:currentColor !important;
     }
-    main.login-card input:focus-visible,
-    main.login-card button:focus-visible {
-      outline: 2px solid #ffd0f0 !important;
-      outline-offset: 2px;
+    html body main.login-card .portal-label {
+      color:#38bdf8 !important;
+      -webkit-text-fill-color:currentColor !important;
     }
-    body {
-      background:
-        linear-gradient(180deg, rgba(24, 4, 39, .18) 0%, rgba(24, 4, 39, .48) 205px, #17051f 370px),
-        url("/assets/images/vice-city-dashboard-banner.png") center top / 100% 300px no-repeat,
-        linear-gradient(165deg, #25083a 0%, #190628 54%, #17051f 100%) !important;
-      color: #172033 !important;
+    html body main.login-card :is(.subtitle,.help,.form-copy,.mfa-copy) {
+      color:#b8c7d8 !important;
+      -webkit-text-fill-color:currentColor !important;
     }
-    @media (max-width: 600px) {
-      body {
-        background:
-          linear-gradient(180deg, rgba(24, 4, 39, .18) 0%, rgba(24, 4, 39, .48) 205px, #17051f 370px),
-          url("/assets/images/vice-city-dashboard-banner.png") center top / auto 260px no-repeat,
-          linear-gradient(165deg, #25083a 0%, #190628 54%, #17051f 100%) !important;
-      }
+    html body main.login-card input {
+      background:#111720 !important;
+      background-image:none !important;
+      border:1px solid #345b7b !important;
+      color:#f5faff !important;
+      -webkit-text-fill-color:#f5faff !important;
+      caret-color:#38bdf8;
+      box-shadow:none !important;
+    }
+    html body main.login-card input::placeholder {color:#a1adbb !important;}
+    html body main.login-card input:-webkit-autofill,
+    html body main.login-card input:-webkit-autofill:hover,
+    html body main.login-card input:-webkit-autofill:focus {
+      -webkit-box-shadow:0 0 0 1000px #111720 inset !important;
+      box-shadow:0 0 0 1000px #111720 inset !important;
+      -webkit-text-fill-color:#f5faff !important;
+      caret-color:#38bdf8;
+    }
+    html body main.login-card :is(.primary-button,.secondary-button) {
+      background:rgba(56,189,248,.08) !important;
+      background-image:none !important;
+      border:1px solid #345b7b !important;
+      color:#dcebff !important;
+      -webkit-text-fill-color:currentColor !important;
+      box-shadow:none !important;
+      backdrop-filter:none !important;
+      border-radius:10px;
+    }
+    html body main.login-card .primary-button {
+      border-color:#38bdf8 !important;
+      color:#38bdf8 !important;
+      font-weight:700;
+    }
+    html body main.login-card :is(.primary-button,.secondary-button):hover:not(:disabled) {
+      background:rgba(56,189,248,.16) !important;
+      color:#f5faff !important;
+      border-color:#38bdf8 !important;
+    }
+    html body main.login-card .text-button {
+      color:#38bdf8 !important;
+      -webkit-text-fill-color:currentColor !important;
+      background:transparent !important;
+      border:0 !important;
+      box-shadow:none !important;
+      backdrop-filter:none !important;
+    }
+    html body main.login-card :is(input,button):focus-visible {
+      outline:2px solid #38bdf8 !important;
+      outline-offset:2px;
+    }
+    html body main.login-card .message.error {
+      background:rgba(255,110,128,.08) !important;
+      color:#ffb4be !important;
+      border:1px solid #a85c69;
+    }
+    html body main.login-card .message.info {
+      background:rgba(56,189,248,.08) !important;
+      color:#dcebff !important;
+      border:1px solid #345b7b;
     }
   </style>
 </head>
