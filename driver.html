@@ -154,7 +154,7 @@ body.mg-vice-driver .summary-label {
         <button class="chip" type="button" data-filter="offline">Offline</button>
       </div>
 
-      <select id="desktopDriverStatus" aria-label="Filter drivers by availability"><option value="all">All Drivers</option><option value="available">Available</option><option value="busy">Busy</option><option value="offline">Offline</option></select>
+      <select id="desktopDriverStatus" aria-label="Filter drivers by availability"><option value="all">All Drivers</option><option value="available">Available</option><option value="busy">Busy</option><option value="offline">Offline</option><option value="inactive">Inactive Drivers</option></select>
       <button class="refresh-btn" id="refreshDriversBtn" type="button">↻ Refresh</button>
     </section>
 
@@ -249,7 +249,7 @@ body.mg-vice-driver .summary-label {
   <div class="toast-wrap" id="toastWrap"></div>
 
   <script src="/assets/js/route-preview.js"></script>
-  <script src="/assets/js/driver-availability.js?v=20261212-management-v2"></script>
+  <script src="/assets/js/driver-availability.js?v=20261212-inactive-roster-v1"></script>
   <!-- Applicant filtering is now handled by driver-availability.js before rendering. -->
   <script src="/dispatch-menu.js?v=20261212-driver-management-v1"></script>
 <style id="mg-mobile-driver-monitor-v1">
@@ -724,6 +724,10 @@ html body.mg-vice-driver.mg-vice-driver.mg-vice-driver > main.container #drivers
 html body.mg-vice-driver.mg-vice-driver.mg-vice-driver > main.container #driversGrid :is(.mg-management-open,.mg-management-done){font-size:19px!important}
 html body.mg-vice-driver.mg-vice-driver.mg-vice-driver > main.container #driversGrid .mg-management-chevron{font-size:23px!important}
 }
+</style>
+<style id="mg-inactive-driver-status">
+html body.mg-vice-driver.mg-vice-driver #driverDetailsModal .status-badge.inactive,html body.mg-vice-driver.mg-vice-driver #driversGrid .status-badge.inactive {background:rgba(148,163,184,.08)!important;background-image:none!important;color:#b8c7d8!important;-webkit-text-fill-color:currentColor!important;border:1px solid #64748b!important;box-shadow:none!important}
+html body.mg-vice-driver #driverDetailsModal #assignDeliveryBtn.hidden{display:none!important}
 </style>
 </body>
 </html>
