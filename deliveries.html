@@ -2471,5 +2471,71 @@ html body.mg-deliveries-page #deliveryDetailsModal:has(.ios-order-hero) .mg-desk
 html body.mg-deliveries-page #deliveryDetailsModal:has(.ios-order-hero) .mg-desktop-contact-shortcuts a:focus-visible{outline:2px solid #38bdf8!important;outline-offset:2px}
 }
 </style>
+<style id="mg-desktop-assign-graphite">
+@media screen and (min-width:721px) {
+html body.mg-deliveries-page #assignModal {align-items:center!important;justify-content:center!important;padding:16px!important;background:rgba(5,8,12,.76)!important;backdrop-filter:blur(3px)}
+html body.mg-deliveries-page #assignModal .assign-panel {width:min(1120px,calc(100vw - 32px))!important;max-height:94vh!important;max-height:94dvh!important;height:auto!important;border-radius:16px!important;grid-template-rows:auto minmax(0,1fr)!important;background:#101113!important;background-image:none!important;border:1px solid #345b7b!important;color:#f5faff!important;box-shadow:0 24px 65px rgba(0,0,0,.6)!important;overflow:hidden!important}
+html body.mg-deliveries-page #assignModal .assign-panel-head {padding:13px 18px!important;align-items:center!important;background:#101113!important;background-image:none!important;border-color:#293c50!important}
+html body.mg-deliveries-page #assignModal .assign-panel-title {font-size:22px!important;line-height:1.2!important;color:#f5faff!important;-webkit-text-fill-color:currentColor!important}
+html body.mg-deliveries-page #assignModal .assign-panel-sub {color:#b8c7d8!important;-webkit-text-fill-color:currentColor!important;font-size:13px!important;font-weight:500!important}
+html body.mg-deliveries-page #assignModal .assign-panel-head .icon-btn {width:38px!important;min-width:38px!important;height:38px!important;min-height:38px!important;background:#161b23!important;background-image:none!important;border-color:#345b7b!important;color:#f5faff!important;box-shadow:none!important}
+html body.mg-deliveries-page #assignModal .assign-panel-body {display:grid!important;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr)!important;grid-template-areas:'job recommended' 'job drivers' 'notes notes';align-items:start!important;align-content:start!important;gap:10px!important;padding:12px 16px 16px!important;background:#101113!important;background-image:none!important;color:#f5faff!important;overflow-y:auto!important;min-height:0;scrollbar-color:#345b7b #101113}
+html body.mg-deliveries-page #assignModal .assign-panel-body > :is(.assign-job-card,.assign-recommended,.assign-list,.assign-future) {min-width:0;padding:13px!important;margin:0!important;background:#161b23!important;background-image:none!important;border:1px solid #293c50!important;border-radius:11px!important;box-shadow:none!important;color:#f5faff!important}
+html body.mg-deliveries-page #assignModal .assign-job-card {grid-area:job;align-self:stretch!important}
+html body.mg-deliveries-page #assignModal .assign-recommended {grid-area:recommended}
+html body.mg-deliveries-page #assignModal .assign-recommended:empty {display:none!important}
+html body.mg-deliveries-page #assignModal .assign-list {grid-area:drivers}
+html body.mg-deliveries-page #assignModal .assign-future {grid-area:notes}
+html body.mg-deliveries-page #assignModal .assign-section-label {font-size:12px!important;letter-spacing:.05em!important;font-weight:750!important;color:#38bdf8!important;-webkit-text-fill-color:currentColor!important;margin-bottom:9px!important}
+html body.mg-deliveries-page #assignModal .assign-job-grid {gap:0!important}
+html body.mg-deliveries-page #assignModal .assign-summary-grid {gap:0!important;margin:0!important}
+html body.mg-deliveries-page #assignModal .assign-summary-row {display:grid!important;grid-template-columns:minmax(100px,.8fr) minmax(0,1.2fr)!important;align-items:center!important;gap:12px!important;padding:8px 0!important;border-bottom:1px solid #293c50!important;color:#f5faff!important}
+html body.mg-deliveries-page #assignModal .assign-summary-row strong {font-size:12px!important;font-weight:600!important;letter-spacing:0!important;text-transform:none!important;color:#b8c7d8!important;-webkit-text-fill-color:currentColor!important}
+html body.mg-deliveries-page #assignModal .assign-summary-value {min-width:0;overflow-wrap:anywhere;font-size:14px!important;line-height:1.35!important;color:#f5faff!important;-webkit-text-fill-color:currentColor!important;font-weight:650!important}
+html body.mg-deliveries-page #assignModal .assign-summary-row.total {border-top:1px solid #345b7b!important;margin-top:5px!important;padding-top:12px!important}
+html body.mg-deliveries-page #assignModal .assign-summary-row:last-child {border-bottom:0!important}
+html body.mg-deliveries-page #assignModal #assignCustomerCharge {font-size:19px!important;color:#f5faff!important}
+html body.mg-deliveries-page #assignModal #assignEstimatedMargin, #assignMarginPercent {color:#6ee7a2!important}
+html body.mg-deliveries-page #assignModal #assignDriverPercent {color:#38bdf8!important}
+html body.mg-deliveries-page #assignModal .assign-panel input, .assign-panel select {width:100%!important;min-width:0;min-height:36px!important;padding:7px 9px!important;border:1px solid #345b7b!important;border-radius:8px!important;background:#111720!important;background-image:none!important;color:#f5faff!important;-webkit-text-fill-color:currentColor!important;box-shadow:none!important;font:inherit;font-size:13px!important;color-scheme:dark}
+html body.mg-deliveries-page #assignModal .assign-panel input::placeholder {color:#a1adbb!important;opacity:1!important}
+html body.mg-deliveries-page #assignModal .assign-panel select option {background:#161b23!important;color:#f5faff!important}
+html body.mg-deliveries-page #assignModal #assignDriverPayInput {max-width:130px!important;font-size:17px!important;font-weight:700!important;text-align:right}
+html body.mg-deliveries-page #assignModal .assign-panel button:not(.card) {background:rgba(56,189,248,.06)!important;background-image:none!important;border:1px solid #345b7b!important;color:#dcebff!important;-webkit-text-fill-color:currentColor!important;box-shadow:none!important;text-shadow:none!important;backdrop-filter:none!important;border-radius:8px!important}
+html body.mg-deliveries-page #assignModal .assign-panel button:not(.card):hover:not(:disabled) {background:rgba(56,189,248,.13)!important;border-color:#38bdf8!important}
+html body.mg-deliveries-page #assignModal #assignResetSuggestedPay {min-height:34px!important;font-size:12px!important;padding:6px 9px!important;white-space:normal}
+html body.mg-deliveries-page #assignModal .assign-recommended > .details-card {background:transparent!important;background-image:none!important;border:0!important;padding:0!important;box-shadow:none!important}
+html body.mg-deliveries-page #assignModal .assign-recommended .details-card h4, .assign-list-title {color:#f5faff!important;-webkit-text-fill-color:currentColor!important;font-size:16px!important;line-height:1.2!important;margin:0 0 9px!important}
+html body.mg-deliveries-page #assignModal .assign-recommended .details-card-body {display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 12px!important}
+html body.mg-deliveries-page #assignModal .assign-recommended .details-kv {display:flex!important;flex-direction:column;align-items:flex-start!important;gap:3px!important;min-width:0}
+html body.mg-deliveries-page #assignModal .assign-recommended .details-kv strong {color:#b8c7d8!important;-webkit-text-fill-color:currentColor!important;font-size:11px!important;text-transform:none!important}
+html body.mg-deliveries-page #assignModal .assign-recommended .details-kv span {font-size:14px!important;color:#f5faff!important;-webkit-text-fill-color:currentColor!important;overflow-wrap:anywhere}
+html body.mg-deliveries-page #assignModal .assign-recommended .details-inline-actions {grid-column:1/-1;margin-top:3px!important}
+html body.mg-deliveries-page #assignModal .assign-recommended [data-pick-driver] {width:100%;min-height:38px!important;border-color:#38bdf8!important;color:#38bdf8!important;font-size:13px!important;font-weight:750!important}
+html body.mg-deliveries-page #assignModal .assign-controls {display:grid!important;grid-template-columns:minmax(0,1fr) minmax(100px,130px)!important;gap:8px!important;margin-bottom:10px!important}
+html body.mg-deliveries-page #assignModal .assign-controls .field {display:flex!important;flex-direction:column;align-items:stretch!important;gap:4px!important;min-width:0}
+html body.mg-deliveries-page #assignModal .assign-controls label {color:#b8c7d8!important;-webkit-text-fill-color:currentColor!important;font-size:12px!important;font-weight:600!important}
+html body.mg-deliveries-page #assignModal .assign-driver-list {gap:6px!important;max-height:260px!important;overflow:auto!important;scrollbar-color:#345b7b #161b23}
+html body.mg-deliveries-page #assignModal #assignDriverCards > .card[data-pick-driver] {display:grid!important;grid-template-columns:minmax(0,1fr) auto!important;align-items:center!important;gap:9px!important;min-height:0!important;height:auto!important;padding:9px 10px!important;border:1px solid #345b7b!important;border-radius:9px!important;background:#111720!important;background-image:none!important;box-shadow:none!important;backdrop-filter:none!important;text-align:left!important;color:#f5faff!important;-webkit-text-fill-color:currentColor!important}
+html body.mg-deliveries-page #assignModal #assignDriverCards > .card[data-pick-driver]:hover:not(:disabled) {background:#192a38!important;border-color:#38bdf8!important}
+html body.mg-deliveries-page #assignModal #assignDriverCards .card-main {display:grid!important;grid-template-columns:minmax(0,1fr) auto!important;gap:4px 7px!important;align-items:center!important;min-width:0}
+html body.mg-deliveries-page #assignModal #assignDriverCards .customer {grid-column:1;grid-row:1;min-width:0;color:#f5faff!important;-webkit-text-fill-color:currentColor!important;font-size:14px!important;line-height:1.25!important;overflow-wrap:anywhere}
+html body.mg-deliveries-page #assignModal #assignDriverCards .card-topline {grid-column:2;grid-row:1;margin:0!important}
+html body.mg-deliveries-page #assignModal #assignDriverCards .route {grid-column:1/-1;grid-row:2;padding:0!important;margin:0!important;border:0!important;background:transparent!important;background-image:none!important;color:#b8c7d8!important;-webkit-text-fill-color:currentColor!important;font-size:12px!important;line-height:1.25!important;box-shadow:none!important}
+html body.mg-deliveries-page #assignModal #assignDriverCards .badge {background:rgba(110,231,162,.08)!important;background-image:none!important;border:1px solid #4f9c78!important;color:#6ee7a2!important;-webkit-text-fill-color:currentColor!important;font-size:10px!important;min-height:19px!important;padding:3px 6px!important;white-space:nowrap}
+html body.mg-deliveries-page #assignModal #assignDriverCards .badge.return {background:rgba(255,179,92,.08)!important;border-color:#ad7840!important;color:#ffb35c!important}
+html body.mg-deliveries-page #assignModal #assignDriverCards .badge.stat {background:rgba(184,199,216,.06)!important;border-color:#64748b!important;color:#b8c7d8!important}
+html body.mg-deliveries-page #assignModal #assignDriverCards .actions {margin:0!important;justify-content:flex-end!important}
+html body.mg-deliveries-page #assignModal #assignDriverCards .actions .badge {background:rgba(56,189,248,.07)!important;border-color:#345b7b!important;color:#38bdf8!important}
+html body.mg-deliveries-page #assignModal .assign-future ul {display:flex!important;flex-wrap:wrap!important;gap:6px 24px!important;font-size:11px!important;font-weight:500!important;color:#b8c7d8!important}
+html body.mg-deliveries-page #assignModal .assign-future .assign-section-label {margin-bottom:4px!important;font-size:10px!important;color:#b8c7d8!important}
+html body.mg-deliveries-page #assignModal .empty, .empty-title {color:#b8c7d8!important;background:transparent!important;border-color:#345b7b!important}
+html body.mg-deliveries-page #assignModal :is(button,input,select):focus-visible {outline:2px solid #38bdf8!important;outline-offset:2px}
+html body.mg-deliveries-page #assignModal button:disabled {opacity:.55!important;cursor:default}
+}
+@media screen and (min-width:721px) and (max-width:850px) {
+html body.mg-deliveries-page #assignModal .assign-panel-body {grid-template-columns:minmax(0,1fr)!important;grid-template-areas:'job' 'recommended' 'drivers' 'notes'!important}
+}
+</style>
 </body>
 </html>
