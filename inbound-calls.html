@@ -454,5 +454,16 @@ load();
     html body.mg-compact-inbound-calls #cards .card-body[hidden] {display:none !important}
   }
 </style>
+<style id="mg-mobile-calls-solid-background">
+@media screen and (max-width:720px) {
+  html body.mg-compact-inbound-calls,
+  html body.mg-compact-inbound-calls.mg-dispatch-neon,
+  html body.mg-compact-inbound-calls.mg-dispatch-neon.mg-mobile-nav-enabled,
+  html body.mg-compact-inbound-calls.mg-vice-operations.mg-dispatch-neon.mg-mobile-nav-enabled {
+    background:#17051f !important;
+    background-image:none !important;
+  }
+}
+</style>
 </body>
 </html>
