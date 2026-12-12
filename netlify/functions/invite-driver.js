@@ -112,6 +112,21 @@ async function generateActionLink(email, type, fullName) {
   });
 }
 
+// Opening the email URL must not consume the one-time credential.
+function driverSetupLink(linkData, type) {
+  if (!["invite","recovery"].includes(type)) throw new Error("Unexpected activation type.");
+  let token = text(linkData?.hashed_token || linkData?.properties?.hashed_token);
+  if (!token) {
+    const raw = text(linkData?.action_link || linkData?.properties?.action_link);
+    try {
+      const url = new URL(raw);
+      if (url.origin === new URL(requireEnv("SUPABASE_URL")).origin && url.pathname === "/auth/v1/verify") token = text(url.searchParams.get("token"));
+    } catch (_) {}
+  }
+  if (!token) throw new Error("Supabase did not return a driver setup token.");
+  return ACTIVATION_URL + "#token_hash=" + encodeURIComponent(token) + "&type=" + encodeURIComponent(type);
+}
+
 async function ensureDriverProfile(userId, fullName) {
   const existing = await supabaseRequest(`profiles?select=id,role&id=eq.${encodeURIComponent(userId)}`);
   const profile = Array.isArray(existing) ? existing[0] : null;
@@ -227,7 +242,7 @@ async function inviteDirectRosterDriver(application, input, accessToken) {
   const linkType = authUser ? "recovery" : "invite";
   const linkData = await generateActionLink(email,linkType,fullName);
   const userId = text(authUser?.id || linkData?.user?.id || linkData?.id);
-  const actionLink = text(linkData?.action_link || linkData?.properties?.action_link);
+  const actionLink = driverSetupLink(linkData, linkType);
   if (!userId || !actionLink) throw new Error("Driver activation link could not be generated.");
   await ensureDriverProfile(userId,fullName);
   // Use the existing staff-only number allocator with the caller's own JWT.
@@ -295,7 +310,7 @@ exports.handler = async function handler(event) {
     }
 
     const userId = text(authUser?.id || linkData?.user?.id || linkData?.id);
-    const actionLink = text(linkData?.action_link || linkData?.properties?.action_link);
+    const actionLink = driverSetupLink(linkData, linkType);
     if (!userId || !actionLink) throw new Error("Supabase did not return a valid driver activation link.");
 
     await ensureDriverProfile(userId, fullName);
