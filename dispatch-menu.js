@@ -298,7 +298,7 @@
   menu.className = "dispatch-side-menu";
 
   const links = pageGroups.map(group => {
-    const groupLinks = group.pages.map(page => {
+    const groupLinks = group.pages.filter(page => !window.matchMedia("(min-width:721px)").matches || fileName(page.href) !== "driver-onboarding.html").map(page => {
       const file = fileName(page.href);
       const active = file === currentPage ? " active" : "";
       const legacy = file === "driver-onboarding.html" ? " mg-legacy-onboard-nav" : "";
