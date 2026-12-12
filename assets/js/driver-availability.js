@@ -11,6 +11,9 @@ const DELIVERY_REMAINING_STATUSES = new Set(["picked_up", "en_route_delivery", "
 
 const state = {
   drivers: [],
+  driverNumbers: new Map(),
+  driverNumberError: false,
+  managementTab: 'overview',
   quotes: [],
   profiles: [],
   profilesById: new Map(),
@@ -162,6 +165,7 @@ async function inspectWorkspaceSchema() {
     "display_name",
     "name",
     "email",
+    "auth_user_id",
     "active",
     "is_active",
     "enabled",
@@ -422,7 +426,7 @@ function deriveVehicleText(driver) {
 
   const parts = [
     hasDriverColumn("vehicle_year") ? driver.vehicle_year : "",
-    makeModel,
+    String(makeModel).split("||")[0].replaceAll("[DRIVER_APPLICATION]", "").trim(),
     hasDriverColumn("vehicle_make") ? driver.vehicle_make : "",
     hasDriverColumn("vehicle_model") ? driver.vehicle_model : ""
   ].filter(Boolean);
@@ -738,6 +742,7 @@ function filteredSummaries() {
 
     const text = [
       summary.name,
+      state.driverNumbers.get(summary.id)?.driver_number,
       summary.areaWhenAvailable,
       summary.vehicleTypeWhenAvailable,
       availabilityLabel(summary.availability)
@@ -784,6 +789,13 @@ function renderDriversGrid() {
             <span class="mg-mobile-driver-completed"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></svg>${escapeHtml(String(summary.completedToday))} Closed</span>
             <span class="mg-mobile-driver-chevron" aria-hidden="true">›</span>
           </div>
+        </div>
+        <div class="mg-management-row" hidden>
+          <div class="mg-management-person"><span class="mg-management-number">${state.driverNumbers.get(summary.id)?.driver_number ? "#" + escapeHtml(state.driverNumbers.get(summary.id).driver_number) : "—"}</span><div><strong>${escapeHtml(summary.name)}</strong><small>${escapeHtml(vehicleText)}</small>${summary.rejectedLastJob ? '<small class="mg-management-warning">Rejected last job</small>' : ''}</div></div>
+          <span class="status-badge ${escapeHtml(summary.availability)}">${escapeHtml(availabilityLabel(summary.availability))}</span>
+          <strong class="mg-management-open">${escapeHtml(summary.activeAssignedJobs)}</strong>
+          <strong class="mg-management-done">${escapeHtml(summary.completedToday)}</strong>
+          <span class="mg-management-chevron" aria-hidden="true">›</span>
         </div>
         <div class="card-grid">
           <div class="metric"><div class="metric-label" title="Active Assigned"><span class="mg-driver-full-label">Active Assigned</span><span class="mg-driver-short-label">Assigned</span></div><div class="metric-value">${escapeHtml(String(summary.activeAssignedJobs))}</div></div>
@@ -974,28 +986,26 @@ function renderDriverDetails(summary) {
       <div class="mg-driver-job-panel" id="mgMobileOpenJobs" hidden>${renderCurrentAssignments(summary)}</div>
       <div class="mg-driver-job-panel" id="mgMobileClosedJobs" hidden>${renderCompletedTodaySection(summary)}</div>
     </div>
-    <div class="mg-desktop-driver-details" style="display:contents">
-    <section class="detail-section" style="padding:12px;">
-      <h4 style="margin:0 0 10px;font-size:20px;color:#064f3b;">${escapeHtml(summary.name)}</h4>
-      <div class="driver-overview-grid">
-        ${overviewRows.map(row => `
-          <div class="metric">
-            <div class="metric-label">${escapeHtml(row.key)}</div>
-            <div class="metric-value">${escapeHtml(row.value)}</div>
-          </div>
-        `).join("")}
+    <div class="mg-desktop-driver-details">
+      <div class="mg-management-profile"><div><h4>${escapeHtml(summary.name)}</h4><span class="mg-management-number">${state.driverNumbers.get(summary.id)?.driver_number ? "Driver #" + escapeHtml(state.driverNumbers.get(summary.id).driver_number) : "Driver number not assigned"}</span></div><span class="status-badge ${escapeHtml(summary.availability)}">${escapeHtml(availabilityLabel(summary.availability))}</span></div>
+      <div class="mg-management-tabs" role="group" aria-label="Driver detail sections">
+        <button type="button" data-management-tab="overview" aria-pressed="true">Overview</button>
+        <button type="button" data-management-tab="jobs" aria-pressed="false">Jobs</button>
+        <button type="button" data-management-tab="portal" aria-pressed="false">Portal Setup</button>
       </div>
-    </section>
-
-    <section class="detail-section">
-      <div class="detail-body">
-        <div class="metric-label" style="font-size:12px;margin-bottom:10px;">CURRENT ASSIGNMENTS</div>
-        ${renderCurrentAssignments(summary)}
-      </div>
-    </section>
+      <section data-management-panel="overview" class="detail-section mg-management-section">
+        <div class="mg-management-overview">${nonEmptyRows([{key:"Vehicle",value:vehicleText},{key:"License plate",value:plateText},{key:"Service area",value:String(serviceAreaText).split("||")[0].replaceAll("[DRIVER_APPLICATION]","").trim()||"-"},{key:"Last active",value:formatDateTime(summary.lastActiveAt)}])}</div>
+        <div class="mg-management-job-counts"><button type="button" data-management-tab="jobs"><strong>${escapeHtml(summary.activeAssignedJobs)}</strong><span>Open Jobs</span></button><button type="button" data-management-tab="jobs"><strong>${escapeHtml(summary.completedToday)}</strong><span>Completed Today</span></button></div>
+      </section>
+      <section data-management-panel="jobs" class="detail-section mg-management-section" hidden>
+        <h4>Open Jobs · ${escapeHtml(summary.activeAssignedJobs)}</h4>${renderCurrentAssignments(summary)}
+        <h4 class="mg-management-completed-heading">Completed Today · ${escapeHtml(summary.completedToday)}</h4>${renderCompletedTodaySection(summary)}
+      </section>
+      <section data-management-panel="portal" class="detail-section mg-management-section" hidden></section>
     </div>
   `;
 
+  state.managementTab = "overview";
   elements.driverDetailsBody.querySelectorAll("[data-mobile-driver-jobs]").forEach(button => {
     button.addEventListener("click", () => {
       const expand = button.getAttribute("aria-expanded") !== "true";
@@ -1126,7 +1136,7 @@ function closeAddDriverModal() {
   state.savingNewDriver = false;
   elements.addDriverModal.classList.remove("open");
   elements.addDriverModal.setAttribute("aria-hidden", "true");
-  if (new URLSearchParams(window.location.search).get("add") === "onboarding") {
+  if (new URLSearchParams(window.location.search).get("add") === "onboarding" && window.matchMedia("(max-width:720px)").matches) {
     window.location.assign("/driver-onboarding.html");
   }
 }
@@ -1228,7 +1238,14 @@ async function saveNewDriver() {
     // The driver is already saved. Continue into onboarding rather than
     // silently treating a saved roster record as an activated login.
     if (result.data?.id) {
-      window.location.assign("/driver-onboarding.html?driver=" + encodeURIComponent(result.data.id));
+      if (window.matchMedia("(min-width:721px)").matches) {
+        closeAddDriverModal();
+        await loadAvailabilityWorkspace();
+        openDriverDetails(result.data.id);
+        await selectManagementTab("portal");
+      } else {
+        window.location.assign("/driver-onboarding.html?driver=" + encodeURIComponent(result.data.id));
+      }
       return;
     }
     closeAddDriverModal();
@@ -1533,6 +1550,122 @@ async function saveDriverEdits() {
     state.savingDriver = false;
     updateDriverModalActions();
   }
+}
+
+async function loadManagementNumbers() {
+  if (!window.matchMedia("(min-width:721px)").matches) return;
+  try {
+    const result = await client.rpc("staff_driver_numbers");
+    if (result.error) throw result.error;
+    state.driverNumbers = new Map((result.data || []).filter(row=>row.driver_id).map(row=>[String(row.driver_id),row]));
+    state.driverNumberError = false;
+  } catch (_) { state.driverNumbers = new Map(); state.driverNumberError = true; }
+}
+
+function managementLegacyApplication(summary) {
+  return state.drivers.find(row=>clean(driverApplicationField(row.service_area,"H"))==="hired" &&
+    (String(row.id)===summary.id || driverApplicationField(row.service_area,"AU")===summary.id)) || null;
+}
+
+async function managementHeaders() {
+  const result=await client.auth.getSession();
+  if (!result.data.session) throw new Error("Sign in to dispatch again.");
+  return {"Content-Type":"application/json",Authorization:"Bearer "+result.data.session.access_token};
+}
+
+async function selectManagementTab(tab) {
+  if (!["overview","jobs","portal"].includes(tab) || state.isEditMode) return;
+  const root=elements.driverDetailsBody.querySelector(".mg-desktop-driver-details");
+  if (!root) return;
+  state.managementTab=tab;
+  root.querySelectorAll(".mg-management-tabs button").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.managementTab===tab)));
+  root.querySelectorAll("[data-management-panel]").forEach(p=>p.hidden=p.dataset.managementPanel!==tab);
+  if(tab==="portal") await renderManagementPortal();
+}
+
+async function renderManagementPortal() {
+  const summary=state.summaries.find(row=>row.id===state.selectedDriverId);
+  const panel=elements.driverDetailsBody.querySelector('[data-management-panel="portal"]');
+  if (!summary || !panel) return;
+  const row=summary.driver, legacy=managementLegacyApplication(summary);
+  const linked=Boolean(driverAuthId(row));
+  const legacyId=legacy ? String(legacy.id) : "";
+  const useLegacy=Boolean(legacy && !linked);
+  const number=state.driverNumbers.get(summary.id)?.driver_number;
+  const inviteAt=driverApplicationField(row.service_area,"IV") || driverApplicationField(legacy?.service_area,"IV");
+  const canInvite=row.active===true || useLegacy;
+  const email=String(row.email || legacy?.email || "");
+  panel.innerHTML='<div class="mg-management-portal-status"><div><small>Driver number</small><strong>'+escapeHtml(number||"Not assigned")+'</strong></div><div><small>Portal account</small><strong>'+ (linked?"Linked": "Not linked") +'</strong></div><div><small>Invitation</small><strong>'+escapeHtml(inviteAt?"Sent "+formatDateTime(inviteAt):"Not sent")+'</strong></div></div>'+
+    '<div class="mg-management-portal-fields"><label>Email<input id="mgManagementEmail" type="email" value="'+escapeHtml(email).replaceAll('"','&quot;')+'" '+(linked||useLegacy?"disabled":"")+'></label><label>Driver number<input id="mgManagementNumber" type="number" min="30" max="99" step="1" placeholder="Auto assign" value="'+escapeHtml(number||"")+'" '+(number||useLegacy||state.driverNumberError?"disabled":"")+'></label></div>'+
+    (state.driverNumberError?'<p class="mg-management-warning">Driver numbers could not be loaded. Refresh before sending an invite.</p>':'')+
+    (useLegacy?'<p class="mg-management-warning">Hired application: use the existing onboarding invitation flow. Driver number is assigned during account setup.</p>':'')+
+    (!canInvite?'<p>Enable this driver in Edit Driver before sending an invitation.</p>':'')+
+    '<div class="mg-management-portal-actions"><button type="button" data-management-invite="invite" '+(!canInvite||state.driverNumberError?"disabled":"")+'>'+(inviteAt?"Resend Portal Invite":"Send Portal Invite")+'</button>'+
+    (linked?'<button type="button" data-management-invite="reset" '+(!canInvite||state.driverNumberError?"disabled":"")+'>Send Password Reset</button>':'')+'</div><div class="mg-management-message" role="status"></div>'+
+    (legacyId?'<div class="mg-management-legacy">Loading onboarding details…</div>':'');
+  if (!legacyId) return;
+  const detail=panel.querySelector(".mg-management-legacy");
+  try {
+    const response=await fetch("/api/driver-onboarding?application_id="+encodeURIComponent(legacyId),{headers:await managementHeaders()});
+    const data=await response.json();
+    if (!response.ok) throw new Error(data.error||"Unable to load onboarding details.");
+    if (!panel.isConnected || state.selectedDriverId!==summary.id) return;
+    const attr=v=>escapeHtml(v||"").replaceAll('"','&quot;');
+    detail.innerHTML='<details><summary>Onboarding information</summary><div class="mg-management-portal-fields">'+
+      '<label>Start date<input id="mgLegacyStart" type="date" value="'+attr(data.start_date)+'"></label>'+
+      '<label>Driver ID (legacy)<input id="mgLegacyCode" value="'+attr(data.driver_code)+'"></label>'+
+      '<label>Service area<input id="mgLegacyArea" value="'+attr(data.service_area)+'"></label>'+
+      '<label>Vehicle type<input id="mgLegacyType" value="'+attr(data.vehicle_type)+'"></label>'+
+      '<label>Vehicle details<input id="mgLegacyVehicle" value="'+attr(data.vehicle_details)+'"></label>'+
+      '<label>Driver status<select id="mgLegacyActive"><option value="true" '+(data.active?"selected":"")+'>Active</option><option value="false" '+(!data.active?"selected":"")+'>Inactive</option></select></label>'+
+      '<label class="mg-management-wide">Internal notes<textarea id="mgLegacyNotes">'+escapeHtml(data.internal_notes||"")+'</textarea></label></div><button type="button" data-management-save>Save onboarding information</button></details>';
+  } catch (error) { detail.textContent=error.message; }
+}
+
+async function sendManagementInvite(button) {
+  const summary=state.summaries.find(row=>row.id===state.selectedDriverId);
+  const panel=button.closest('[data-management-panel="portal"]');
+  if(!summary||!panel||button.disabled) return;
+  const row=summary.driver, legacy=managementLegacyApplication(summary);
+  const linked=Boolean(driverAuthId(row));
+  const useLegacy=Boolean(legacy&&!linked);
+  const email=panel.querySelector("#mgManagementEmail").value.trim();
+  const number=panel.querySelector("#mgManagementNumber").value.trim();
+  const msg=panel.querySelector(".mg-management-message");
+  if (!email || !panel.querySelector("#mgManagementEmail").checkValidity()) {msg.textContent="Enter a valid driver email.";return}
+  if (number && !/^[3-9][0-9]$/.test(number)) {msg.textContent="Driver number must be 30–99.";return}
+  if (!window.confirm((button.dataset.managementInvite==="reset"?"Send a password reset to ":"Send a driver portal setup email to ")+email+"?")) return;
+  panel.querySelectorAll("[data-management-invite]").forEach(b=>b.disabled=true);
+  msg.textContent="Sending…";
+  let outcome="";
+  try {
+    const response=await fetch("/.netlify/functions/invite-driver",{method:"POST",headers:await managementHeaders(),body:JSON.stringify({driver_id:useLegacy?legacy.id:summary.id,email,driver_number:useLegacy?undefined:number})});
+    const data=await response.json();
+    if (!response.ok||!data.ok) throw new Error(data.error||"Unable to send email.");
+    outcome="Email sent"+(data.driver_number?" for driver #"+data.driver_number:"")+".";
+  } catch(error) { outcome=error.message||"Unable to send email."; }
+  await loadAvailabilityWorkspace();
+  if (!elements.driverDetailsModal.classList.contains("open") || state.selectedDriverId!==summary.id) return;
+  const refreshed=state.summaries.find(x=>x.id===summary.id)||state.summaries.find(x=>x.id===driverApplicationField(state.drivers.find(d=>String(d.id)===summary.id)?.service_area,"AU"));
+  if(refreshed){openDriverDetails(refreshed.id);await selectManagementTab("portal");const target=elements.driverDetailsBody.querySelector(".mg-management-message");if(target)target.textContent=outcome;}
+  else {msg.textContent=outcome;panel.querySelectorAll("[data-management-invite]").forEach(b=>b.disabled=false);}
+}
+
+async function saveLegacyManagement(button) {
+  const summary=state.summaries.find(row=>row.id===state.selectedDriverId);
+  const legacy=summary&&managementLegacyApplication(summary);
+  const panel=button.closest('[data-management-panel="portal"]');
+  if(!legacy||!panel||button.disabled)return;
+  const value=id=>panel.querySelector("#"+id).value;
+  const msg=panel.querySelector(".mg-management-message");
+  button.disabled=true;
+  try{
+    const payload={application_id:legacy.id,driver_code:value("mgLegacyCode"),start_date:value("mgLegacyStart"),service_area:value("mgLegacyArea"),vehicle_type:value("mgLegacyType"),vehicle_details:value("mgLegacyVehicle"),active:value("mgLegacyActive")==="true",internal_notes:value("mgLegacyNotes")};
+    const response=await fetch("/api/driver-onboarding",{method:"POST",headers:await managementHeaders(),body:JSON.stringify(payload)});
+    const data=await response.json();if(!response.ok)throw new Error(data.error||"Unable to save.");
+    await loadAvailabilityWorkspace();
+    if(state.selectedDriverId===summary.id&&elements.driverDetailsModal.classList.contains("open")){openDriverDetails(summary.id);await selectManagementTab("portal");const target=elements.driverDetailsBody.querySelector(".mg-management-message");if(target)target.textContent="Onboarding information saved.";}
+  }catch(error){msg.textContent=error.message;}finally{button.disabled=false;}
 }
 
 function openDriverDetails(driverId) {
@@ -1863,7 +1996,8 @@ async function loadAvailabilityWorkspace() {
     const [drivers, quotes] = await Promise.all([
       loadDrivers(),
       loadQuotes(),
-      loadProfiles()
+      loadProfiles(),
+      loadManagementNumbers()
     ]);
 
     state.drivers = drivers;
@@ -1896,7 +2030,7 @@ function updateActiveChip() {
 function bindEvents() {
   const mobileDriverLayout = window.matchMedia("(max-width:720px)");
   const syncMobileDriverControls = () => {
-    elements.driverSearchInput.placeholder = mobileDriverLayout.matches ? "Search drivers..." : "Name, area, vehicle";
+    elements.driverSearchInput.placeholder = mobileDriverLayout.matches ? "Search drivers..." : "Search name or driver number...";
     if (mobileDriverLayout.matches && !["all", "available"].includes(state.availabilityFilter)) {
       state.availabilityFilter = "all";
       updateActiveChip();
@@ -1929,6 +2063,12 @@ function bindEvents() {
   elements.saveDriverBtn.addEventListener("click", saveNewDriver);
 
   document.addEventListener("click", event => {
+    const managementTab = event.target.closest("[data-management-tab]");
+    if (managementTab) { selectManagementTab(managementTab.dataset.managementTab); return; }
+    const managementInvite = event.target.closest("[data-management-invite]");
+    if (managementInvite) { sendManagementInvite(managementInvite); return; }
+    const managementSave = event.target.closest("[data-management-save]");
+    if (managementSave) { saveLegacyManagement(managementSave); return; }
     const openDriver = event.target.closest("[data-driver-open]");
     if (openDriver) {
       openDriverDetails(openDriver.getAttribute("data-driver-open"));
@@ -2041,6 +2181,7 @@ function openDriverFromQueryIfPresent() {
   }
 
   openDriverDetails(driverId);
+  if (params.get("tab") === "portal" && window.matchMedia("(min-width:721px)").matches) selectManagementTab("portal");
 }
 
 (async function startPage() {
