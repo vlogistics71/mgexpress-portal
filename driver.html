@@ -248,7 +248,7 @@ body.mg-vice-driver .summary-label {
   <div class="toast-wrap" id="toastWrap"></div>
 
   <script src="/assets/js/route-preview.js"></script>
-  <script src="/assets/js/driver-availability.js?v=20261211-mobile-driver-list-v3"></script>
+  <script src="/assets/js/driver-availability.js?v=20261211-fast-driver-list-v4"></script>
   <!-- Applicant filtering is now handled by driver-availability.js before rendering. -->
   <script src="/dispatch-menu.js?v=20261201-mobile-more-v1"></script>
 <style id="mg-mobile-driver-monitor-v1">
@@ -440,6 +440,26 @@ body.mg-vice-driver .summary-label {
   html body.mg-vice-driver .summary-card:has(.mg-mobile-summary-filter.active):first-child {color:#f0a1dc!important;border-color:#f0a1dc!important}
   html body.mg-vice-driver .summary-card:has(.mg-mobile-summary-filter.active):nth-child(2) {color:#9ef0c6!important;border-color:#9ef0c6!important}
   html body.mg-vice-driver .mg-mobile-summary-filter:focus-visible {outline:2px solid #fff8ff!important;outline-offset:-3px}
+  /* The invisible click target must not inherit the shared glass-button blur. */
+  html body.mg-vice-driver > main > .summary-grid .mg-mobile-summary-filter,
+  html body.mg-vice-driver > main > .summary-grid .mg-mobile-summary-filter:hover,
+  html body.mg-vice-driver > main > .summary-grid .mg-mobile-summary-filter:active,
+  html body.mg-vice-driver > main > .summary-grid .mg-mobile-summary-filter:focus {
+    -webkit-backdrop-filter:none!important;backdrop-filter:none!important;filter:none!important;
+    background:transparent!important;background-image:none!important;opacity:1!important;
+    box-shadow:none!important;transform:none!important;z-index:2;
+  }
+  html body.mg-vice-driver > main > .summary-grid .mg-mobile-summary-filter::before,
+  html body.mg-vice-driver > main > .summary-grid .mg-mobile-summary-filter::after {content:none!important;display:none!important}
+  html body.mg-vice-driver > main > .summary-grid > .summary-card > .summary-value,
+  html body.mg-vice-driver > main > .summary-grid > .summary-card > .summary-label {
+    position:relative;z-index:3;pointer-events:none;opacity:1!important;filter:none!important;
+    -webkit-backdrop-filter:none!important;backdrop-filter:none!important;text-shadow:none!important;
+  }
+  html body.mg-vice-driver > main > .summary-grid > .summary-card > .summary-value {color:#fff8ff!important}
+  html body.mg-vice-driver > main > .summary-grid > .summary-card > .summary-label {color:#f7e7fa!important}
+  html body.mg-vice-driver > main > .summary-grid > .summary-card:nth-child(2) > .summary-label {color:#baf7d3!important}
+
   html body.mg-vice-driver > main > .toolbar {display:grid!important;grid-template-columns:minmax(0,1fr) 40px!important;align-items:center!important;gap:8px!important;grid-template-rows:auto!important}
   html body.mg-vice-driver > main > .toolbar .filter-chips, html body.mg-vice-driver > main > .toolbar #desktopDriverStatus {display:none!important}
   html body.mg-vice-driver > main > .toolbar .search-wrap {display:block!important;grid-column:1!important;grid-row:1!important;width:100%!important;min-width:0!important;margin:0!important}
