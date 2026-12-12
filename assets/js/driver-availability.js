@@ -467,6 +467,12 @@ function quoteWorkflowStatus(quote) {
   return clean(quote.driver_workflow_status) || "assigned";
 }
 
+function isDeactivatedDriver(driver) {
+  return driver.active === false || driver.is_active === false || driver.enabled === false ||
+    ["inactive","disabled","deactivated"].includes(clean(driver.status)) ||
+    ["inactive","disabled","deactivated"].includes(clean(driver.availability_status));
+}
+
 function isDriverInactive(driver) {
   const activeFlag =
     (hasDriverColumn("active") ? driver.active : undefined) ??
@@ -503,6 +509,7 @@ function calculateDriverWorkload(relatedQuotes) {
 }
 
 function getAvailabilityState(driver, workload) {
+  if (isDeactivatedDriver(driver)) return "inactive";
   if (isDriverInactive(driver)) {
     return "offline";
   }
@@ -658,7 +665,7 @@ function isRosterDriver(driver) {
     String(driver.phone || driver.mobile_phone || "").trim() &&
     String(driver.vehicle_make_model || "").trim();
 
-  return !marked && !legacy;
+  return !marked && (!legacy || Boolean(driverAuthId(driver)) || driverApplicationField(driver.service_area,"ROSTER")==="1");
 }
 
 function buildDriverSummaries() {
@@ -691,7 +698,8 @@ function buildDriverSummaries() {
   const availabilityOrder = {
     available: 0,
     busy: 1,
-    offline: 2
+    offline: 2,
+    inactive: 3
   };
 
   summaries.sort((a, b) => {
@@ -718,6 +726,7 @@ function buildDriverSummaries() {
 }
 
 function availabilityLabel(status) {
+  if (status === "inactive") return "Inactive";
   if (status === "available") {
     return "Available";
   }
@@ -732,7 +741,7 @@ function filteredSummaries() {
   const filter = state.availabilityFilter;
 
   return state.summaries.filter(summary => {
-    if (filter !== "all" && summary.availability !== filter) {
+    if (filter === "inactive" ? summary.availability !== "inactive" : summary.availability === "inactive" || (filter !== "all" && summary.availability !== filter)) {
       return false;
     }
 
@@ -744,7 +753,7 @@ function filteredSummaries() {
       summary.name,
       state.driverNumbers.get(summary.id)?.driver_number,
       summary.areaWhenAvailable,
-      summary.vehicleTypeWhenAvailable,
+      deriveVehicleText(summary.driver),
       availabilityLabel(summary.availability)
     ].join(" ").toLowerCase();
 
@@ -753,7 +762,7 @@ function filteredSummaries() {
 }
 
 function renderSummaryCounts() {
-  elements.summaryTotal.textContent = String(state.summaries.length);
+  elements.summaryTotal.textContent = String(state.summaries.filter(item => item.availability !== "inactive").length);
   elements.summaryAvailable.textContent = String(state.summaries.filter(item => item.availability === "available").length);
   elements.summaryBusy.textContent = String(state.summaries.filter(item => item.availability === "busy").length);
   elements.summaryOffline.textContent = String(state.summaries.filter(item => item.availability === "offline").length);
@@ -1445,7 +1454,8 @@ function updateDriverModalActions() {
     elements.editDriverBtn.disabled = state.savingDriver;
   } else {
     elements.editDriverBtn.textContent = "Edit Driver";
-    elements.assignDeliveryBtn.classList.remove("hidden");
+    const selected=state.summaries.find(item=>item.id===String(state.selectedDriverId));
+    elements.assignDeliveryBtn.classList.toggle("hidden",selected?.availability==="inactive");
     elements.editDriverBtn.disabled = false;
   }
 }
@@ -1494,6 +1504,10 @@ async function saveDriverEdits() {
 
   if (data.has("active_state")) {
     const active = String(data.get("active_state") || "active") !== "inactive";
+    if (!active && summary.activeAssignedJobs > 0) {showToast("Reassign open jobs before deactivating this driver.","error");return;}
+    if (!active && hasDriverColumn("service_area") && !driverApplicationField(summary.driver.service_area,"ROSTER") && !driverAuthId(summary.driver) && !driverApplicationField(summary.driver.service_area,"H")) {
+      payload.service_area = String(payload.service_area ?? summary.driver.service_area ?? "") + "||ROSTER=1";
+    }
     if (hasDriverColumn("active")) {
       payload.active = active;
     }
@@ -1531,9 +1545,12 @@ async function saveDriverEdits() {
       throw result.error;
     }
 
+    if (!result.data?.id) throw new Error("Driver update was not saved.");
     await loadAvailabilityWorkspace();
     const refreshed = state.summaries.find(item => item.id === String(summary.id));
-    if (refreshed) {
+    if (refreshed && refreshed.availability !== summary.availability && (refreshed.availability==="inactive" || summary.availability==="inactive")) {
+      state.availabilityFilter="all"; updateActiveChip(); renderDriversGrid(); closeDriverDetails();
+    } else if (refreshed) {
       renderDriverDetails(refreshed);
     }
 
@@ -1593,7 +1610,7 @@ async function renderManagementPortal() {
   const useLegacy=Boolean(legacy && !linked);
   const number=state.driverNumbers.get(summary.id)?.driver_number;
   const inviteAt=driverApplicationField(row.service_area,"IV") || driverApplicationField(legacy?.service_area,"IV");
-  const canInvite=row.active===true || useLegacy;
+  const canInvite=!isDeactivatedDriver(row) && (row.active===true || useLegacy);
   const email=String(row.email || legacy?.email || "");
   panel.innerHTML='<div class="mg-management-portal-status"><div><small>Driver number</small><strong>'+escapeHtml(number||"Not assigned")+'</strong></div><div><small>Portal account</small><strong>'+ (linked?"Linked": "Not linked") +'</strong></div><div><small>Invitation</small><strong>'+escapeHtml(inviteAt?"Sent "+formatDateTime(inviteAt):"Not sent")+'</strong></div></div>'+
     '<div class="mg-management-portal-fields"><label>Email<input id="mgManagementEmail" type="email" value="'+escapeHtml(email).replaceAll('"','&quot;')+'" '+(linked||useLegacy?"disabled":"")+'></label><label>Driver number<input id="mgManagementNumber" type="number" min="30" max="99" step="1" placeholder="Auto assign" value="'+escapeHtml(number||"")+'" '+(number||useLegacy||state.driverNumberError?"disabled":"")+'></label></div>'+
@@ -1697,7 +1714,8 @@ function openAssignDeliveryForSelectedDriver() {
   }
 
   const summary = state.summaries.find(item => item.id === state.selectedDriverId);
-  const driverName = summary ? summary.name : "";
+  if (!summary || summary.availability==="inactive") {showToast("Reactivate this driver before assigning a delivery.","error");return;}
+  const driverName = summary.name;
   const url =
     "/ready-to-dispatch.html?assignDriverId=" +
     encodeURIComponent(state.selectedDriverId) +
