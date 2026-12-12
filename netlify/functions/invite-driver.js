@@ -191,6 +191,61 @@ async function markApplicationInviteSent(application) {
   return { serviceArea, invitedAt };
 }
 
+// Directly added roster drivers already have a stable dispatch record. Link
+// that record in place rather than duplicating it or transferring its jobs.
+function isDirectRosterDriver(row) {
+  return row.active === true &&
+    ![row.service_area,row.vehicle_make_model,row.status].some(v=>text(v).includes("[DRIVER_APPLICATION]")) &&
+    !["pending","approved","denied"].includes(unpack(row.service_area,"D").toLowerCase()) &&
+    !unpack(row.service_area,"AU") && !unpack(row.service_area,"H");
+}
+async function inviteDirectRosterDriver(application, input, accessToken) {
+  const existingEmail = text(application.email);
+  const email = text(input.email || existingEmail).toLowerCase();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return response(400,{error:"Enter a valid driver email."});
+  if (application.auth_user_id && email !== existingEmail.toLowerCase()) return response(409,{error:"This driver already has a linked account. Its email cannot be changed here."});
+  const requested = text(input.driver_number);
+  if (requested && !/^(?:[3-9][0-9])$/.test(requested)) return response(400,{error:"Driver number must be between 30 and 99."});
+  let authUser = await findAuthUserByEmail(email);
+  if (authUser) {
+    const profiles = await supabaseRequest("profiles?select=id,role&id=eq."+encodeURIComponent(authUser.id));
+    if (text(profiles?.[0]?.role).toLowerCase() !== "driver") return response(409,{error:"That email belongs to a non-driver account. Enter a different email for this driver."});
+    if (application.auth_user_id && String(application.auth_user_id) !== String(authUser.id)) return response(409,{error:"This driver is linked to a different account."});
+    const linked = await supabaseRequest("drivers?select=id&auth_user_id=eq."+encodeURIComponent(authUser.id));
+    if (linked.some(row=>String(row.id)!==String(application.id))) return response(409,{error:"That email is already linked to another driver."});
+  } else if (application.auth_user_id) {
+    return response(409,{error:"The linked login could not be verified. Contact dispatch support."});
+  }
+  const fullName = text(application.full_name || application.display_name || application.name || "MG Express Driver");
+  const linkType = authUser ? "recovery" : "invite";
+  const linkData = await generateActionLink(email,linkType,fullName);
+  const userId = text(authUser?.id || linkData?.user?.id || linkData?.id);
+  const actionLink = text(linkData?.action_link || linkData?.properties?.action_link);
+  if (!userId || !actionLink) throw new Error("Driver activation link could not be generated.");
+  await ensureDriverProfile(userId,fullName);
+  // Use the existing staff-only number allocator with the caller's own JWT.
+  const rpc = await fetch(requireEnv("SUPABASE_URL").replace(/\/$/,"")+"/rest/v1/rpc/staff_assign_driver_number",{
+    method:"POST",headers:{apikey:requireEnv("SUPABASE_SERVICE_ROLE_KEY"),Authorization:"Bearer "+accessToken,"Content-Type":"application/json"},
+    body:JSON.stringify({p_driver_id:application.id,p_driver_number:requested?Number(requested):null})
+  });
+  const allocated = await rpc.json();
+  if (!rpc.ok || !Number.isInteger(Number(allocated))) return response(409,{error:"Driver number unavailable or allocation failed. Choose an unused number."});
+  const number = Number(allocated);
+  await supabaseRequest("drivers?id=eq."+encodeURIComponent(application.id),{
+    method:"PATCH",headers:{"Content-Type":"application/json"},
+    body:JSON.stringify({email,auth_user_id:userId})
+  });
+  const result = await sendResendEmail({
+    to:[email],subject:"Set up your MG Express Driver Portal",
+    html:'<div style="font-family:Arial,sans-serif;line-height:1.55;color:#17221e"><h2>Welcome to MG Express</h2><p>Hi '+escapeHtml(fullName)+',</p><p>Your driver number is <strong>'+number+'</strong>.</p><p><a href="'+escapeHtml(actionLink)+'">Set up your driver password</a></p><p>Then open the Driver Portal at migenteexpress.com and sign in with your driver number and new password.</p></div>',
+    text:"Hi "+fullName+",\nYour driver number is "+number+".\nSet up your driver password: "+actionLink+"\nThen visit "+MAIN_SITE_URL+" and select Driver Portal."
+  });
+  if (!result.configured || !result.data?.id) throw new Error("Account linked, but email sending failed. Use Send Portal Invite again.");
+  const invitedAt=new Date().toISOString();
+  await supabaseRequest("drivers?id=eq."+encodeURIComponent(application.id),{method:"PATCH",headers:{"Content-Type":"application/json"},body:JSON.stringify({service_area:setPacked(application.service_area,"IV",invitedAt)})});
+  return response(200,{ok:true,driver_number:number,invited_at:invitedAt,message:"Driver portal invitation sent."});
+}
+
 exports.handler = async function handler(event) {
   if (event.httpMethod !== "POST") return response(405, { error: "Method not allowed." });
 
@@ -207,6 +262,7 @@ exports.handler = async function handler(event) {
     const rows = await supabaseRequest(`drivers?select=*&id=eq.${encodeURIComponent(driverId)}`);
     const application = Array.isArray(rows) ? rows[0] : null;
     if (!application) return response(404, { error: "Driver application was not found." });
+    if (isDirectRosterDriver(application)) return await inviteDirectRosterDriver(application,input,accessToken);
 
     const email = text(application.email);
     const fullName = text(application.full_name || application.display_name || application.name || "MG Express Driver");
@@ -220,6 +276,8 @@ exports.handler = async function handler(event) {
     let linkData;
 
     if (authUser) {
+      const existingProfiles=await supabaseRequest(`profiles?select=id,role&id=eq.${encodeURIComponent(authUser.id)}`);
+      if (text(existingProfiles?.[0]?.role).toLowerCase() !== "driver") return response(409,{error:"That email belongs to a non-driver account. Use a separate driver email."});
       linkType = "recovery";
       linkData = await generateActionLink(email, "recovery", fullName);
     } else {
