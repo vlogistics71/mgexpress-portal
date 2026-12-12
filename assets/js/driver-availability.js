@@ -928,6 +928,29 @@ function renderDriverDetails(summary) {
   ];
 
   elements.driverDetailsBody.innerHTML = `
+    <div class="mg-mobile-driver-details" hidden>
+      <div class="mg-driver-profile">
+        <span class="mg-driver-avatar" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="12" cy="8" r="3.5"/><path d="M4.5 21v-2a7.5 7.5 0 0 1 15 0v2"/></svg></span>
+        <div><h4>${escapeHtml(summary.name)}</h4><span class="mg-driver-status ${escapeHtml(summary.availability)}">${escapeHtml(availabilityLabel(summary.availability))}</span></div>
+      </div>
+      <div class="mg-driver-vehicle">
+        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M2 5h13v13H2zM15 9h4l3 4v5h-7"/><circle cx="6" cy="19" r="2"/><circle cx="18" cy="19" r="2"/></svg>
+        <div><span>Vehicle</span><strong>${escapeHtml(vehicleText)}</strong></div>
+      </div>
+      <div class="mg-driver-job-cards">
+        <button type="button" class="mg-driver-job-card" data-mobile-driver-jobs="open" aria-expanded="false" aria-controls="mgMobileOpenJobs">
+          <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="M3 7l9-4 9 4v10l-9 4-9-4zM3 7l9 5 9-5M12 12v9"/></svg>
+          <strong>${escapeHtml(String(summary.activeAssignedJobs))}</strong><span>Open Jobs</span>
+        </button>
+        <button type="button" class="mg-driver-job-card mg-driver-closed" data-mobile-driver-jobs="closed" aria-expanded="false" aria-controls="mgMobileClosedJobs">
+          <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></svg>
+          <strong>${escapeHtml(String(summary.completedToday))}</strong><span>Closed Jobs</span><small>Today</small>
+        </button>
+      </div>
+      <div class="mg-driver-job-panel" id="mgMobileOpenJobs" hidden>${renderCurrentAssignments(summary)}</div>
+      <div class="mg-driver-job-panel" id="mgMobileClosedJobs" hidden>${renderCompletedTodaySection(summary)}</div>
+    </div>
+    <div class="mg-desktop-driver-details" style="display:contents">
     <section class="detail-section" style="padding:12px;">
       <h4 style="margin:0 0 10px;font-size:20px;color:#064f3b;">${escapeHtml(summary.name)}</h4>
       <div class="driver-overview-grid">
@@ -946,7 +969,19 @@ function renderDriverDetails(summary) {
         ${renderCurrentAssignments(summary)}
       </div>
     </section>
+    </div>
   `;
+
+  elements.driverDetailsBody.querySelectorAll("[data-mobile-driver-jobs]").forEach(button => {
+    button.addEventListener("click", () => {
+      const expand = button.getAttribute("aria-expanded") !== "true";
+      elements.driverDetailsBody.querySelectorAll("[data-mobile-driver-jobs]").forEach(card => {
+        const selected = expand && card === button;
+        card.setAttribute("aria-expanded", String(selected));
+        document.getElementById(card.getAttribute("aria-controls")).hidden = !selected;
+      });
+    });
+  });
 }
 
 function addDriverSchemaMapping() {
