@@ -243,6 +243,7 @@ async function inviteDirectRosterDriver(application, input, accessToken) {
     body:JSON.stringify({email,auth_user_id:userId})
   });
   const result = await sendResendEmail({
+      from: "MG Express Dispatch <quotes@notify.migenteexpress.com>",
     to:[email],subject:"Set up your MG Express Driver Portal",
     html:'<div style="font-family:Arial,sans-serif;line-height:1.55;color:#17221e"><h2>Welcome to MG Express</h2><p>Hi '+escapeHtml(fullName)+',</p><p>Your driver number is <strong>'+number+'</strong>.</p><p><a href="'+escapeHtml(actionLink)+'">Set up your driver password</a></p><p>Then open the Driver Portal at migenteexpress.com and sign in with your driver number and new password.</p></div>',
     text:"Hi "+fullName+",\nYour driver number is "+number+".\nSet up your driver password: "+actionLink+"\nThen visit "+MAIN_SITE_URL+" and select Driver Portal."
@@ -304,6 +305,7 @@ exports.handler = async function handler(event) {
     const safeName = escapeHtml(fullName);
     const safeLink = escapeHtml(actionLink);
     const emailResult = await sendResendEmail({
+      from: "MG Express Dispatch <quotes@notify.migenteexpress.com>",
       to: [email],
       subject: linkType === "invite" ? "Set up your MG Express Driver Portal" : "MG Express Driver Portal access",
       html: `
