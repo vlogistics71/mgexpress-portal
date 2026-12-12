@@ -820,7 +820,7 @@
     return ["paid", "partially_refunded"].includes(clean(delivery.payment_status));
   }
 
-  function workflowActionButtons(delivery) {
+  function workflowActionButtons(delivery, groupDetailsActions = false) {
     const id = escapeHtml(String(delivery.id || ""));
     const buttons = [];
 
@@ -851,6 +851,11 @@
       buttons.push(`<button class="action-btn danger-btn" type="button" data-details-action="refund" data-delivery-id="${id}">Issue Refund</button>`);
     }
 
+    if (groupDetailsActions) {
+      const primary = buttons.filter(button => /data-details-action="(?:edit|assign|ready|paid)"/.test(button));
+      const secondary = buttons.filter(button => !primary.includes(button));
+      return primary.join("") + (secondary.length ? '<details class="mg-desktop-more-actions"><summary aria-label="More workflow actions"><span aria-hidden="true">···</span> More actions</summary><div class="mg-desktop-more-grid">' + secondary.join("") + '</div></details>' : "");
+    }
     return buttons.join("");
   }
 
@@ -1634,7 +1639,7 @@
           ${detailsBlock("Scheduled Time", formatTimeOnly(scheduledValue))}
     ` : "";
     const readOnlyMode = state.readOnlyDetails || isComplete(delivery);
-    const workflowButtons = readOnlyMode ? "" : workflowActionButtons(delivery);
+    const workflowButtons = readOnlyMode ? "" : workflowActionButtons(delivery, true);
     const documentButtons = documentActionButtons(delivery);
     const completeMode = isComplete(delivery);
 
@@ -1727,6 +1732,10 @@
         ${structuredNotes.company ? `<div class="ios-secondary-line">${escapeHtml(structuredNotes.company)}</div>` : ""}
         <div class="ios-contact-row"><span>Phone</span>${customerPhoneLink}</div>
         <div class="ios-contact-row"><span>Email</span>${customerEmailLink}</div>
+        <div class="mg-desktop-contact-shortcuts" hidden>
+          ${customerPhone ? `<a href="tel:${escapeHtml(customerPhone.replace(/[^+0-9]/g,""))}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 16.9v3a2 2 0 0 1-2.2 2A19.8 19.8 0 0 1 3 5.2 2 2 0 0 1 5 3h3l2 5-2.4 2.4a16 16 0 0 0 6 6L16 14z"/></svg>Call</a>` : ""}
+          ${customerEmail ? `<a href="mailto:${encodeURIComponent(customerEmail).replace("%40","@")}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg>Email</a>` : ""}
+        </div>
       </section>
 
       <section class="details-card ios-order-card">
@@ -1772,14 +1781,14 @@
         </div>
       </section>
 
-      <section class="details-card">
+      <section class="details-card mg-desktop-workflow-card">
         <h4>Workflow actions</h4>
         <div class="details-actions-section">
           ${workflowButtons ? `<div class="details-action-grid">${workflowButtons}</div>` : `<div class="sheet-note">${readOnlyMode ? "Read-only completed record." : "No workflow actions available for this delivery."}</div>`}
         </div>
       </section>
 
-      <section class="details-card">
+      <section class="details-card mg-desktop-documents-card">
         <h4>Documents</h4>
         <div class="details-actions-section">
           <div class="details-action-grid">${documentButtons}</div>
