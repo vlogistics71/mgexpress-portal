@@ -304,7 +304,7 @@
       const active = file === currentPage ? " active" : "";
       const legacy = file === "driver-onboarding.html" ? " mg-legacy-onboard-nav" : "";
       const label = file === "driver.html" ? '<span class="mg-driver-nav-desktop">Driver Management</span><span class="mg-driver-nav-mobile">Drivers</span>' : page.label;
-      return `<a class="dispatch-menu-link${active}${legacy}" href="${page.href}"><span class="dispatch-menu-icon" aria-hidden="true">${page.icon}</span><span>${label}</span></a>`;
+      return `<a class="dispatch-menu-link${active}${legacy}" href="${page.href}"${active ? ' aria-current="page"' : ""}><span class="dispatch-menu-icon" aria-hidden="true">${page.icon}</span><span>${label}</span></a>`;
     }).join("");
     return `<section class="dispatch-menu-group"><h2 class="dispatch-menu-group-title">${group.label}</h2><div class="dispatch-menu-group-links">${groupLinks}</div></section>`;
   }).join("");
@@ -659,7 +659,7 @@
     const phoneLayout = window.matchMedia("(max-width:720px)");
     const title = menu.querySelector(".dispatch-menu-brand");
     function syncMobileMenu() {
-      if (title) title.textContent = phoneLayout.matches ? "More" : "COMMAND CENTER";
+      if (title) title.textContent = phoneLayout.matches ? "More" : "Command Center";
       more.setAttribute("aria-expanded",String(phoneLayout.matches && menu.classList.contains("open")));
     }
     new MutationObserver(syncMobileMenu).observe(menu,{attributes:true,attributeFilter:["class"]});
