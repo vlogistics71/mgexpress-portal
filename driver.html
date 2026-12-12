@@ -392,12 +392,12 @@ body.mg-vice-driver .summary-label {
 <style id="mg-mobile-driver-details-v1">
 @media screen and (max-width:720px) {
   body.mg-vice-driver #driverDetailsModal:has(.mg-mobile-driver-details) {align-items:center!important; padding:12px!important}
-  body.mg-vice-driver #driverDetailsModal:has(.mg-mobile-driver-details) > .driver-modal {width:min(100%,420px)!important;max-height:calc(100dvh - 24px)!important;min-height:0!important;height:auto!important;padding:16px!important;border-radius:22px!important;grid-template-rows:auto minmax(0,auto) auto!important;gap:0!important}
+  body.mg-vice-driver #driverDetailsModal:has(.mg-mobile-driver-details) > .driver-modal {width:min(100%,420px)!important;max-height:calc(100dvh - 24px)!important;min-height:0!important;height:auto!important;padding:16px!important;border-radius:22px!important;grid-template-rows:auto minmax(0,auto)!important;gap:0!important}
   body.mg-vice-driver #driverDetailsModal:has(.mg-mobile-driver-details) .modal-head {padding:0 0 12px!important;border:0!important;border-bottom:1px solid rgba(222,155,255,.25)!important;background:transparent!important}
   body.mg-vice-driver #driverDetailsModal:has(.mg-mobile-driver-details) .modal-head h3 {font-size:18px!important;color:#fff8ff!important}
   body.mg-vice-driver #driverDetailsModal:has(.mg-mobile-driver-details) .modal-head [data-close-driver-modal] {font-size:0!important;width:40px!important;height:40px!important;min-height:40px!important;padding:0!important;border:0!important;background:transparent!important;box-shadow:none!important}
   body.mg-vice-driver #driverDetailsModal:has(.mg-mobile-driver-details) .modal-head [data-close-driver-modal]::after {content:"×";font-size:28px;line-height:1;pointer-events:none}
-  body.mg-vice-driver #driverDetailsModal:has(.mg-mobile-driver-details) #driverDetailsBody {padding:14px 0!important;border:0!important;box-shadow:none!important;min-height:0!important;overflow:auto!important}
+  body.mg-vice-driver #driverDetailsModal:has(.mg-mobile-driver-details) #driverDetailsBody {padding:14px 0 0!important;border:0!important;box-shadow:none!important;min-height:0!important;overflow:auto!important}
   body.mg-vice-driver #driverDetailsBody .mg-desktop-driver-details {display:none!important}
   body.mg-vice-driver #driverDetailsBody .mg-mobile-driver-details {display:flex!important;flex-direction:column;gap:14px;color:#fff8ff;text-align:left}
   #driverDetailsBody .mg-driver-profile, #driverDetailsBody .mg-driver-vehicle {display:flex;align-items:center;gap:12px;min-width:0}
@@ -420,9 +420,7 @@ body.mg-vice-driver .summary-label {
   #driverDetailsBody .mg-driver-job-card small {font-size:10px;line-height:1;color:#d7c2e9}
   #driverDetailsBody .mg-driver-job-card[aria-expanded="true"] {outline:2px solid currentColor;outline-offset:2px}
   #driverDetailsBody .mg-driver-job-panel[hidden] {display:none!important}
-  body.mg-vice-driver #driverDetailsModal:has(.mg-mobile-driver-details) .modal-foot {padding:12px 0 0!important;border:0!important;border-top:1px solid rgba(222,155,255,.25)!important;display:flex!important;background:transparent!important}
-  body.mg-vice-driver #driverDetailsModal:has(.mg-mobile-driver-details) .modal-foot [data-close-driver-modal], body.mg-vice-driver #driverDetailsModal:has(.mg-mobile-driver-details) #viewDriverRouteBtn, body.mg-vice-driver #driverDetailsModal:has(.mg-mobile-driver-details) #editDriverBtn {display:none!important}
-  body.mg-vice-driver #driverDetailsModal:has(.mg-mobile-driver-details) #assignDeliveryBtn {width:100%!important;min-height:46px!important;display:block!important;border-radius:12px!important;background:transparent!important;background-image:none!important;border:1px solid rgba(238,99,218,.8)!important;box-shadow:none!important;font-size:15px!important}
+  body.mg-vice-driver #driverDetailsModal:has(.mg-mobile-driver-details) .modal-foot {display:none!important}
 }
 </style>
 </body>
