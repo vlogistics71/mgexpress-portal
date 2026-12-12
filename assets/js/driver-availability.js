@@ -772,12 +772,6 @@ function renderDriversGrid() {
   elements.driversGrid.innerHTML = list.map(summary => {
     const vehicleText = deriveVehicleText(summary.driver) || "-";
 
-    // Use recorded area only; do not imply that a service area is live GPS.
-    const recordedArea = String((hasDriverColumn("current_area") ? summary.driver.current_area : "") || "").trim();
-    const serviceArea = String(driverAreaValue(summary.driver) || "").trim();
-    const areaText = recordedArea ? "Recorded area: " + recordedArea : serviceArea && serviceArea !== "-" ? "Service area: " + serviceArea : "Location not reported";
-    const activeJobs = summary.relatedQuotes.filter(job => !isRejectedAssignment(job) && !isQuoteClosed(job));
-    const jobText = activeJobs.length ? (activeJobs[0].job_number || "Assigned job") + (activeJobs.length > 1 ? " +" + (activeJobs.length - 1) + " more" : "") : "No active jobs";
     const rejectedWarning = summary.rejectedLastJob
       ? '<span class="warning-badge">Rejected last job</span>'
       : "";
@@ -790,9 +784,12 @@ function renderDriversGrid() {
         </div>
         ${rejectedWarning}
         <div class="mobile-driver-overview">
-          <div class="mobile-driver-line"><span>${escapeHtml(areaText)}</span><span>${escapeHtml(vehicleText)}</span></div>
-          <div class="mobile-driver-line mobile-driver-job"><span>${escapeHtml(jobText)}</span><span>${escapeHtml(String(summary.activeAssignedJobs))} active · ${escapeHtml(String(summary.completedToday))} done</span></div>
-          <div class="mobile-driver-line mobile-driver-last"><span>Last active: ${escapeHtml(formatDateTime(summary.lastActiveAt))}</span><span aria-hidden="true">›</span></div>
+          <div class="mg-mobile-driver-vehicle"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 5h13v13H2zM15 9h4l3 4v5h-7"/><circle cx="6" cy="19" r="2"/><circle cx="18" cy="19" r="2"/></svg><span>${escapeHtml(vehicleText)}</span></div>
+          <div class="mg-mobile-driver-workload">
+            <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true"><path d="M3 7l9-4 9 4v10l-9 4-9-4zM3 7l9 5 9-5M12 12v9"/></svg>${escapeHtml(String(summary.activeAssignedJobs))} Open</span>
+            <span class="mg-mobile-driver-completed"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></svg>${escapeHtml(String(summary.completedToday))} Closed</span>
+            <span class="mg-mobile-driver-chevron" aria-hidden="true">›</span>
+          </div>
         </div>
         <div class="card-grid">
           <div class="metric"><div class="metric-label" title="Active Assigned"><span class="mg-driver-full-label">Active Assigned</span><span class="mg-driver-short-label">Assigned</span></div><div class="metric-value">${escapeHtml(String(summary.activeAssignedJobs))}</div></div>
@@ -1891,11 +1888,24 @@ function updateActiveChip() {
   const desktopStatus = document.getElementById("desktopDriverStatus");
   if (desktopStatus) desktopStatus.value = state.availabilityFilter;
   document.querySelectorAll("[data-filter]").forEach(chip => {
-    chip.classList.toggle("active", chip.getAttribute("data-filter") === state.availabilityFilter);
+    const selected = chip.getAttribute("data-filter") === state.availabilityFilter;
+    chip.classList.toggle("active", selected);
+    if (chip.hasAttribute("aria-pressed")) chip.setAttribute("aria-pressed", String(selected));
   });
 }
 
 function bindEvents() {
+  const mobileDriverLayout = window.matchMedia("(max-width:720px)");
+  const syncMobileDriverControls = () => {
+    elements.driverSearchInput.placeholder = mobileDriverLayout.matches ? "Search drivers..." : "Name, area, vehicle";
+    if (mobileDriverLayout.matches && !["all", "available"].includes(state.availabilityFilter)) {
+      state.availabilityFilter = "all";
+      updateActiveChip();
+      renderDriversGrid();
+    }
+  };
+  mobileDriverLayout.addEventListener("change", syncMobileDriverControls);
+  syncMobileDriverControls();
   elements.driverSearchInput.addEventListener("input", () => {
     state.searchQuery = elements.driverSearchInput.value || "";
     renderDriversGrid();
