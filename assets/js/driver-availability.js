@@ -1225,8 +1225,14 @@ async function saveNewDriver() {
       throw result.error;
     }
 
+    // The driver is already saved. Continue into onboarding rather than
+    // silently treating a saved roster record as an activated login.
+    if (result.data?.id) {
+      window.location.assign("/driver-onboarding.html?driver=" + encodeURIComponent(result.data.id));
+      return;
+    }
     closeAddDriverModal();
-    showToast("Driver added.", "success");
+    showToast("Driver added. Open Driver Onboarding to send the portal invite.", "success");
     await loadAvailabilityWorkspace();
   } catch (error) {
     showToast(error.message || "Unable to save driver.", "error");
