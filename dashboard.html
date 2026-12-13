@@ -2249,17 +2249,17 @@
     <section class="stats">
       <button class="stat-card stat-button" id="cardPendingPayment" type="button">
         <div class="stat-number" id="countPendingPayment">0</div>
-        <div class="stat-label">New / Pending Payment</div>
+        <div class="stat-label"><span class="mg-home-full-label">New / Pending Payment</span><span class="mg-home-short-label">New Job</span></div>
       </button>
 
       <button class="stat-card stat-button" id="cardReadyDispatch" type="button">
         <div class="stat-number" id="countReadyDispatch">0</div>
-        <div class="stat-label">Ready to Dispatch</div>
+        <div class="stat-label"><span class="mg-home-full-label">Ready to Dispatch</span><span class="mg-home-short-label">Ready</span></div>
       </button>
 
       <button class="stat-card stat-button" id="cardLiveJobs" type="button">
         <div class="stat-number" id="countLiveJobs">0</div>
-        <div class="stat-label">Live Jobs</div>
+        <div class="stat-label"><span class="mg-home-full-label">Live Jobs</span><span class="mg-home-short-label">Live</span></div>
       </button>
 
       <button class="stat-card stat-button" id="cardCompletedJobs" type="button">
@@ -2304,7 +2304,7 @@
           <div id="dispatchPickupMapStatus" role="status">The map will load after dispatch signs in.</div>
         </div>
         <div class="pickup-map-legend" aria-label="Job marker colors">
-          <span><i class="pending"></i>Pending</span>
+          <span><i class="pending"></i><span class="mg-home-full-label">Pending</span><span class="mg-home-short-label">New Job</span></span>
           <span><i class="ready"></i>Ready</span>
           <span><i class="live"></i>Live</span>
         </div>
@@ -6334,6 +6334,40 @@ html body.mg-main-dashboard.mg-main-dashboard:not(.mobile-create-expanded):not(.
 }
 @media screen and (max-width:720px) and (max-height:380px){
   html body.mg-main-dashboard:not(.mobile-create-expanded):not(.desktop-create-expanded):not(.dispatch-map-expanded) > main.container > #mgMobileCoastalBanner{display:none!important}
+}
+</style>
+<style id="mg-mobile-map-first-home-20261212">
+.mg-home-short-label{display:none!important}
+@media screen and (max-width:720px){
+  html body.mg-main-dashboard.mg-main-dashboard .mg-home-full-label{display:none!important}
+  html body.mg-main-dashboard.mg-main-dashboard .mg-home-short-label{display:inline!important}
+  html body.mg-main-dashboard.mg-main-dashboard #mgMobileCoastalBanner{display:none!important;background:none!important;height:0!important;min-height:0!important;margin:0!important;padding:0!important}
+  html body.mg-main-dashboard.mg-main-dashboard:not(.mobile-create-expanded):not(.desktop-create-expanded):not(.dispatch-map-expanded) > main.container{gap:10px!important}
+  html body.mg-main-dashboard.mg-main-dashboard:not(.mobile-create-expanded):not(.desktop-create-expanded):not(.dispatch-map-expanded) > main.container > .stats{box-sizing:border-box!important;display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;grid-template-rows:auto!important;grid-auto-rows:auto!important;flex:0 0 auto!important;align-self:stretch!important;width:100%!important;max-width:none!important;min-width:0!important;height:auto!important;min-height:0!important;max-height:none!important;margin:2px 0 0!important;padding:0!important;gap:7px!important;border:0!important;box-shadow:none!important;background:none!important}
+  html body.mg-main-dashboard.mg-main-dashboard:not(.mobile-create-expanded):not(.desktop-create-expanded):not(.dispatch-map-expanded) > main.container > .stats > :is(#cardCompletedJobs,#cardRevenueToday){display:none!important}
+  html body.mg-main-dashboard.mg-main-dashboard:not(.mobile-create-expanded):not(.desktop-create-expanded):not(.dispatch-map-expanded) > main.container > .stats > :is(#cardPendingPayment,#cardReadyDispatch,#cardLiveJobs){box-sizing:border-box!important;display:grid!important;grid-template-columns:16px minmax(0,1fr) auto!important;grid-template-rows:1fr!important;grid-row:1!important;grid-column:auto!important;align-items:center!important;justify-items:stretch!important;align-self:stretch!important;gap:5px!important;width:100%!important;min-width:0!important;max-width:none!important;height:auto!important;min-height:48px!important;max-height:none!important;margin:0!important;padding:7px 7px!important;background:var(--mg-home-surface)!important;background-image:none!important;border:1px solid var(--mg-home-accent)!important;border-radius:10px!important;color:#f5faff!important;box-shadow:none!important;filter:none!important;backdrop-filter:none!important;text-shadow:none!important;transform:none!important;overflow:visible!important}
+  html body.mg-main-dashboard.mg-main-dashboard:not(.mobile-create-expanded):not(.desktop-create-expanded):not(.dispatch-map-expanded) > main.container > .stats > #cardPendingPayment{--mg-home-accent:#ff626e;--mg-home-surface:#251b23;--dash-icon:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%221.9%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Crect%20x%3D%225%22%20y%3D%225%22%20width%3D%2214%22%20height%3D%2216%22%20rx%3D%222%22%2F%3E%3Crect%20x%3D%229%22%20y%3D%223%22%20width%3D%226%22%20height%3D%224%22%20rx%3D%221%22%2F%3E%3Cpath%20d%3D%22M12%2011v6m-3-3h6%22%2F%3E%3C%2Fsvg%3E")}
+  html body.mg-main-dashboard.mg-main-dashboard:not(.mobile-create-expanded):not(.desktop-create-expanded):not(.dispatch-map-expanded) > main.container > .stats > #cardReadyDispatch{--mg-home-accent:#dce6ef;--mg-home-surface:#1b222b;--dash-icon:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%221.9%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Ccircle%20cx%3D%2212%22%20cy%3D%2212%22%20r%3D%229%22%2F%3E%3Cpath%20d%3D%22m8%2012%203%203%205-6%22%2F%3E%3C%2Fsvg%3E")}
+  html body.mg-main-dashboard.mg-main-dashboard:not(.mobile-create-expanded):not(.desktop-create-expanded):not(.dispatch-map-expanded) > main.container > .stats > #cardLiveJobs{--mg-home-accent:#38bdf8;--mg-home-surface:#142b39;--dash-icon:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%221.9%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Ccircle%20cx%3D%2212%22%20cy%3D%2212%22%20r%3D%222%22%2F%3E%3Cpath%20d%3D%22M7%207a7%207%200%200%200%200%2010M17%207a7%207%200%200%201%200%2010M4%204a11%2011%200%200%200%200%2016M20%204a11%2011%200%200%201%200%2016%22%2F%3E%3C%2Fsvg%3E")}
+  html body.mg-main-dashboard.mg-main-dashboard:not(.mobile-create-expanded):not(.desktop-create-expanded):not(.dispatch-map-expanded) > main.container > .stats > :is(#cardPendingPayment,#cardReadyDispatch,#cardLiveJobs)::before{content:""!important;display:block!important;grid-column:1!important;grid-row:1!important;align-self:center!important;justify-self:center!important;width:16px!important;height:16px!important;margin:0!important;background:var(--mg-home-accent)!important;box-shadow:none!important;-webkit-mask:var(--dash-icon) center/contain no-repeat!important;mask:var(--dash-icon) center/contain no-repeat!important}
+  html body.mg-main-dashboard.mg-main-dashboard:not(.mobile-create-expanded):not(.desktop-create-expanded):not(.dispatch-map-expanded) > main.container > .stats > :is(#cardPendingPayment,#cardReadyDispatch,#cardLiveJobs)::after{content:none!important;display:none!important}
+  html body.mg-main-dashboard.mg-main-dashboard:not(.mobile-create-expanded):not(.desktop-create-expanded):not(.dispatch-map-expanded) > main.container > .stats > :is(#cardPendingPayment,#cardReadyDispatch,#cardLiveJobs) .stat-label{grid-column:2!important;grid-row:1!important;justify-self:start!important;align-self:center!important;min-width:0!important;max-width:none!important;margin:0!important;font-size:clamp(10px,3.1vw,14px)!important;font-weight:650!important;line-height:1.15!important;white-space:normal!important;overflow-wrap:normal!important;text-transform:none!important;letter-spacing:normal!important;text-align:left!important;color:#f5faff!important;-webkit-text-fill-color:currentColor!important;text-shadow:none!important}
+  html body.mg-main-dashboard.mg-main-dashboard:not(.mobile-create-expanded):not(.desktop-create-expanded):not(.dispatch-map-expanded) > main.container > .stats > :is(#cardPendingPayment,#cardReadyDispatch,#cardLiveJobs) .stat-label .mg-home-short-label{font:inherit!important;color:inherit!important;-webkit-text-fill-color:currentColor!important}
+  html body.mg-main-dashboard.mg-main-dashboard:not(.mobile-create-expanded):not(.desktop-create-expanded):not(.dispatch-map-expanded) > main.container > .stats > :is(#cardPendingPayment,#cardReadyDispatch,#cardLiveJobs) .stat-number{grid-column:3!important;grid-row:1!important;align-self:center!important;justify-self:end!important;min-width:0!important;margin:0!important;padding:0 0 0 5px!important;border-left:1px solid rgba(190,210,230,.25)!important;font-size:clamp(17px,5.4vw,23px)!important;line-height:1!important;font-weight:800!important;color:#f5faff!important;-webkit-text-fill-color:currentColor!important;font-variant-numeric:tabular-nums;white-space:nowrap!important;text-shadow:none!important}
+  html body.mg-main-dashboard.mg-main-dashboard:not(.mobile-create-expanded):not(.desktop-create-expanded):not(.dispatch-map-expanded) > main.container > .stats > :is(#cardPendingPayment,#cardReadyDispatch,#cardLiveJobs):focus-visible{outline:2px solid var(--mg-home-accent)!important;outline-offset:2px!important}
+  html body.mg-main-dashboard.mg-main-dashboard:is(.mobile-create-expanded,.desktop-create-expanded,.dispatch-map-expanded) > main.container > .stats{display:none!important}
+  html body.mg-main-dashboard.mg-main-dashboard:not(.mobile-create-expanded):not(.desktop-create-expanded):not(.dispatch-map-expanded) > main.container > #pickupMapSection{flex:1 1 0!important;min-height:0!important;max-height:none!important;height:auto!important}
+}
+@media screen and (max-width:350px){
+  html body.mg-main-dashboard.mg-main-dashboard:not(.mobile-create-expanded):not(.desktop-create-expanded):not(.dispatch-map-expanded) > main.container > .stats > :is(#cardPendingPayment,#cardReadyDispatch,#cardLiveJobs){grid-template-columns:minmax(0,1fr) auto!important;gap:4px!important;padding:6px!important}
+  html body.mg-main-dashboard.mg-main-dashboard:not(.mobile-create-expanded):not(.desktop-create-expanded):not(.dispatch-map-expanded) > main.container > .stats > :is(#cardPendingPayment,#cardReadyDispatch,#cardLiveJobs)::before{display:none!important}
+  html body.mg-main-dashboard.mg-main-dashboard:not(.mobile-create-expanded):not(.desktop-create-expanded):not(.dispatch-map-expanded) > main.container > .stats > :is(#cardPendingPayment,#cardReadyDispatch,#cardLiveJobs) .stat-label{grid-column:1!important}
+  html body.mg-main-dashboard.mg-main-dashboard:not(.mobile-create-expanded):not(.desktop-create-expanded):not(.dispatch-map-expanded) > main.container > .stats > :is(#cardPendingPayment,#cardReadyDispatch,#cardLiveJobs) .stat-number{grid-column:2!important}
+}
+@media screen and (max-width:720px) and (max-height:540px){
+  html body.mg-main-dashboard.mg-main-dashboard:not(.mobile-create-expanded):not(.desktop-create-expanded):not(.dispatch-map-expanded) > main.container{gap:6px!important}
+  html body.mg-main-dashboard.mg-main-dashboard:not(.mobile-create-expanded):not(.desktop-create-expanded):not(.dispatch-map-expanded) > main.container > .stats{margin:0!important;gap:5px!important}
+  html body.mg-main-dashboard.mg-main-dashboard:not(.mobile-create-expanded):not(.desktop-create-expanded):not(.dispatch-map-expanded) > main.container > .stats > :is(#cardPendingPayment,#cardReadyDispatch,#cardLiveJobs){min-height:38px!important;padding-top:4px!important;padding-bottom:4px!important}
 }
 </style>
 </body>
