@@ -34,6 +34,6 @@
   window.MG_CONFIG = Object.freeze({portalName:"MG Express Portal",companyName:"MG Express",portalBaseUrl:"https://portal.migenteexpress.com",supabaseUrl:SUPABASE_URL,geoapifyApiKey:String(window.MG_GEOAPIFY_API_KEY||"").trim()});
   function load(src){const s=document.createElement("script");s.src=src;s.defer=true;document.head.appendChild(s)}
   if (/(^|\/)request\.html$/.test(window.location.pathname)) load("assets/js/customer-autofill.js");
-  if (/(^|\/)customer\.html$/.test(window.location.pathname)) load("assets/js/customer-directory-panel.js");
+  if (/(^|\/)customer\.html$/.test(window.location.pathname)) load("assets/js/customer-directory-panel.js?v=20261212-directory-dedup-v1");
   console.log("[MG Config] Geoapify configured:", Boolean(window.MG_CONFIG?.geoapifyApiKey));
 })();
