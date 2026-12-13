@@ -318,5 +318,65 @@ body.mg-vice-operations .stats>.stat>strong{order:2!important;color:#fff!importa
     })();
   </script>
   <script src="/dispatch-menu.js?v=20261129-command-center-menu-v1"></script>
+<style id="mg-desktop-team-graphite">
+@media screen and (min-width:721px){
+html.mg-first-paint{background:#101113!important}
+html body.mg-vice-operations.mg-vice-operations.mg-vice-operations{background:#101113!important;background-image:none!important;color:#f5faff!important;color-scheme:dark}
+html body.mg-vice-operations.mg-vice-operations.mg-vice-operations > main#app.container{width:min(1440px,100%)!important;max-width:1440px!important;margin:0 auto!important;padding:26px clamp(16px,2vw,28px) 28px!important}
+html body.mg-vice-operations.mg-vice-operations.mg-vice-operations > main#app.container > .heading{margin:0 0 18px!important;padding-right:54px!important;align-items:center!important}
+html body.mg-vice-operations.mg-vice-operations.mg-vice-operations > main#app.container .eyebrow{font-size:11px!important;color:#38bdf8!important;-webkit-text-fill-color:currentColor!important;letter-spacing:.09em!important}
+html body.mg-vice-operations.mg-vice-operations.mg-vice-operations > main#app.container h1{font-size:clamp(26px,2.7vw,34px)!important;line-height:1.2!important;color:#f5faff!important;-webkit-text-fill-color:currentColor!important;text-shadow:none!important}
+html body.mg-vice-operations.mg-vice-operations.mg-vice-operations > main#app.container h2{font-size:20px!important;line-height:1.3!important;color:#f5faff!important;-webkit-text-fill-color:currentColor!important;margin:0 0 5px!important}
+html body.mg-vice-operations.mg-vice-operations.mg-vice-operations > main#app.container .sub{color:#b8c7d8!important;-webkit-text-fill-color:currentColor!important;font-size:13px!important;line-height:1.45!important;margin:5px 0 10px!important}
+html body.mg-vice-operations.mg-vice-operations.mg-vice-operations > main#app.container > .panel{padding:16px!important;margin:0 0 14px!important;background:#161b23!important;background-image:none!important;border:1px solid #293c50!important;border-radius:12px!important;box-shadow:none!important;backdrop-filter:none!important}
+html body.mg-vice-operations.mg-vice-operations.mg-vice-operations > main#app.container > .panel:has(#teamList){background:transparent!important;border:0!important;padding:0!important}
+html body.mg-vice-operations.mg-vice-operations.mg-vice-operations > main#app.container #inviteForm{grid-template-columns:minmax(0,1.15fr) minmax(0,1.35fr) minmax(110px,.65fr) auto!important;gap:10px!important;align-items:end!important}
+html body.mg-vice-operations.mg-vice-operations.mg-vice-operations > main#app.container #inviteForm label{min-width:0!important;font-size:12px!important;letter-spacing:.035em!important;color:#b8c7d8!important;-webkit-text-fill-color:currentColor!important}
+html body.mg-vice-operations.mg-vice-operations.mg-vice-operations > main#app.container :is(input,select){box-sizing:border-box!important;width:100%!important;min-width:0!important;min-height:42px!important;padding:8px 11px!important;background:#111720!important;background-image:none!important;border:1px solid #345b7b!important;border-radius:8px!important;color:#f5faff!important;-webkit-text-fill-color:currentColor!important;font-size:14px!important;box-shadow:none!important}
+html body.mg-vice-operations.mg-vice-operations.mg-vice-operations > main#app.container button{min-height:36px!important;padding:7px 12px!important;border:1px solid #345b7b!important;border-radius:8px!important;background:#161b23!important;background-image:none!important;color:#dcebff!important;-webkit-text-fill-color:currentColor!important;font-size:13px!important;line-height:1.3!important;box-shadow:none!important;backdrop-filter:none!important}
+html body.mg-vice-operations.mg-vice-operations.mg-vice-operations > main#app.container :is(#inviteButton,#refreshButton){min-height:42px!important;color:#38bdf8!important;border-color:#38bdf8!important;background:rgba(56,189,248,.07)!important;white-space:nowrap!important}
+html body.mg-vice-operations.mg-vice-operations.mg-vice-operations > main#app.container .role-note{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:8px!important;margin:12px 0 0!important;padding:0!important;background:transparent!important;background-image:none!important;border:0!important;box-shadow:none!important}
+html body.mg-vice-operations.mg-vice-operations.mg-vice-operations > main#app.container .role-note > div{min-width:0!important;padding:10px 12px!important;background:#111720!important;background-image:none!important;border:1px solid #293c50!important;border-radius:9px!important;color:#b8c7d8!important;-webkit-text-fill-color:currentColor!important;font-size:12px!important;line-height:1.45!important;overflow-wrap:anywhere!important;box-shadow:none!important}
+html body.mg-vice-operations.mg-vice-operations.mg-vice-operations > main#app.container .role-note > div > strong{display:block!important;color:#38bdf8!important;-webkit-text-fill-color:currentColor!important;font-size:13px!important;margin:0 0 4px!important}
+html body.mg-vice-operations.mg-vice-operations.mg-vice-operations > main#app.container > .stats{grid-template-columns:repeat(4,minmax(0,1fr))!important;gap:12px!important;margin:0 0 18px!important}
+html body.mg-vice-operations.mg-vice-operations.mg-vice-operations > main#app.container > .stats > .stat{--team-accent:#38bdf8;min-height:80px!important;height:auto!important;flex-direction:row!important;justify-content:space-between!important;gap:10px!important;padding:12px 16px!important;background:#161b23!important;background-image:none!important;border:1px solid #345b7b!important;border-radius:11px!important;box-shadow:none!important;text-align:left!important}
+html body.mg-vice-operations.mg-vice-operations.mg-vice-operations > main#app.container > .stats > .stat:nth-child(2){--team-accent:#6ee7a2;border-color:#4f9c78!important}
+html body.mg-vice-operations.mg-vice-operations.mg-vice-operations > main#app.container > .stats > .stat:nth-child(3){--team-accent:#ffb35c;border-color:#ad7840!important}
+html body.mg-vice-operations.mg-vice-operations.mg-vice-operations > main#app.container > .stats > .stat:nth-child(4){--team-accent:#ff5c6c;border-color:#a85c69!important}
+html body.mg-vice-operations.mg-vice-operations.mg-vice-operations > main#app.container > .stats > .stat > span{font-size:13px!important;color:#b8c7d8!important;-webkit-text-fill-color:currentColor!important;line-height:1.3!important;text-align:left!important}
+html body.mg-vice-operations.mg-vice-operations.mg-vice-operations > main#app.container > .stats > .stat > strong{font-size:32px!important;line-height:1.1!important;color:var(--team-accent)!important;-webkit-text-fill-color:currentColor!important}
+html body.mg-vice-operations.mg-vice-operations.mg-vice-operations > main#app.container #teamList{display:grid!important;gap:8px!important;padding:0!important;background:transparent!important;background-image:none!important;border:0!important;box-shadow:none!important}
+html body.mg-vice-operations.mg-vice-operations.mg-vice-operations > main#app.container #teamList .member{display:grid!important;grid-template-columns:minmax(0,1.5fr) minmax(75px,.45fr) minmax(110px,.7fr) minmax(0,1.7fr)!important;gap:12px!important;align-items:center!important;min-height:86px!important;padding:12px 15px!important;background:#161b23!important;background-image:none!important;border:1px solid #34536b!important;border-radius:10px!important;box-shadow:none!important}
+html body.mg-vice-operations.mg-vice-operations.mg-vice-operations > main#app.container .member > div{min-width:0!important}
+html body.mg-vice-operations.mg-vice-operations.mg-vice-operations > main#app.container .member-name{font-size:17px!important;font-weight:800!important;line-height:1.3!important;color:#f5faff!important;-webkit-text-fill-color:currentColor!important;overflow-wrap:anywhere!important}
+html body.mg-vice-operations.mg-vice-operations.mg-vice-operations > main#app.container :is(.member-email,.member-meta){font-size:12px!important;line-height:1.4!important;color:#b8c7d8!important;-webkit-text-fill-color:currentColor!important;overflow-wrap:anywhere!important}
+html body.mg-vice-operations.mg-vice-operations.mg-vice-operations > main#app.container .member .badge{--badge-accent:#6ee7a2;display:inline-flex!important;align-items:center!important;width:max-content!important;max-width:100%!important;padding:5px 9px!important;line-height:1.25!important;font-size:12px!important;color:var(--badge-accent)!important;-webkit-text-fill-color:currentColor!important;background:transparent!important;background-image:none!important;border:1px solid var(--badge-accent)!important;box-shadow:none!important;white-space:normal!important}
+html body.mg-vice-operations.mg-vice-operations.mg-vice-operations > main#app.container .member .badge.invited{--badge-accent:#ffb35c}
+html body.mg-vice-operations.mg-vice-operations.mg-vice-operations > main#app.container .member .badge.disabled{--badge-accent:#ff5c6c}
+html body.mg-vice-operations.mg-vice-operations.mg-vice-operations > main#app.container .member .member-role{background:transparent!important;background-image:none!important;border:0!important;box-shadow:none!important}
+html body.mg-vice-operations.mg-vice-operations.mg-vice-operations > main#app.container .member .role-select{min-height:38px!important;font-size:13px!important;border-radius:8px!important}
+html body.mg-vice-operations.mg-vice-operations.mg-vice-operations > main#app.container .member .actions{grid-column:auto!important;gap:6px!important;justify-content:flex-end!important}
+html body.mg-vice-operations.mg-vice-operations.mg-vice-operations > main#app.container .member .actions button{min-height:35px!important;padding:7px 10px!important;font-size:12px!important;white-space:nowrap!important}
+html body.mg-vice-operations.mg-vice-operations.mg-vice-operations > main#app.container .member :is(.resend,.enable){color:#38bdf8!important;border-color:#345b7b!important}
+html body.mg-vice-operations.mg-vice-operations.mg-vice-operations > main#app.container .member .disable{color:#ff9ba9!important;border-color:#76505a!important;background:rgba(255,92,108,.06)!important}
+html body.mg-vice-operations.mg-vice-operations.mg-vice-operations > main#app.container .notice.success{background:#12291f!important;color:#6ee7a2!important;border:1px solid #4f9c78!important}
+html body.mg-vice-operations.mg-vice-operations.mg-vice-operations > main#app.container .notice.error{background:#29191e!important;color:#ff9ba9!important;border:1px solid #a85c69!important}
+html body.mg-vice-operations.mg-vice-operations.mg-vice-operations > main#app.container .empty{background:#161b23!important;border:1px dashed #345b7b!important;border-radius:10px!important;color:#b8c7d8!important}
+html body.mg-vice-operations.mg-vice-operations.mg-vice-operations #denied{background:#161b23!important;background-image:none!important;border-color:#345b7b!important;color:#f5faff!important;box-shadow:none!important}
+html body.mg-vice-operations.mg-vice-operations.mg-vice-operations #denied .sub{color:#b8c7d8!important}
+html body.mg-vice-operations.mg-vice-operations.mg-vice-operations #denied a{background:#142b39!important;background-image:none!important;color:#38bdf8!important;border:1px solid #345b7b!important}
+html body.mg-vice-operations.mg-vice-operations.mg-vice-operations > main#app.container button:hover:not(:disabled){background:#192a38!important;border-color:#38bdf8!important}
+html body.mg-vice-operations.mg-vice-operations.mg-vice-operations > main#app.container .disable:hover:not(:disabled){background:#302028!important;border-color:#ff5c6c!important}
+html body.mg-vice-operations.mg-vice-operations.mg-vice-operations > main#app.container :is(button,input,select):focus-visible{outline:2px solid #38bdf8!important;outline-offset:2px!important;box-shadow:none!important}
+}
+@media screen and (min-width:721px) and (max-width:1000px){
+html body.mg-vice-operations.mg-vice-operations.mg-vice-operations > main#app.container #inviteForm{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+html body.mg-vice-operations.mg-vice-operations.mg-vice-operations > main#app.container #teamList .member{grid-template-columns:minmax(0,1.4fr) minmax(75px,.45fr) minmax(110px,.7fr)!important}
+html body.mg-vice-operations.mg-vice-operations.mg-vice-operations > main#app.container .member .actions{grid-column:1/-1!important;justify-content:flex-start!important}
+html body.mg-vice-operations.mg-vice-operations.mg-vice-operations > main#app.container > .stats > .stat{padding:10px!important;gap:6px!important}
+html body.mg-vice-operations.mg-vice-operations.mg-vice-operations > main#app.container > .stats > .stat > span{font-size:11px!important}
+html body.mg-vice-operations.mg-vice-operations.mg-vice-operations > main#app.container > .stats > .stat > strong{font-size:26px!important}
+}
+</style>
 </body>
 </html>
