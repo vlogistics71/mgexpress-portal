@@ -748,10 +748,10 @@ body.mg-vice-customer .stats .stat-label{order:1!important;color:rgba(255,255,25
     </section>
   </div>
 
-  <script src="/assets/js/config.js"></script>
+  <script src="/assets/js/config.js?v=20261212-directory-dedup-v1"></script>
   <script src="/assets/js/auth.js"></script>
   <script src="/dispatch-menu.js?v=20261129-command-center-menu-v1"></script>
-  <script src="/assets/js/customers.js"></script>
+  <script src="/assets/js/customers.js?v=20261212-directory-dedup-v1"></script>
 <style id="mg-desktop-customer-graphite">
 @media screen and (min-width:721px){
 html body.mg-vice-customer.mg-vice-customer.mg-vice-customer{background:#101113!important;background-image:none!important;color:#f5faff!important;color-scheme:dark}
@@ -822,6 +822,13 @@ html body.mg-vice-customer.mg-vice-customer.mg-vice-customer > main.container .c
 html body.mg-vice-customer.mg-vice-customer.mg-vice-customer > main.container .customer-status{grid-column:1/-1!important}
 html body.mg-vice-customer.mg-vice-customer.mg-vice-customer > main.container .saved-customer-row{grid-template-columns:minmax(0,1fr)!important}
 html body.mg-vice-customer.mg-vice-customer.mg-vice-customer > main.container .saved-customer-row .saved-customer-actions{grid-column:1;grid-row:3;justify-content:flex-start!important}
+}
+</style>
+<style id="mg-desktop-customer-directory-links">
+@media screen and (min-width:721px){
+html body.mg-vice-customer.mg-vice-customer.mg-vice-customer > main.container .saved-customer-record-link{color:#f5faff!important;-webkit-text-fill-color:currentColor!important;text-decoration:none!important;font-weight:800!important;overflow-wrap:anywhere}
+html body.mg-vice-customer.mg-vice-customer.mg-vice-customer > main.container .saved-customer-record-link:hover{color:#38bdf8!important;text-decoration:underline!important}
+html body.mg-vice-customer.mg-vice-customer.mg-vice-customer > main.container .saved-customer-record-link:focus-visible{outline:2px solid #38bdf8!important;outline-offset:3px;border-radius:3px}
 }
 </style>
 </body>
