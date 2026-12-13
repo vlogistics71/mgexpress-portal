@@ -2717,6 +2717,10 @@
         returnCoordinates: null,
         requestToken: 0,
         controller: null,
+        timer: null,
+        completedKey: "",
+        pendingKey: "",
+        pending: null,
         userOverridden: false,
         applyingAutoValue: false,
         lastCalculatedMiles: null,
@@ -3170,7 +3174,11 @@
       state.mileageRouting.pickupCoordinates = null;
       state.mileageRouting.deliveryCoordinates = null;
       state.mileageRouting.returnCoordinates = null;
-      state.mileageRouting.requestToken = 0;
+      ++state.mileageRouting.requestToken;
+      window.clearTimeout(state.mileageRouting.timer);
+      state.mileageRouting.completedKey = "";
+      state.mileageRouting.pendingKey = "";
+      state.mileageRouting.pending = null;
       state.mileageRouting.userOverridden = false;
       state.mileageRouting.lastCalculatedMiles = null;
       state.mileageRouting.lastCalculatedTimeSeconds = null;
@@ -3540,99 +3548,135 @@
       }
 
       const unitsToken = distanceUnits.toLowerCase();
-      if (unitsToken && unitsToken !== "mile" && unitsToken !== "miles" && unitsToken !== "mi") {
-        console.warn("[MG Mileage] Unexpected routing distance unit:", distanceUnits);
-      }
-
+      const miles = ["meters","meter","m"].includes(unitsToken) ? distance / 1609.344 : ["kilometers","kilometer","km"].includes(unitsToken) ? distance / 1.609344 : distance;
+      if (unitsToken && !["mile","miles","mi","meters","meter","m","kilometers","kilometer","km"].includes(unitsToken)) throw new Error("Unexpected mileage units. Enter miles manually.");
       return {
-        miles: Math.round(distance * 10) / 10,
+        miles: Math.round(miles * 10) / 10,
         distanceUnits,
         timeSeconds: Number.isFinite(timeSeconds) && timeSeconds >= 0 ? timeSeconds : null
       };
     }
 
-    async function calculateDrivingMileageIfReady() {
+    function typedRouteAddress(key) {
+      const field = state.addressAutocomplete.fields.find(item => item.key === key);
+      if (!field) return null;
+      const street = String(field.input.value || "").trim();
+      const city = String(field.cityInput?.value || "").trim();
+      const zip = String(field.zipInput?.value || "").trim();
+      if (!/^\d+[a-z]?\s+\S/i.test(street) || (!city && !/^\d{5}(?:-\d{4})?$/.test(zip))) return null;
+      return {key, street, city, zip, signature: [street,city,zip].join("|").toLowerCase()};
+    }
+
+    function canonicalRouteStreet(value) {
+      const aliases = {street:"st",avenue:"ave",road:"rd",drive:"dr",boulevard:"blvd",lane:"ln",court:"ct",place:"pl",parkway:"pkwy",circle:"cir",terrace:"ter",way:"way",north:"n",south:"s",east:"e",west:"w",highway:"hwy",trail:"trl"};
+      return String(value || "").toLowerCase().replace(/[.,]/g," ").trim().split(/\s+/).map(word=>aliases[word] || word).join(" ");
+    }
+
+    function exactTypedAddressMatch(result, address) {
+      if (!isColoradoGeoapifyResult(result)) return false;
+      if (result.result_type !== "building" && result.result_type !== "amenity") return false;
+      const coordinates = extractGeoapifyCoordinates(result);
+      if (!Number.isFinite(coordinates.lat) || !Number.isFinite(coordinates.lon) || !isWithinColoradoRect(result)) return false;
+      const fullStreet = [result.housenumber,result.street].filter(Boolean).join(" ");
+      if (canonicalRouteStreet(fullStreet) !== canonicalRouteStreet(address.street)) return false;
+      if (address.zip && String(result.postcode || "").slice(0,5) !== address.zip.slice(0,5)) return false;
+      if (!address.zip && address.city && canonicalRouteStreet(resolveGeoapifyCity(result)) !== canonicalRouteStreet(address.city)) return false;
+      return ["full_match","match_by_building"].includes(result.rank?.match_type);
+    }
+
+    async function resolveTypedRouteAddress(address, signal) {
+      const params = new URLSearchParams({
+        text: [address.street,address.city,"CO",address.zip,"USA"].filter(Boolean).join(", "),
+        format:"json",limit:"6",lang:"en",filter:GEOAPIFY_AUTOCOMPLETE_CONFIG.filter,
+        apiKey:GEOAPIFY_AUTOCOMPLETE_CONFIG.apiKey
+      });
+      const response = await fetch("https://api.geoapify.com/v1/geocode/search?" + params, {signal});
+      if (!response.ok) throw new Error("Address lookup unavailable. Try again or enter miles manually.");
+      const payload = await response.json();
+      const matches = (payload.results || []).filter(result=>exactTypedAddressMatch(result,address));
+      if (!matches.length) throw new Error("Check " + address.key + " address or select an address suggestion.");
+      const first = extractGeoapifyCoordinates(matches[0]);
+      if (matches.some(result=>{const c=extractGeoapifyCoordinates(result);return Math.abs(c.lat-first.lat)>.001 || Math.abs(c.lon-first.lon)>.001;})) throw new Error("Multiple " + address.key + " address matches. Select the correct suggestion.");
+      return first;
+    }
+
+    function queueTypedMileage() {
+      window.clearTimeout(state.mileageRouting.timer);
+      if (state.creatingTestJob || state.submitting || !document.body.classList.contains("mobile-create-expanded")) return;
+      state.mileageRouting.timer = window.setTimeout(()=>calculateDrivingMileageIfReady(),650);
+    }
+
+    async function calculateDrivingMileageIfReady(options = {}) {
+      const routeState = state.mileageRouting;
+      window.clearTimeout(routeState.timer);
+      if (state.creatingTestJob || state.submitting || routeState.userOverridden) return;
+      const pickup = typedRouteAddress("pickup"), delivery = typedRouteAddress("delivery");
+      if (!pickup || !delivery) {
+        if (options.explicit) setMileageStatus("Enter both street addresses and their city or ZIP.", "error");
+        return;
+      }
       if (!GEOAPIFY_AUTOCOMPLETE_CONFIG.apiKey) {
+        setMileageStatus("Mileage service unavailable. Enter miles manually.", "error");
         return;
       }
-
-      if (!hasPickupDeliveryCoordinates()) {
-        clearMileageRoutingController();
-        return;
-      }
-
-      const pickupCoordinates = state.mileageRouting.pickupCoordinates;
-      const deliveryCoordinates = state.mileageRouting.deliveryCoordinates;
-
+      const key = pickup.signature + "||" + delivery.signature;
+      if (routeState.completedKey === key && Number(elements.estimatedMiles.value)>0) return;
+      if (routeState.pendingKey === key && routeState.pending) return routeState.pending;
       clearMileageRoutingController();
-
-      const token = ++state.mileageRouting.requestToken;
+      const token = ++routeState.requestToken;
       const controller = new AbortController();
-      state.mileageRouting.controller = controller;
+      routeState.controller = controller;
+      routeState.pendingKey = key;
       setMileageStatus("Calculating mileage...");
-      if (desktopAutoPricingActive() && !state.mileageRouting.userOverridden) {
-        elements.estimatedMiles.value = "";
-        clearDesktopGeneratedPricing("Calculating route mileage…");
-      }
-
-      try {
-        const route = await fetchGeoapifyDrivingRoute(
-          pickupCoordinates,
-          deliveryCoordinates,
-          controller.signal
-        );
-
-        if (token !== state.mileageRouting.requestToken) {
-          return;
-        }
-
-        state.mileageRouting.lastCalculatedMiles = route.miles;
-        state.mileageRouting.lastCalculatedTimeSeconds = route.timeSeconds;
-
-        if (!state.mileageRouting.userOverridden) {
+      const isCurrent = ()=>token === routeState.requestToken && !controller.signal.aborted &&
+        typedRouteAddress("pickup")?.signature === pickup.signature &&
+        typedRouteAddress("delivery")?.signature === delivery.signature && !routeState.userOverridden;
+      const work = (async ()=>{
+        try {
+          const coords = await Promise.all([pickup,delivery].map(address=>
+            getMileageCoordinatesByKey(address.key) || resolveTypedRouteAddress(address,controller.signal)));
+          if (!isCurrent()) return;
+          setMileageCoordinatesByKey("pickup",coords[0]);
+          setMileageCoordinatesByKey("delivery",coords[1]);
+          const route = await fetchGeoapifyDrivingRoute(coords[0],coords[1],controller.signal);
+          if (!isCurrent()) return;
+          if (!(route.miles > 0)) throw new Error("No positive driving distance found. Verify the addresses or enter miles.");
+          routeState.lastCalculatedMiles = route.miles;
+          routeState.lastCalculatedTimeSeconds = route.timeSeconds;
+          routeState.completedKey = key;
           applyAutoMileageValue(route.miles);
+          setMileageStatus("");
+        } catch (error) {
+          if (isCurrent() && error?.name !== "AbortError") setMileageStatus(error.message || "Unable to calculate mileage. Enter miles manually.", "error");
+        } finally {
+          if (token === routeState.requestToken) {
+            routeState.pending = null;
+            routeState.pendingKey = "";
+            routeState.controller = null;
+          }
         }
-
-        setMileageStatus("");
-      } catch (error) {
-        if (error?.name === "AbortError") {
-          return;
-        }
-
-        console.error("[MG Mileage] Routing API error", {
-          status: error?.status,
-          statusText: error?.statusText,
-          responseBody: error?.responseBody || "",
-          message: error?.message || String(error)
-        });
-
-        if (token === state.mileageRouting.requestToken) {
-          setMileageStatus("Unable to calculate mileage. Enter miles manually.", "error");
-        }
-      }
+      })();
+      routeState.pending = work;
+      return work;
     }
 
     function handleAddressFieldEdited(field) {
-      if (!field?.key) {
-        return;
-      }
-
-      const hadCoordinates = Boolean(getMileageCoordinatesByKey(field.key));
-      if (!hadCoordinates) {
-        return;
-      }
-
+      if (!field?.key) return;
       setMileageCoordinatesByKey(field.key, null);
-
-      if (field.key === "pickup" || field.key === "delivery") {
-        state.mileageRouting.userOverridden = false;
-        clearMileageRoutingController();
-        setMileageStatus("");
-        if (desktopAutoPricingActive()) {
-          elements.estimatedMiles.value = "";
-          clearDesktopGeneratedPricing("Route changed. Select the addresses or enter new driving miles.");
-        }
-      }
+      if (field.key !== "pickup" && field.key !== "delivery") return;
+      const routeState = state.mileageRouting;
+      routeState.userOverridden = false;
+      routeState.completedKey = "";
+      ++routeState.requestToken;
+      clearMileageRoutingController();
+      routeState.pending = null;
+      routeState.pendingKey = "";
+      routeState.lastCalculatedMiles = null;
+      routeState.lastCalculatedTimeSeconds = null;
+      elements.estimatedMiles.value = "";
+      setMileageStatus("");
+      if (desktopAutoPricingActive()) clearDesktopGeneratedPricing();
+      queueTypedMileage();
     }
 
     function queueGeoapifySearch(field) {
@@ -3681,6 +3725,11 @@
         queueGeoapifySearch(field);
       });
 
+      for (const input of [field.cityInput,field.zipInput]) {
+        input?.addEventListener("input", () => handleAddressFieldEdited(field));
+        input?.addEventListener("change", () => queueTypedMileage());
+      }
+      field.input.addEventListener("change", queueTypedMileage);
       field.input.addEventListener("focus", () => {
         if (String(field.input.value || "").trim().length >= GEOAPIFY_AUTOCOMPLETE_CONFIG.minChars) {
           queueGeoapifySearch(field);
@@ -3691,6 +3740,7 @@
         window.setTimeout(() => {
           hideAddressSuggestions(field);
         }, 140);
+        queueTypedMileage();
       });
 
       suggestionsHost.addEventListener("mousedown", event => {
@@ -4500,7 +4550,8 @@
       }
 
       closeAllAddressSuggestions();
-      clearMileageRoutingState({ clearInput: false });
+      clearMileageRoutingState({ clearInput: true });
+      queueTypedMileage();
     }
 
     function applyRecurringCustomerAutofill(autofill) {
@@ -5477,7 +5528,14 @@
           return;
         }
 
-        state.mileageRouting.userOverridden = true;
+        state.mileageRouting.userOverridden = String(elements.estimatedMiles.value).trim() !== "";
+        clearMileageRoutingController();
+        ++state.mileageRouting.requestToken;
+        state.mileageRouting.pending = null;
+        state.mileageRouting.pendingKey = "";
+        state.mileageRouting.completedKey = "";
+        setMileageStatus("");
+        if (!state.mileageRouting.userOverridden) queueTypedMileage();
       });
     }
 
@@ -5490,17 +5548,19 @@
       const id = event.target.id;
       if (id === "approved_price") { desktopManualPrice = true; updatePayFromApprovedPrice(); return; }
       if (id === "pricing_driver_pay") { desktopManualPay = true; updatePricingMargin(); notifyJobPriceUpdated(); return; }
-      if (["pickup_city","pickup_zip","delivery_city","delivery_zip"].includes(id)) {
-        const key = id.startsWith("pickup") ? "pickup" : "delivery";
-        const field = state.addressAutocomplete.fields.find(item => item.key === key);
-        if (field) handleAddressFieldEdited(field);
-      }
       if (automaticPricingFields.has(id)) updateDesktopAutomaticPricing();
     }
     elements.createJobForm.addEventListener("input",handleDesktopPriceInput);
     elements.createJobForm.addEventListener("change",handleDesktopPriceInput);
-    elements.calculateJobPrice?.addEventListener("click", () => {
+    elements.createJobForm.addEventListener("change", event => {
+      if (["pickup_address","pickup_city","pickup_zip","delivery_address","delivery_city","delivery_zip"].includes(event.target.id)) queueTypedMileage();
+    });
+    document.addEventListener("click", event => {
+      if (event.target.closest(".mg-wizard-next") && !event.defaultPrevented) calculateDrivingMileageIfReady();
+    });
+    elements.calculateJobPrice?.addEventListener("click", async () => {
       try {
+        if (!(Number(elements.estimatedMiles.value)>0) || state.mileageRouting.pending) await calculateDrivingMileageIfReady({explicit:true});
         calculateRecommendedJobPrice({ automatic: true });
       } catch (error) {
         setPricingStatus(error.message || "Unable to calculate the price.", "error");
