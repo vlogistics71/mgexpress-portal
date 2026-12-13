@@ -20,12 +20,7 @@
   const servicePanel = panels[3];
   const serviceTitle = servicePanel.querySelector("h3");
 
-  const steps = [
-    [panels[0]],
-    [panels[1], panels[2]],
-    [panels[3]],
-    [panels[4]]
-  ];
+  const steps = [[panels[0], panels[1], panels[2]], [panels[3], panels[4]]];
 
   const accordionIcons = {
     Customer: '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="8" r="3"></circle><path d="M5 20c.5-3.6 2.9-5.5 7-5.5s6.5 1.9 7 5.5"></path></svg>',
@@ -72,13 +67,13 @@
     });
   });
 
-  const names = ["Customer", "Pickup & Delivery", "Service & Package", "Pricing"];
+  const names = ["Customer & Route", "Package & Pricing"];
   const progress = document.createElement("div");
   progress.className = "mg-wizard-progress";
   progress.setAttribute("aria-live", "polite");
   progress.innerHTML =
-    '<div class="mg-wizard-progress-header"><strong id="mgWizardStepName">Customer</strong>' +
-    '<span id="mgWizardStepCount">Step 1 of 4</span></div>' +
+    '<div class="mg-wizard-progress-header"><strong id="mgWizardStepName">Customer &amp; Route</strong>' +
+    '<span id="mgWizardStepCount">Step 1 of 2</span></div>' +
     '<div class="mg-wizard-bars" aria-hidden="true">' + names.map(() => "<i></i>").join("") + "</div>" +
     '<nav class="mg-wizard-tabs" aria-label="Job form sections">' +
     names.map((name, index) =>
@@ -93,7 +88,7 @@
   footer.setAttribute("aria-label", "Create job controls");
   footer.innerHTML =
     '<button type="button" class="mg-wizard-back" aria-label="Back to previous section">← Back</button>' +
-    '<button type="button" class="mg-wizard-next">Next: Pickup &amp; Delivery</button>' +
+    '<button type="button" class="mg-wizard-next">Next: Package &amp; Pricing</button>' +
     '<div class="mg-wizard-submit-slot" hidden></div>';
   body.appendChild(footer);
 
@@ -104,7 +99,7 @@
   const countNode = progress.querySelector("#mgWizardStepCount");
   const bars = Array.from(progress.querySelectorAll(".mg-wizard-bars i"));
   const tabs = Array.from(progress.querySelectorAll("[data-job-section]"));
-  const mobile = window.matchMedia("(max-width: 650px)");
+  const mobile = window.matchMedia("(max-width: 720px)");
   const desktopWorkstation = window.matchMedia("(min-width: 721px)");
   const tabIcons = [accordionIcons.Customer, accordionIcons.Pickup, accordionIcons.Service, accordionIcons["AI Pricing Assistant"]];
   tabs.forEach((tab,index) => {
@@ -158,6 +153,35 @@
     });
     return {fields,anchors,details,parent};
   }).filter(Boolean);
+  // Move existing schedule controls into Route on mobile only; restore their exact
+  // original positions on desktop. No duplicate fields or changes to form names.
+  const routeGrid = panels[2].querySelector(":scope > .form-grid");
+  const scheduleMoves = ["preferred_pickup_time","preferred_delivery_time","scheduled_date","scheduled_time"].map(id => {
+    const field = document.getElementById(id)?.closest(".field");
+    if (!field) return null;
+    const anchor = document.createComment("original schedule field");
+    field.before(anchor);
+    return {field,anchor};
+  }).filter(Boolean);
+  const sourceField = document.getElementById("request_source")?.closest(".field");
+  const sourceAnchor = document.createComment("original source field");
+  if (sourceField) sourceField.before(sourceAnchor);
+  const customerOptional = optionalGroups.find(group => group.fields.some(field => field.contains(document.getElementById("reference_number"))));
+  let mobileFieldsActive = false;
+  function syncMobileFields(active) {
+    if (mobileFieldsActive === active) return;
+    mobileFieldsActive = active;
+    scheduleMoves.forEach(({field,anchor}) => {
+      if (active && routeGrid) routeGrid.appendChild(field);
+      else anchor.after(field);
+    });
+    if (sourceField && customerOptional) {
+      if (active) customerOptional.details.prepend(sourceField);
+      else sourceAnchor.after(sourceField);
+      customerOptional.details.querySelector("summary").textContent = active ? "Additional information" : "Reference number (optional)";
+      if (active) customerOptional.details.prepend(customerOptional.details.querySelector("summary"));
+    }
+  }
   let singlePageActive = false;
   function syncOptionalGroups(active) {
     if (singlePageActive === active) return;
@@ -229,7 +253,9 @@
     const single = workstationMode();
     form.classList.toggle("mg-desktop-single-job", single);
     form.classList.remove("mg-desktop-address-step");
-    syncOptionalGroups(single);
+    if (!mobileMode()) syncMobileFields(false);
+    syncOptionalGroups(single || mobileMode());
+    if (mobileMode()) syncMobileFields(true);
     totals.hidden = !single;
     if (single) {
       panels.forEach(item => item.classList.add("mg-wizard-active"));
@@ -256,7 +282,8 @@
     }
 
     panels.forEach(item => item.classList.toggle("mg-wizard-active", steps[stepIndex].includes(item)));
-    if (serviceTitle) serviceTitle.textContent = stepIndex === 2 ? "Service & Package" : "Service";
+    if (serviceTitle) serviceTitle.textContent = stepIndex === 1 ? "Service & Package" : "Service";
+    if (mobileMode()) panels.forEach(panel => { panel.classList.add("mg-mobile-accordion-open"); panel.querySelector(".mg-mobile-accordion-toggle")?.setAttribute("aria-expanded","true"); });
     nameNode.textContent = names[stepIndex];
     countNode.textContent = mobileMode()
       ? "Step " + (stepIndex + 1) + " of " + steps.length
@@ -314,6 +341,7 @@
     if (!mobileMode() || workstationMode()) return;
     const invalid = firstInvalidInStep(stepIndex);
     if (invalid) {
+      revealInvalid(invalid);
       invalid.focus();
       invalid.reportValidity();
       return;
@@ -334,7 +362,7 @@
 
   form.addEventListener("submit", event => {
     if (workstationMode()) return;
-    if (workstationMode() && stepIndex < steps.length - 1) {
+    if (mobileMode() && stepIndex < steps.length - 1) {
       event.preventDefault();
       event.stopImmediatePropagation();
       goNext();
@@ -342,7 +370,7 @@
   }, true);
   form.addEventListener("keydown", event => {
     if (workstationMode()) return;
-    if (!workstationMode() || stepIndex === steps.length - 1 || event.key !== "Enter"
+    if (!mobileMode() || stepIndex === steps.length - 1 || event.key !== "Enter"
       || event.defaultPrevented || !event.target.matches("input:not([type=button]):not([type=submit]):not([type=search])") || event.isComposing) return;
     event.preventDefault();
     goNext();
@@ -354,8 +382,8 @@
       const invalid = firstInvalidInStep(i);
       if (invalid) {
         event.preventDefault();
-        if (workstationMode()) revealInvalid(invalid);
-        else showStep(i);
+        if (!workstationMode()) showStep(i);
+        revealInvalid(invalid);
         invalid.focus();
         invalid.reportValidity();
         return;
@@ -367,7 +395,9 @@
     if (!formExpanded() || invalidJumpScheduled) return;
     if (workstationMode()) { revealInvalid(event.target); return; }
     let idx = steps.findIndex(group => group.some(item => item.contains(event.target)));
-    if (idx < 0 || idx === stepIndex) return;
+    if (idx < 0) return;
+    revealInvalid(event.target);
+    if (idx === stepIndex) return;
     event.preventDefault();
     invalidJumpScheduled = true;
     showStep(idx);
@@ -387,7 +417,7 @@
   if (testButton) new MutationObserver(() => {
     if (workstationMode() && !testButton.querySelector(".mg-desktop-action-icon")) syncHeaderIcons();
   }).observe(testButton,{childList:true});
-  window.addEventListener("mg-create-job-expanded", sync);
+  window.addEventListener("mg-create-job-expanded", event => { if (event.detail?.expanded) stepIndex = 0; sync(); });
   mobile.addEventListener?.("change", sync);
   desktopWorkstation.addEventListener?.("change", sync);
   window.addEventListener("resize", sync);
