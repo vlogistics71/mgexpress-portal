@@ -2866,12 +2866,13 @@
     }
     function syncPayChoice() {
       document.querySelectorAll("#mgPayPercent button").forEach(button => button.setAttribute("aria-pressed", String(!desktopManualPay && Number(button.dataset.payPercent) === driverPayPercent)));
-      document.getElementById("mgPayMode").textContent = desktopManualPay ? "Manual amount" : "Automatic · " + driverPayPercent + "%";
+      document.getElementById("mgPayMode").textContent = state.creatingTestJob ? "Internal test · no pay" : desktopManualPay ? "Manual amount" : "Automatic · " + driverPayPercent + "%";
     }
     function updatePricingMargin() {
       const price = parseCurrencyAmount(elements.createJobForm?.approved_price?.value);
       const pay = parseCurrencyAmount(elements.pricingDriverPayInput?.value);
-      const valid = Number.isFinite(price) && price > 0 && Number.isFinite(pay) && pay >= 0;
+      const test = state.creatingTestJob;
+      const valid = !test && Number.isFinite(price) && price > 0 && Number.isFinite(pay) && pay > 0;
       const share = valid ? pay / price * 100 : 0;
       const margin = valid ? 100 - share : 0;
       elements.pricingMargin.textContent = valid ? margin.toFixed(1) + "%" : "—";
@@ -2880,7 +2881,7 @@
       document.getElementById("mgDriverShareBar").style.width = Math.max(0,Math.min(100,share)) + "%";
       const minimum = PRICE_CHART[normalizedPriceVehicle(elements.createJobForm.vehicle_type.value)]?.driverMinimum;
       const warnings = [];
-      if (valid && pay <= 0) warnings.push("Enter driver pay greater than $0 for a real job.");
+      if (!test && Number.isFinite(price) && price > 0 && (!Number.isFinite(pay) || pay <= 0)) warnings.push("Enter driver pay greater than $0 for a real job.");
       if (valid && pay > price) warnings.push("Driver pay exceeds the customer charge. This job has a gross loss.");
       else if (valid && margin < 25) warnings.push("Low gross margin: below 25%, before other operating costs.");
       if (valid && minimum && pay < minimum) warnings.push("Manual pay is below the suggested vehicle minimum of " + money(minimum) + ".");
@@ -2888,7 +2889,7 @@
       const warning = document.getElementById("mgPayWarning");
       warning.textContent = warnings.join(" ");
       warning.hidden = !warnings.length;
-      warning.classList.toggle("mg-pay-danger", valid && (pay > price || pay <= 0));
+      warning.classList.toggle("mg-pay-danger", !test && ((valid && pay > price) || (Number.isFinite(price) && price > 0 && (!Number.isFinite(pay) || pay <= 0))));
       const message = elements.createJobMessage?.textContent?.trim();
       if ((message === "Please enter a valid driver pay amount." && valid && pay > 0) ||
           (message === "Please enter a valid customer billing amount." && Number.isFinite(price) && price > 0)) setCreateJobMessage("", "");
@@ -2957,7 +2958,7 @@
     let desktopGeneratedPrice = false;
     let desktopGeneratedPay = false;
     function desktopAutoPricingActive() {
-      return document.body.classList.contains("mobile-create-expanded") && !state.submitting;
+      return document.body.classList.contains("mobile-create-expanded") && !state.submitting && !state.creatingTestJob;
     }
     function notifyJobPriceUpdated() {
       elements.createJobForm?.dispatchEvent(new Event("mg-job-pricing-updated"));
@@ -4693,6 +4694,7 @@
       desktopGeneratedPrice = false;
       desktopGeneratedPay = false;
       driverPayPercent = 40;
+      state.creatingTestJob = false;
       elements.createJobForm.reset();
       notifyJobPriceUpdated();
 
@@ -4927,7 +4929,8 @@
       const columnSupport = await detectQuoteColumnSupport();
       const rawInputValue = String(form?.elements?.approved_price?.value ?? data.get("approved_price") ?? "").trim();
       const parsedCustomerCharge = parseCurrencyAmount(rawInputValue);
-      const parsedDriverPay = Number(data.get("driver_pay"));
+      const driverPayRaw = String(data.get("driver_pay") ?? "").trim();
+      const parsedDriverPay = driverPayRaw === "" ? NaN : Number(driverPayRaw);
       const estimatedMilesRaw = String(data.get("estimated_miles") || "").trim();
       const estimatedMilesValue = estimatedMilesRaw === "" ? null : Number(estimatedMilesRaw);
       const scheduledDateValue = String(data.get("scheduled_date") || "").trim();
@@ -5126,6 +5129,30 @@
       return payload;
     }
 
+    function applyInternalTestMetadata(payload, support) {
+      if (!support.customer_name || !support.status || !support.customer_charge || !support.driver_pay) {
+        throw new Error("Test job cannot be saved: required database fields are unavailable.");
+      }
+      payload.customer_name = "TEST JOB — DO NOT DISPATCH";
+      delete payload.company_name;
+      delete payload.company;
+      if (support.company) payload.company = "MG Express Internal Test";
+      else if (support.company_name) payload.company_name = "MG Express Internal Test";
+      if (support.customer_email) payload.customer_email = null;
+      if (support.customer_phone) payload.customer_phone = null;
+      if (support.customer_account_id) payload.customer_account_id = null;
+      if (support.reference_number && !payload.reference_number) {
+        payload.reference_number = "TEST-" + new Date().toISOString().replace(/[-:.TZ]/g, "").slice(0, 14);
+      }
+      if (support.special_instructions && !String(payload.special_instructions || "").includes("[TEST JOB]")) {
+        payload.special_instructions = [payload.special_instructions, "[TEST JOB] Internal dispatch test only. No customer contact or payment."].filter(Boolean).join("\n");
+      }
+      if (support.internal_dispatch_notes) payload.internal_dispatch_notes = "[TEST JOB] Created by the dispatch test-job button; safe to delete.";
+      if (support.billing_notes) payload.billing_notes = [payload.billing_notes, "TEST JOB — no payment link or customer charge collected."].filter(Boolean).join("\n");
+      payload.status = "ready";
+      payload.request_source = "dispatch";
+    }
+
     async function createJob(event) {
       event.preventDefault();
 
@@ -5135,7 +5162,6 @@
 
       state.submitting = true;
       const isTestJob = state.creatingTestJob;
-      state.creatingTestJob = false;
       elements.createJobSubmitBtn.disabled = true;
       elements.createJobSubmitBtn.textContent = "Creating...";
       setCreateJobMessage("", "");
@@ -5150,19 +5176,7 @@
         delete payload._parsed_customer_charge;
 
         if (isTestJob) {
-          const testReference = "TEST-" + new Date().toISOString().replace(/[-:.TZ]/g, "").slice(0, 14);
-          payload.customer_name = "TEST JOB — DO NOT DISPATCH";
-          payload.company_name = "MG Express Internal Test";
-          payload.customer_email = null;
-          payload.customer_phone = null;
-          payload.reference_number = testReference;
-          payload.special_instructions = [payload.special_instructions, "[TEST JOB] Internal dispatch test only. No customer contact or payment."]
-            .filter(Boolean).join("\n");
-          payload.internal_dispatch_notes = "[TEST JOB] Created by the dispatch test-job button; safe to delete.";
-          payload.billing_notes = [payload.billing_notes, "TEST JOB — no payment link or customer charge collected."]
-            .filter(Boolean).join("\n");
-          payload.status = "ready";
-          payload.request_source = "dispatch";
+          applyInternalTestMetadata(payload, await detectQuoteColumnSupport());
         }
 
         if (await detectEstimatedMilesFieldSupport()) {
@@ -5284,6 +5298,7 @@
         await loadQuotes();
       } catch (error) {
         console.error("Unable to create dashboard job", error);
+        if (isTestJob) resetCreateJobForm({ clearMessage: false });
         setCreateJobMessage(error.message || "Unable to create job.", "error");
       } finally {
         state.submitting = false;
@@ -5403,6 +5418,7 @@
         field.dispatchEvent(new Event("input", { bubbles: true }));
         field.dispatchEvent(new Event("change", { bubbles: true }));
       };
+      state.creatingTestJob = true;
       const reference = "TEST-" + new Date().toISOString().replace(/[-:.TZ]/g, "").slice(0, 14);
       [
         ["customer_account_id", ""], ["customer_name", "TEST JOB — DO NOT DISPATCH"],
@@ -5428,7 +5444,8 @@
         ["return_timing", "immediate"], ["return_address", ""], ["return_suite_floor", ""], ["return_zip", ""]
       ].forEach(([name, value]) => setField(name, value));
       syncRequestedJobWindow();
-      state.creatingTestJob = true;
+      setPricingStatus("Internal test job · $1.00 sample charge · no payment or driver pay.");
+      updatePricingMargin();
       elements.createTestJobBtn.disabled = true;
       elements.createTestJobBtn.textContent = "Creating Test Job…";
       await createJob({ preventDefault() {} });
@@ -6530,6 +6547,16 @@ html body.mg-main-dashboard.mg-main-dashboard.mobile-create-expanded:not(.deskto
 html body.mg-main-dashboard.mg-main-dashboard.mobile-create-expanded:not(.desktop-create-expanded) #createJobSection #toggleCreateJobBtn::before{content:""!important;display:block!important;width:21px!important;height:21px!important;background-color:#38bdf8!important;background-image:none!important;mask:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%221.8%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M3%2010l9-7%209%207v10h-6v-7H9v7H3z%22%2F%3E%3C%2Fsvg%3E") center/contain no-repeat!important;-webkit-mask:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%221.8%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M3%2010l9-7%209%207v10h-6v-7H9v7H3z%22%2F%3E%3C%2Fsvg%3E") center/contain no-repeat!important}
 html body.mg-main-dashboard.mg-main-dashboard.mobile-create-expanded:not(.desktop-create-expanded) #createJobSection #createTestJobBtn::before{content:""!important;display:block!important;width:21px!important;height:21px!important;background-color:#38bdf8!important;background-image:none!important;mask:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%221.8%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M9%203h6M10%203v7l-5%208a2%202%200%200%200%202%203h10a2%202%200%200%200%202-3l-5-8V3M8%2015h8%22%2F%3E%3C%2Fsvg%3E") center/contain no-repeat!important;-webkit-mask:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%221.8%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M9%203h6M10%203v7l-5%208a2%202%200%200%200%202%203h10a2%202%200%200%200%202-3l-5-8V3M8%2015h8%22%2F%3E%3C%2Fsvg%3E") center/contain no-repeat!important}
 html body.mg-main-dashboard.mg-main-dashboard.mobile-create-expanded:not(.desktop-create-expanded) #createJobSection #refreshButton::before{content:""!important;display:block!important;width:21px!important;height:21px!important;background-color:#38bdf8!important;background-image:none!important;mask:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%221.8%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M20%2011a8%208%200%201%200-2%206M20%204v7h-7%22%2F%3E%3C%2Fsvg%3E") center/contain no-repeat!important;-webkit-mask:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%221.8%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M20%2011a8%208%200%201%200-2%206M20%204v7h-7%22%2F%3E%3C%2Fsvg%3E") center/contain no-repeat!important}
+}
+</style>
+<style id="mg-pay-graphite-final">
+html body.mg-main-dashboard.mg-main-dashboard #createJobSection #createJobForm #mgPayPercent button{background:#111720!important;background-image:none!important;border:1px solid #34536b!important;color:#b8c7d8!important;-webkit-text-fill-color:currentColor!important;box-shadow:none!important;text-shadow:none!important;font-size:14px!important;min-height:38px!important;padding:6px!important;transform:none!important}
+html body.mg-main-dashboard.mg-main-dashboard #createJobSection #createJobForm #mgPayPercent button[aria-pressed="true"]{background:#142b39!important;background-image:none!important;border-color:#38bdf8!important;color:#38bdf8!important}
+html body.mg-main-dashboard.mg-main-dashboard #createJobSection #createJobForm #mgPayPercent button:focus-visible{outline:2px solid #38bdf8!important;outline-offset:2px}
+html body.mg-main-dashboard.mg-main-dashboard #createJobSection #createJobForm #mgCompanyGross{color:#6ee7a2!important;-webkit-text-fill-color:currentColor!important}
+html body.mg-main-dashboard.mg-main-dashboard #createJobSection #createJobForm #mgActualDriverShare{color:#38bdf8!important;-webkit-text-fill-color:currentColor!important}
+@media(max-width:720px){
+html body.mg-main-dashboard.mg-main-dashboard.mobile-create-expanded:not(.desktop-create-expanded) #createJobSection #createJobMessage.message{width:100%!important;max-width:100%!important;box-sizing:border-box!important;height:auto!important;max-height:none!important;overflow:visible!important;overflow-wrap:anywhere!important;white-space:normal!important;align-self:stretch!important}
 }
 </style>
 </body>
