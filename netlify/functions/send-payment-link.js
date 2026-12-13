@@ -68,6 +68,12 @@ exports.handler = async function handler(event) {
     }
 
     const isApprovalRequest = requestedAmount !== undefined && requestedAmount !== null && requestedAmount !== "";
+    if (body.expected_approved_amount != null) {
+      const expected = parseAmountToCents(body.expected_approved_amount);
+      if (!(expected > 0) || expected !== parseAmountToCents(quote.approved_price) || expected !== parseAmountToCents(requestedAmount)) {
+        return toJsonResponse(409, { error: "The approved price changed. Refresh the job and confirm the current amount before sending." });
+      }
+    }
     if (!isApprovalRequest && !(Number(quote.approved_price) > 0)) {
       return toJsonResponse(409, { error: "Enter and approve a final customer price before sending a payment link." });
     }
@@ -80,7 +86,7 @@ exports.handler = async function handler(event) {
     if (["cancelled", "canceled", "completed", "delivered"].includes(jobStatus)) {
       return toJsonResponse(409, { error: "Cancelled or completed jobs cannot receive a payment link." });
     }
-    if (paymentState === "paid" || jobStatus === "ready_to_dispatch" || jobStatus === "ready") {
+    if (["paid","refunded","partially_refunded","test","test_job"].includes(paymentState) || jobStatus === "ready_to_dispatch" || jobStatus === "ready" || String(quote.customer_name || "").startsWith("TEST JOB")) {
       return toJsonResponse(409, { error: "This job is already paid and ready for dispatch." });
     }
 
