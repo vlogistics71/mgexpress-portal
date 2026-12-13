@@ -2918,7 +2918,44 @@
       });
     }
 
-    function calculateRecommendedJobPrice() {
+    let desktopManualPrice = false;
+    let desktopManualPay = false;
+    let desktopGeneratedPrice = false;
+    let desktopGeneratedPay = false;
+    function desktopAutoPricingActive() {
+      return window.matchMedia("(min-width:721px)").matches &&
+        document.body.classList.contains("mobile-create-expanded") && !state.submitting;
+    }
+    function notifyJobPriceUpdated() {
+      elements.createJobForm?.dispatchEvent(new Event("mg-job-pricing-updated"));
+    }
+    function clearDesktopGeneratedPricing(message) {
+      const form = elements.createJobForm;
+      if (desktopGeneratedPrice && !desktopManualPrice) form.approved_price.value = "";
+      if (desktopGeneratedPay && !desktopManualPay) elements.pricingDriverPayInput.value = "";
+      desktopGeneratedPrice = false;
+      desktopGeneratedPay = false;
+      elements.pricingRecommended.textContent = "—";
+      elements.pricingDriverPay.textContent = "—";
+      elements.pricingMargin.textContent = "—";
+      updatePricingMargin();
+      setPricingStatus(message || "Enter route miles and service details for automatic pricing.");
+      notifyJobPriceUpdated();
+    }
+    function updateDesktopAutomaticPricing() {
+      if (!desktopAutoPricingActive()) return;
+      const form = elements.createJobForm;
+      if (!form.pickup_address.value.trim() || !form.delivery_address.value.trim() ||
+          !form.vehicle_type.value || !form.preferred_pickup_time.value || !form.preferred_delivery_time.value ||
+          !form.package_weight.value || !form.piece_count.validity.valid ||
+          !(Number(elements.estimatedMiles?.value) > 0)) {
+        clearDesktopGeneratedPricing();
+        return;
+      }
+      try { calculateRecommendedJobPrice({ automatic: true }); }
+      catch (error) { clearDesktopGeneratedPricing(error.message); }
+    }
+    function calculateRecommendedJobPrice(options = {}) {
       const form = elements.createJobForm;
       const rate = PRICE_CHART[normalizedPriceVehicle(form.vehicle_type.value)];
       syncRequestedJobWindow();
@@ -2953,8 +2990,14 @@
       recommended += extraPieceFee + heavyWeightFee;
       const driverPay = Math.ceil(Math.max(rate.driverMinimum, recommended * 0.55));
 
-      form.approved_price.value = recommended.toFixed(2);
-      elements.pricingDriverPayInput.value = driverPay.toFixed(2);
+      if (!options.automatic || !desktopManualPrice) {
+        form.approved_price.value = recommended.toFixed(2);
+        if (desktopAutoPricingActive()) desktopGeneratedPrice = true;
+      }
+      if (!options.automatic || !desktopManualPay) {
+        elements.pricingDriverPayInput.value = driverPay.toFixed(2);
+        if (desktopAutoPricingActive()) desktopGeneratedPay = true;
+      }
       elements.pricingRecommended.textContent = money(recommended);
       elements.pricingDriverPay.textContent = money(driverPay);
       updatePricingMargin();
@@ -2962,7 +3005,8 @@
         additionalPieces ? `${additionalPieces} extra piece${additionalPieces === 1 ? "" : "s"}: ${money(extraPieceFee)}` : "",
         heavyWeightFee ? `over 75 lbs: ${money(heavyWeightFee)}` : ""
       ].filter(Boolean).join(" · ");
-      setPricingStatus(`${miles.toFixed(1)} route miles · 14% introductory discount applied${packageFeeSummary ? " · " + packageFeeSummary : ""} · dispatch approval required`);
+      setPricingStatus(`${miles.toFixed(1)} route miles · 14% introductory discount applied${packageFeeSummary ? " · " + packageFeeSummary : ""} · dispatch approval required${options.automatic && (desktopManualPrice || desktopManualPay) ? " · manual amounts preserved" : ""}`);
+      notifyJobPriceUpdated();
     }
 
     function toCurrencyEditValue(input) {
@@ -3076,6 +3120,7 @@
       state.mileageRouting.applyingAutoValue = true;
       elements.estimatedMiles.value = milesValue.toFixed(1);
       state.mileageRouting.applyingAutoValue = false;
+      updateDesktopAutomaticPricing();
     }
 
     function clearMileageRoutingState(options = {}) {
@@ -3485,6 +3530,10 @@
       const controller = new AbortController();
       state.mileageRouting.controller = controller;
       setMileageStatus("Calculating mileage...");
+      if (desktopAutoPricingActive() && !state.mileageRouting.userOverridden) {
+        elements.estimatedMiles.value = "";
+        clearDesktopGeneratedPricing("Calculating route mileage…");
+      }
 
       try {
         const route = await fetchGeoapifyDrivingRoute(
@@ -3539,6 +3588,10 @@
         state.mileageRouting.userOverridden = false;
         clearMileageRoutingController();
         setMileageStatus("");
+        if (desktopAutoPricingActive()) {
+          elements.estimatedMiles.value = "";
+          clearDesktopGeneratedPricing("Route changed. Select the addresses or enter new driving miles.");
+        }
       }
     }
 
@@ -4600,7 +4653,12 @@
         return;
       }
 
+      desktopManualPrice = false;
+      desktopManualPay = false;
+      desktopGeneratedPrice = false;
+      desktopGeneratedPay = false;
       elements.createJobForm.reset();
+      notifyJobPriceUpdated();
 
       if (elements.customerAccountId) {
         elements.customerAccountId.value = "";
@@ -5353,9 +5411,25 @@
     populateRequestedJobTimes();
     syncRequestedJobWindow();
 
+    const automaticPricingFields = new Set(["vehicle_type","preferred_pickup_time","preferred_delivery_time","piece_count","package_weight","estimated_miles","service_level","return_required","pricingExtraStops","pricingWaitBlocks","pricingSpecialHandling","pricingTolls","pricingAfterHours","pricingWeekend","pickup_address","delivery_address","pickup_city","pickup_zip","delivery_city","delivery_zip"]);
+    function handleDesktopPriceInput(event) {
+      if (!desktopAutoPricingActive() || !event.isTrusted) return;
+      const id = event.target.id;
+      if (id === "approved_price") { desktopManualPrice = true; return; }
+      if (id === "pricing_driver_pay") { desktopManualPay = true; return; }
+      if (["pickup_city","pickup_zip","delivery_city","delivery_zip"].includes(id)) {
+        const key = id.startsWith("pickup") ? "pickup" : "delivery";
+        const field = state.addressAutocomplete.fields.find(item => item.key === key);
+        if (field) handleAddressFieldEdited(field);
+      }
+      if (automaticPricingFields.has(id)) updateDesktopAutomaticPricing();
+    }
+    elements.createJobForm.addEventListener("input",handleDesktopPriceInput);
+    elements.createJobForm.addEventListener("change",handleDesktopPriceInput);
     elements.calculateJobPrice?.addEventListener("click", () => {
       try {
         calculateRecommendedJobPrice();
+        if (desktopAutoPricingActive()) { desktopManualPrice = false; desktopManualPay = false; }
       } catch (error) {
         setPricingStatus(error.message || "Unable to calculate the price.", "error");
       }
@@ -5441,7 +5515,7 @@
       }
     })();
   </script>
-  <script src="/assets/js/dashboard-mobile-job-wizard.js?v=20261205-desktop-workstation-v1"></script>
+  <script src="/assets/js/dashboard-single-job-wizard.js?v=20261212-single-v1"></script>
   <script src="/assets/js/dashboard-pickup-map.js?v=20261212-desktop-graphite-v1"></script>
   <script>
     (() => {
@@ -6129,6 +6203,59 @@ html body.mg-main-dashboard.mg-main-dashboard.mobile-create-expanded #createJobS
 html body.mg-main-dashboard.mg-main-dashboard.mobile-create-expanded #createJobSection #createJobMessage.message.error{background:#29191e!important;border-color:#a85c69!important;color:#ff9ba9!important}
 html body.mg-main-dashboard.mg-main-dashboard.mobile-create-expanded #createJobSection :is(button,input,select,textarea,summary):focus-visible{outline:2px solid #38bdf8!important;outline-offset:2px!important;box-shadow:none!important}
 html body.mg-main-dashboard.mg-main-dashboard.mobile-create-expanded #createJobSection button:disabled{opacity:.55!important;cursor:not-allowed!important}
+}
+</style>
+<style id="mg-desktop-single-job">
+@media screen and (min-width:721px){
+html body.mg-main-dashboard.mg-main-dashboard.mg-desktop-workstation {height:100dvh!important;min-height:100dvh!important;overflow:hidden!important}
+html body.mg-main-dashboard.mg-main-dashboard.mg-desktop-workstation > main.container{padding:8px clamp(12px,1.5vw,24px) 12px!important;min-height:0!important;overflow:hidden!important}
+html body.mg-main-dashboard.mg-main-dashboard.mg-desktop-workstation #createJobSection.panel.create-section{padding:12px 14px!important;min-height:0!important;overflow:hidden!important}
+html body.mg-main-dashboard.mg-main-dashboard.mg-desktop-workstation #createJobSection #createJobBody{display:flex!important;min-height:0!important;flex:1 1 0!important;overflow:hidden!important;gap:7px!important}
+html body.mg-main-dashboard.mg-main-dashboard.mg-desktop-workstation #createJobSection #createJobForm.mg-desktop-single-job{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;grid-template-rows:none!important;grid-auto-rows:max-content!important;align-items:start!important;align-content:start!important;overflow-y:auto!important;overflow-x:hidden!important;gap:10px!important;padding:2px 4px 8px 2px!important;scrollbar-color:#345b7b #111720;flex:1 1 0!important;min-height:0!important}
+html body.mg-main-dashboard.mg-main-dashboard.mg-desktop-workstation #createJobSection #createJobForm.mg-desktop-single-job > .form-group.mg-wizard-active{display:grid!important;min-width:0!important;min-height:0!important;height:auto!important;max-height:none!important;align-content:start!important;align-self:stretch!important;overflow:visible!important;padding:12px!important;gap:9px!important}
+html body.mg-main-dashboard.mg-main-dashboard.mg-desktop-workstation #createJobSection #createJobForm.mg-desktop-single-job > .form-group:nth-of-type(1){grid-column:1/-1!important}
+html body.mg-main-dashboard.mg-main-dashboard.mg-desktop-workstation #createJobSection #createJobForm.mg-desktop-single-job > .form-group:nth-of-type(2){border-color:#4f9c78!important}
+html body.mg-main-dashboard.mg-main-dashboard.mg-desktop-workstation #createJobSection #createJobForm.mg-desktop-single-job > .form-group:nth-of-type(3){border-color:#345b7b!important}
+html body.mg-main-dashboard.mg-main-dashboard.mg-desktop-workstation #createJobSection #createJobForm.mg-desktop-single-job > .form-group:nth-of-type(4),html body.mg-main-dashboard.mg-main-dashboard.mg-desktop-workstation #createJobSection #createJobForm.mg-desktop-single-job > .form-group:nth-of-type(5){grid-column:auto!important}
+html body.mg-main-dashboard.mg-main-dashboard.mg-desktop-workstation #createJobSection #createJobForm.mg-desktop-single-job > .form-group:nth-of-type(2) > h3{color:#6ee7a2!important}
+html body.mg-main-dashboard.mg-main-dashboard.mg-desktop-workstation #createJobSection #createJobForm.mg-desktop-single-job > .form-group:nth-of-type(3) > h3{color:#38bdf8!important}
+html body.mg-main-dashboard.mg-main-dashboard.mg-desktop-workstation #createJobSection #createJobForm.mg-desktop-single-job > .form-group > h3{font-size:19px!important;line-height:1.25!important;margin:0 0 2px!important}
+html body.mg-main-dashboard.mg-main-dashboard.mg-desktop-workstation #createJobSection #createJobForm.mg-desktop-single-job > .form-group:nth-of-type(1) > .form-grid{grid-template-columns:repeat(4,minmax(0,1fr))!important}
+html body.mg-main-dashboard.mg-main-dashboard.mg-desktop-workstation #createJobSection #createJobForm.mg-desktop-single-job .form-grid{gap:8px 10px!important;min-width:0!important}
+html body.mg-main-dashboard.mg-main-dashboard.mg-desktop-workstation #createJobSection #createJobForm.mg-desktop-single-job .field{min-width:0!important;gap:4px!important}
+html body.mg-main-dashboard.mg-main-dashboard.mg-desktop-workstation #createJobSection #createJobForm.mg-desktop-single-job .field label{font-size:12px!important;line-height:1.25!important}
+html body.mg-main-dashboard.mg-main-dashboard.mg-desktop-workstation #createJobSection #createJobForm.mg-desktop-single-job .field :is(input:not([type=checkbox]):not([type=radio]),select){min-height:36px!important;height:auto!important;padding:7px 9px!important}
+html body.mg-main-dashboard.mg-main-dashboard.mg-desktop-workstation #createJobSection #createJobForm.mg-desktop-single-job .field textarea{min-height:66px!important}
+html body.mg-main-dashboard.mg-main-dashboard.mg-desktop-workstation #createJobSection #createJobForm.mg-desktop-single-job .mg-single-optional{grid-column:1/-1!important;min-width:0!important;border-top:1px solid #293c50!important;padding:6px 0 0!important;background:none!important;box-shadow:none!important}
+html body.mg-main-dashboard.mg-main-dashboard.mg-desktop-workstation #createJobSection #createJobForm.mg-desktop-single-job .mg-single-optional summary{color:#8cbad4!important;cursor:pointer;font-size:12px!important;line-height:1.4!important;list-style:revert!important}
+html body.mg-main-dashboard.mg-main-dashboard.mg-desktop-workstation #createJobSection #createJobForm.mg-desktop-single-job .mg-single-optional[open] > .field{margin-top:7px!important}
+html body.mg-main-dashboard.mg-main-dashboard.mg-desktop-workstation #createJobSection #createJobForm.mg-desktop-single-job .mg-single-optional:not([open]) > .field{display:none!important}
+html body.mg-main-dashboard.mg-main-dashboard.mg-desktop-workstation #createJobSection #createJobForm.mg-desktop-single-job .pricing-assistant{padding:0!important;border:0!important;gap:9px!important;overflow:visible!important}
+html body.mg-main-dashboard.mg-main-dashboard.mg-desktop-workstation #createJobSection #createJobForm.mg-desktop-single-job .pricing-head{flex-wrap:wrap!important;gap:8px!important}
+html body.mg-main-dashboard.mg-main-dashboard.mg-desktop-workstation #createJobSection #createJobForm.mg-desktop-single-job .pricing-head > div{min-width:0!important;flex:1 1 160px}
+html body.mg-main-dashboard.mg-main-dashboard.mg-desktop-workstation #createJobSection #createJobForm.mg-desktop-single-job .pricing-results{grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:6px!important}
+html body.mg-main-dashboard.mg-main-dashboard.mg-desktop-workstation #createJobSection #createJobForm.mg-desktop-single-job .pricing-result{min-height:62px!important;padding:8px!important}
+html body.mg-main-dashboard.mg-main-dashboard.mg-desktop-workstation #createJobSection #createJobForm.mg-desktop-single-job .pricing-result span{font-size:11px!important}
+html body.mg-main-dashboard.mg-main-dashboard.mg-desktop-workstation #createJobSection #createJobForm.mg-desktop-single-job .pricing-result strong{font-size:18px!important}
+html body.mg-main-dashboard.mg-main-dashboard.mg-desktop-workstation #createJobSection #createJobForm.mg-desktop-single-job #paymentPanel{grid-column:1/-1!important;overflow:visible!important}
+html body.mg-main-dashboard.mg-main-dashboard.mg-desktop-workstation #createJobSection #createJobForm.mg-desktop-single-job #paymentPanel[hidden]{display:none!important}
+html body.mg-main-dashboard.mg-main-dashboard.mg-desktop-workstation #createJobSection .mg-wizard-progress{display:none!important}
+html body.mg-main-dashboard.mg-main-dashboard.mg-desktop-workstation #createJobSection .mg-wizard-footer{display:flex!important;order:2!important;flex:0 0 auto!important;align-items:center!important;justify-content:space-between!important;gap:12px!important;padding:10px 0 0!important;border-top:1px solid #293c50!important;background:#161b23!important}
+html body.mg-main-dashboard.mg-main-dashboard.mg-desktop-workstation #createJobSection .mg-wizard-footer :is(.mg-wizard-next,.mg-wizard-back),html body.mg-main-dashboard.mg-main-dashboard.mg-desktop-workstation #createJobSection .mg-wizard-footer [hidden]{display:none!important}
+html body.mg-main-dashboard.mg-main-dashboard.mg-desktop-workstation #createJobSection .mg-single-job-totals{display:flex!important;align-items:center!important;gap:16px!important;flex-wrap:wrap;min-width:0}
+html body.mg-main-dashboard.mg-main-dashboard.mg-desktop-workstation #createJobSection .mg-single-job-totals span{font-size:12px!important;color:#b8c7d8!important;display:flex;gap:6px;align-items:center}
+html body.mg-main-dashboard.mg-main-dashboard.mg-desktop-workstation #createJobSection .mg-single-job-totals strong{font-size:17px!important;color:#6ee7a2!important;font-variant-numeric:tabular-nums}
+html body.mg-main-dashboard.mg-main-dashboard.mg-desktop-workstation #createJobSection .mg-single-job-totals [data-single-pay]{color:#ffb35c!important}
+html body.mg-main-dashboard.mg-main-dashboard.mg-desktop-workstation #createJobSection .mg-wizard-submit-slot{flex:1 1 auto!important;min-width:0!important}
+html body.mg-main-dashboard.mg-main-dashboard.mg-desktop-workstation #createJobSection .mg-wizard-submit-slot .create-actions{display:flex!important;flex-wrap:wrap!important;align-items:center!important;justify-content:flex-end!important;gap:8px!important}
+html body.mg-main-dashboard.mg-main-dashboard.mg-desktop-workstation #createJobSection #createJobSubmitBtn{min-width:135px!important;width:auto!important;min-height:42px!important;background:#142b39!important;background-image:none!important;border:1px solid #38bdf8!important;color:#38bdf8!important;font-size:15px!important;box-shadow:none!important}
+html body.mg-main-dashboard.mg-main-dashboard.mg-desktop-workstation #createJobSection #createJobMessage{max-width:100%;overflow-wrap:anywhere}
+html body.mg-main-dashboard.mg-main-dashboard.mg-desktop-workstation #createJobSection #createJobMessage:empty{display:none!important}
+}
+@media screen and (min-width:721px) and (max-width:1000px){
+html body.mg-main-dashboard.mg-main-dashboard.mg-desktop-workstation #createJobSection #createJobForm.mg-desktop-single-job > .form-group:nth-of-type(1) > .form-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+html body.mg-main-dashboard.mg-main-dashboard.mg-desktop-workstation #createJobSection #createJobForm.mg-desktop-single-job > .form-group:nth-of-type(4),html body.mg-main-dashboard.mg-main-dashboard.mg-desktop-workstation #createJobSection #createJobForm.mg-desktop-single-job > .form-group:nth-of-type(5){grid-column:1/-1!important}
+html body.mg-main-dashboard.mg-main-dashboard.mg-desktop-workstation #createJobSection .mg-single-job-totals{gap:8px!important}
 }
 </style>
 </body>
