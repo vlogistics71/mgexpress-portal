@@ -746,6 +746,12 @@ html body #mgDispatchSideMenu.dispatch-side-menu .dispatch-menu-signout{min-heig
 html body #mgDispatchSideMenu.dispatch-side-menu .dispatch-menu-signout:hover{background:#302028!important;border-color:#ff9ba9!important}
 html body #mgDispatchSideMenu.dispatch-side-menu :is(a,button):focus-visible{outline:2px solid #38bdf8!important;outline-offset:2px!important}
 html body .dispatch-menu-overlay{background:rgba(5,8,12,.68)!important}
+/* Keep the page's opener below the open drawer on every desktop workspace. */
+html body.dispatch-menu-open .dispatch-menu-button,
+html body.dispatch-menu-open #mgDesktopHomeShortcut{visibility:hidden!important;pointer-events:none!important;opacity:0!important}
+html body.dispatch-menu-open > .dispatch-menu-overlay.open{z-index:12000!important}
+html body.dispatch-menu-open > #mgDispatchSideMenu.dispatch-side-menu.open{z-index:12001!important}
+
 html body .dispatch-menu-button.dispatch-menu-button{background:#161b23!important;background-image:none!important;border-color:#345b7b!important;color:#38bdf8!important;-webkit-text-fill-color:#38bdf8!important;box-shadow:none!important}
 html body #mgDispatchSideMenu.dispatch-side-menu #mgMobileRevenue{display:none!important}
 }
