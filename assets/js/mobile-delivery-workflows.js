@@ -116,9 +116,10 @@
     const sections = form ? Array.from(form.querySelectorAll(":scope > .edit-section")) : [];
     if (!modal || !panel || !header || !body || !form || !originalSubmit || sections.length !== 6) return;
 
-    const labels = sections.map(s => s.querySelector(".edit-section-title")?.textContent.trim() || "Details");
+    const stages = [sections.slice(0,3), sections.slice(3)];
+    const labels = ["Customer & Route", "Package & Pricing"];
     let step = 0;
-    const controls = navigation(panel,labels,{title:"Edit Job",header,open:goTo,lastLabel:"Save Changes",hideLastNext:true,bottomTabs:true});
+    const controls = navigation(panel,labels,{title:"Edit Job",header,open:goTo,lastLabel:"Save Changes",hideLastNext:true,bottomTabs:false});
     const save = document.createElement("button");
     save.className = "mg-workflow-save";
     save.textContent = "Save Changes";
@@ -139,34 +140,32 @@
       return true;
     }
     function firstInvalid(index) {
-      const section = sections[index];
-      return Array.from(section.querySelectorAll("input,select,textarea")).find(
-        field => isConditionallyShown(field, section) && !field.checkValidity()
-      );
+      for (const section of stages[index]) {
+        const invalid = Array.from(section.querySelectorAll("input,select,textarea")).find(field => isConditionallyShown(field, section) && !field.checkValidity());
+        if (invalid) return invalid;
+      }
+      return null;
     }
 
     function goTo(index, focus = false) {
       if (index > step && isMobile()) {
         const invalid = firstInvalid(step);
         if (invalid) {
+          invalid.scrollIntoView({block:"center"});
           invalid.focus({preventScroll:true});
           invalid.reportValidity();
           return;
         }
       }
-      step = Math.max(0,Math.min(sections.length - 1,index));
-      sections.forEach((section, i) => section.classList.toggle("mg-edit-active", i === step));
-      controls.render(step);
-      save.hidden = step !== sections.length - 1;
-      body.scrollTop = 0;
-      form.scrollTop = 0;
-      if (focus) sections[step].querySelector("input:not([type=hidden]),select,textarea")?.focus({preventScroll:true});
+      directStep(index);
+      if (focus) stages[step][0].querySelector("input:not([type=hidden]),select,textarea")?.focus({preventScroll:true});
     }
     function directStep(index) {
-      step = Math.max(0, Math.min(sections.length - 1,index));
-      sections.forEach((section,i) => section.classList.toggle("mg-edit-active",i===step));
+      step = Math.max(0, Math.min(stages.length - 1,index));
+      sections.forEach(section => section.classList.toggle("mg-edit-active",stages[step].includes(section)));
       controls.render(step);
-      save.hidden = step !== sections.length - 1;
+      save.hidden = step !== stages.length - 1;
+      body.scrollTop = 0;
       form.scrollTop = 0;
     }
     controls.back.addEventListener("click", () => {
@@ -178,22 +177,22 @@
     // Reveal invalid fields before native constraint validation attempts to focus them.
     save.addEventListener("click", event => {
       if (!isMobile()) return;
-      for (let i=0; i<sections.length; i++) {
+      for (let i=0; i<stages.length; i++) {
         const invalid = firstInvalid(i);
         if (!invalid) continue;
         event.preventDefault();
         directStep(i);
-        requestAnimationFrame(() => {invalid.focus({preventScroll:true});invalid.reportValidity();});
+        requestAnimationFrame(() => {invalid.scrollIntoView({block:"center"});invalid.focus({preventScroll:true});invalid.reportValidity();});
         return;
       }
     },true);
     form.addEventListener("invalid", event => {
       if (!isMobile() || !modal.classList.contains("open")) return;
-      const index = sections.findIndex(section => section.contains(event.target));
+      const index = stages.findIndex(stage => stage.some(section => section.contains(event.target)));
       if (index >= 0 && index !== step) {
         event.preventDefault();
         directStep(index);
-        requestAnimationFrame(() => {event.target.focus({preventScroll:true});event.target.reportValidity();});
+        requestAnimationFrame(() => {event.target.scrollIntoView({block:"center"});event.target.focus({preventScroll:true});event.target.reportValidity();});
       }
     },true);
     modalWatcher(modal, () => directStep(0));
