@@ -162,7 +162,6 @@
     const label=(node,value)=>{if(node){single.labels.push([node,node.textContent]);node.textContent=value;}};
     const speed=[...more.querySelectorAll(".details-kv")].find(n=>n.querySelector("strong")?.textContent.trim().toLowerCase()==="delivery speed");
     move(speed,mainGrid);
-    label(order.querySelector("h4"),"Order Details");
     label(more.querySelector("summary"),"Additional Order Information");
     const extra=compact.extra;
     const danger=extra.querySelector(".mg-quick-danger");
@@ -206,10 +205,26 @@
     }
     label(route.querySelector("h4"),"Delivery Route");
     label(customer.querySelector("h4"),"Customer contact");
-    for(const stop of route.querySelectorAll(".ios-stop")){
+    const routeBox=document.createElement("div");
+    routeBox.className="mg-compact-route-box";
+    route.append(routeBox);single.added.push(routeBox);
+    for(const node of [...route.querySelectorAll(":scope > .ios-stop, :scope > .ios-route-connector, :scope > .ios-return-route")])move(node,routeBox);
+    for(const stop of routeBox.querySelectorAll(".ios-stop")){
       const type=stop.querySelector(".ios-stop-label");
       if(type?.textContent.trim()==="DROP-OFF")label(type,"DELIVERY");
+      const info=stop.querySelector(".ios-stop-info");
+      const time=[...stop.querySelectorAll(".ios-stop-time")].find(node=>/^(Pickup|Deliver by) · /.test(node.textContent.trim()));
+      if(info&&type){
+        const top=document.createElement("div");top.className="mg-compact-stop-top";
+        info.prepend(top);single.added.push(top);move(type,top);
+        if(time){label(time,time.textContent.trim().replace(/^(Pickup|Deliver by) · /,""));move(time,top);}
+      }
+      const pin=document.createElement("span");pin.className="mg-compact-pin";
+      pin.innerHTML=svg('<path d="M20 10c0 5-8 11-8 11S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/>');
+      stop.prepend(pin);single.added.push(pin);hide(stop.querySelector(".ios-stop-dot"));
     }
+    const moreIcon=document.createElement("span");moreIcon.className="mg-compact-more-icon";moreIcon.innerHTML=svg('<circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-8v.1"/>');
+    more.querySelector("summary")?.prepend(moreIcon);single.added.push(moreIcon);
     const contactRows=[...customer.querySelectorAll(":scope > .ios-contact-row")];
     const contacts=document.createElement("details");
     contacts.className="mg-single-contact";
@@ -261,11 +276,14 @@
     if(moreGrid){
       for(const field of [...mainGrid.querySelectorAll(":scope > .details-kv")])if(!primary.includes(rowKey(field)))move(field,moreGrid);
     }
-    for(const key of primary){const field=row(mainGrid,key);if(field){
-      field.style.setProperty("--mg-package-order",String(primary.indexOf(key)));
-    }}
     label(order.querySelector("h4"),"");
-    const speedRow=row(mainGrid,"delivery speed");if(speedRow)label(speedRow.querySelector("strong"),"Speed");
+    const speedRow=row(mainGrid,"delivery speed");if(speedRow){
+      label(speedRow.querySelector("strong"),"Speed");
+      const value=speedRow.querySelector("span");
+      if(value&&/^\d+(?:\.\d+)? Hours?$/i.test(value.textContent.trim()))label(value,value.textContent.trim().replace(/ Hours?$/i," hrs"));
+    }
+    const weight=row(mainGrid,"weight")?.querySelector("span");
+    if(weight&&/^\d+ to \d+ lbs$/i.test(weight.textContent.trim()))label(weight,weight.textContent.trim().replace(" to ","–"));
   }
   function sync() {
     if(single && body.contains(single.hero))restoreSingle();else single=null;
