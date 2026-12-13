@@ -7,6 +7,7 @@
   const panel = modal?.querySelector(".delivery-details-panel");
   const body = document.getElementById("deliveryDetailsBody");
   const title = document.getElementById("deliveryDetailsTitle");
+  const subtitle = document.getElementById("deliveryDetailsSubtitle");
   const closeButton = modal?.querySelector("[data-close-delivery-details]");
   if (!modal || !panel || !body || !title || !closeButton) return;
 
@@ -81,6 +82,18 @@
     const grid=document.createElement("div");
     grid.className="mg-quick-grid";
     extra.append(grid);
+    const makeDisclosure=(label,icon,cls)=>{
+      const drop=document.createElement("details");
+      drop.className="mg-compact-disclosure "+cls;
+      const summary=document.createElement("summary");
+      summary.innerHTML=svg(icon)+"<span>"+label+"</span>";
+      const content=document.createElement("div");
+      content.className="mg-disclosure-actions";
+      drop.append(summary,content);
+      return {drop,content};
+    };
+    const docs=makeDisclosure("Documents &amp; Invoices",actionIcons.invoice,"mg-documents-drop");
+    const problem=makeDisclosure("Problem Job",actionIcons["unassign-problem"],"mg-problem-drop");
     const danger=document.createElement("details");
     danger.className="mg-quick-danger";
     const summary=document.createElement("summary");
@@ -111,9 +124,13 @@
       icon.innerHTML=svg(actionIcons[key]||'<circle cx="12" cy="12" r="9"/><path d="M12 8v4l3 3"/>');
       button.replaceChildren(icon,labelNode);
       button.setAttribute("aria-label",label);
-      grid.append(button);
+      if(documents.contains(marker)) docs.content.append(button);
+      else if(key==="unassign-problem") problem.content.append(button);
+      else grid.append(button);
     }
     if(!grid.children.length)grid.hidden=true;
+    if(docs.content.children.length)extra.append(docs.drop);
+    if(problem.content.children.length)extra.append(problem.drop);
     if(dangerGrid.children.length)extra.append(danger);
     workflow.append(extra);
   }
@@ -149,7 +166,50 @@
     label(more.querySelector("summary"),"Additional Order Information");
     const extra=compact.extra;
     const danger=extra.querySelector(".mg-quick-danger");
-    move(more,extra,danger);
+    const tail=extra.querySelector(".mg-problem-drop")||danger;
+    move(more,extra,tail);
+    const rowKey=node=>node.querySelector("strong")?.textContent.trim().toLowerCase();
+    const rowValue=node=>node?.querySelector("span")?.textContent.trim()||"";
+    const row=(grid,key)=>[...grid.querySelectorAll(":scope > .details-kv")].find(node=>rowKey(node)===key);
+    const moreGrid=more.querySelector(".compact-detail-grid");
+    const customerName=customer.querySelector(".ios-customer-name")?.textContent.trim();
+    const jobNumber=hero.querySelector(".ios-small-id")?.textContent.trim();
+    const status=hero.querySelector(".ios-status-pill")?.textContent.trim();
+    if(customerName&&jobNumber&&subtitle){label(title,customerName);label(subtitle,[jobNumber,status].filter(Boolean).join(" · "));hide(hero.querySelector(".ios-hero-top"));}
+    const pricing=document.createElement("div");
+    pricing.className="mg-compact-financials";
+    const left=document.createElement("div");left.className="mg-compact-customer-price";
+    const right=document.createElement("div");right.className="mg-compact-driver-price";
+    pricing.append(left,right);hero.prepend(pricing);single.added.push(pricing);
+    const priceLabel=hero.querySelector(".ios-price-label"),price=hero.querySelector(".ios-price");
+    const payment=hero.querySelector(".ios-payment-line");
+    const approved=priceLabel?.textContent.trim().toLowerCase()==="approved customer price";
+    if(approved)label(priceLabel,"Customer price");
+    move(priceLabel,left);move(price,left);move(payment,left);
+    const badge=payment?.querySelector(".payment-badge"),copy=payment?.querySelector("span:not(.payment-badge)");
+    if(badge&&copy&&["UNPAID","PAID","PENDING"].includes(badge.textContent.trim())&&approved){
+      if(badge.textContent.trim()==="UNPAID")label(badge,"Waiting Payment");
+      else if(badge.textContent.trim()==="PENDING")label(badge,"Payment pending");
+      else label(badge,"Paid");
+      hide(copy);
+    }
+    const driverGridSource=driver.querySelector(".compact-detail-grid");
+    const driverPay=driverGridSource&&row(driverGridSource,"driver pay");
+    const parseMoney=value=>/^\\$-?\\d[\\d,]*\\.\\d{2}$/.test(value)?Number(value.replace(/[$,]/g,"")):null;
+    const charge=parseMoney(price?.textContent.trim()||""),pay=parseMoney(rowValue(driverPay));
+    if(driverPay){move(driverPay,right);}
+    if(approved&&charge!==null&&pay!==null){
+      const gross=document.createElement("div");gross.className="mg-compact-gross";
+      const net=Math.round((charge-pay)*100)/100;
+      gross.textContent="Gross: "+net.toLocaleString("en-US",{style:"currency",currency:"USD"});
+      if(net<0)gross.classList.add("mg-gross-loss");right.append(gross);single.added.push(gross);
+    }
+    label(route.querySelector("h4"),"Delivery Route");
+    label(customer.querySelector("h4"),"Customer contact");
+    for(const stop of route.querySelectorAll(".ios-stop")){
+      const type=stop.querySelector(".ios-stop-label");
+      if(type?.textContent.trim()==="DROP-OFF")label(type,"DELIVERY");
+    }
     const contactRows=[...customer.querySelectorAll(":scope > .ios-contact-row")];
     const contacts=document.createElement("details");
     contacts.className="mg-single-contact";
@@ -172,7 +232,12 @@
     if(shortcuts.children.length){customer.append(shortcuts);single.added.push(shortcuts);}
     if(contactRows.length){customer.append(contacts);single.added.push(contacts);}
     const driverGrid=driver.querySelector(".compact-detail-grid");
-    if(driverGrid){move(driverGrid,customer);hide(driver);}
+    if(driverGrid){
+      move(driverGrid,customer);hide(driver);
+      for(const field of driverGrid.querySelectorAll(".details-kv")){
+        if(["workflow","acceptance"].includes(rowKey(field))&&["","-","—"].includes(rowValue(field)))hide(field);
+      }
+    }
     const notesGrid=notes.querySelector(".compact-detail-grid");
     if(notesGrid){
       const notesDrop=document.createElement("details");
@@ -188,9 +253,19 @@
         if(mapped&&[...mainGrid.querySelectorAll(".details-kv")].some(n=>n.querySelector("strong")?.textContent.trim().toLowerCase()===mapped&&n.querySelector("span")?.textContent.trim()===value))hide(row);
       }
       const visible=[...notesGrid.children].some(n=>!n.classList.contains("mg-single-hidden")&&!n.matches(".sheet-note"));
-      if(visible){move(notesGrid,notesDrop);extra.insertBefore(notesDrop,danger);single.added.push(notesDrop);}
+      if(visible){move(notesGrid,notesDrop);more.append(notesDrop);single.added.push(notesDrop);}
       hide(notes);
     }
+    // Keep the four primary package fields visible; preserve all other fields in the disclosure.
+    const primary=["vehicle","pieces","weight","delivery speed"];
+    if(moreGrid){
+      for(const field of [...mainGrid.querySelectorAll(":scope > .details-kv")])if(!primary.includes(rowKey(field)))move(field,moreGrid);
+    }
+    for(const key of primary){const field=row(mainGrid,key);if(field){
+      field.style.setProperty("--mg-package-order",String(primary.indexOf(key)));
+    }}
+    label(order.querySelector("h4"),"");
+    const speedRow=row(mainGrid,"delivery speed");if(speedRow)label(speedRow.querySelector("strong"),"Speed");
   }
   function sync() {
     if(single && body.contains(single.hero))restoreSingle();else single=null;
