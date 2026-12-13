@@ -195,7 +195,7 @@
     }
     const driverGridSource=driver.querySelector(".compact-detail-grid");
     const driverPay=driverGridSource&&row(driverGridSource,"driver pay");
-    const parseMoney=value=>/^\\$-?\\d[\\d,]*\\.\\d{2}$/.test(value)?Number(value.replace(/[$,]/g,"")):null;
+    const parseMoney=value=>/^\$-?\d[\d,]*\.\d{2}$/.test(value)?Number(value.replace(/[$,]/g,"")):null;
     const charge=parseMoney(price?.textContent.trim()||""),pay=parseMoney(rowValue(driverPay));
     if(driverPay){move(driverPay,right);}
     if(approved&&charge!==null&&pay!==null){
