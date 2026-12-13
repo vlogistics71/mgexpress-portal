@@ -354,6 +354,7 @@
     </form>
 
     <div id="message" class="message" role="status" aria-live="polite"></div>
+    <p id="driverPortalNotice" hidden style="margin:12px 0;text-align:center"><a href="https://drivers.migenteexpress.com/" style="color:#38bdf8;font-weight:700">Open Driver Portal instead</a></p>
     <div class="help">Need an account? Contact MG Express Dispatch.</div>
   </main>
 
@@ -378,6 +379,7 @@
     function showMessage(text, type) {
       message.textContent = text;
       message.className = "message " + type;
+      document.getElementById("driverPortalNotice").hidden = true;
     }
 
     function showOnly(target) {
@@ -541,12 +543,15 @@
       const role = String(profileResult.data.role || "").toLowerCase();
 
       if (role === "driver") {
-        // Driver accounts do not use dispatch MFA. Clear the session on the
-        // dispatch origin before sending the driver to the separate portal.
-        await client.auth.signOut({ scope: "local" });
-        localStorage.clear();
-        sessionStorage.clear();
-        location.replace("https://drivers.migenteexpress.com/");
+        // Never automatically open another portal from the dispatch login.
+        // Revoke only the current session, not the driver's other sessions.
+        const result = await client.auth.signOut({ scope: "local" });
+        showOnly(form);
+        document.getElementById("password").value = "";
+        showMessage(result.error
+          ? "This driver account cannot access dispatch. Sign in with your dispatch email and password. The previous session could not be cleared."
+          : "This is a driver account. Sign in with your dispatch email and password to access dispatch.", "error");
+        document.getElementById("driverPortalNotice").hidden = false;
         return;
       }
 
@@ -581,12 +586,23 @@
         return;
       }
 
-      const sessionResult = await client.auth.getSession();
-      const session = sessionResult.data.session;
-
-      if (session) {
-        showMessage("Opening your MG Express portal…", "info");
-        await sendUserToPortal(session.user.id);
+      button.disabled = true;
+      try {
+        const sessionResult = await client.auth.getSession();
+        if (sessionResult.error) throw sessionResult.error;
+        const session = sessionResult.data.session;
+        if (session) {
+          showMessage("Checking your dispatch account…", "info");
+          await sendUserToPortal(session.user.id);
+        } else if (new URLSearchParams(location.search).get("portal") === "driver") {
+          showMessage("This is a driver account. Sign in with your dispatch email and password to access dispatch.", "error");
+          document.getElementById("driverPortalNotice").hidden = false;
+        }
+      } catch (error) {
+        showMessage(error.message || "Unable to check your session. Please sign in.", "error");
+      } finally {
+        button.disabled = false;
+        button.textContent = "Sign In";
       }
     }
 
@@ -612,7 +628,14 @@
         return;
       }
 
-      await sendUserToPortal(result.data.user.id);
+      try {
+        await sendUserToPortal(result.data.user.id);
+      } catch (error) {
+        showMessage(error.message || "Unable to verify your account. Please try again.", "error");
+      } finally {
+        button.disabled = false;
+        button.textContent = "Sign In";
+      }
     });
 
     checkExistingSession();
