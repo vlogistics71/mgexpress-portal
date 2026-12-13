@@ -810,11 +810,16 @@
     const source = clean(delivery.request_source);
     const status = clean(delivery.status);
     const payment = clean(delivery.payment_status);
-    if (!["website","web","online","instant","voice","call","phone","retell","telephone","customer_portal"].includes(source)) return "";
+    const dispatchCreated = ["dispatch","dsp","manual","dispatcher"].includes(source);
+    if (!dispatchCreated && !["website","web","online","instant","voice","call","phone","retell","telephone","customer_portal"].includes(source)) return "";
+    if (String(delivery.internal_dispatch_notes || "").includes("[TEST JOB]") || String(delivery.reference_number || "").startsWith("TEST-") || String(delivery.customer_name || "").startsWith("TEST JOB")) return "";
     if (!["new","pending","pending_approval","pending approval","quoted","quote","approved","waiting_payment","awaiting_payment","unpaid","review"].includes(status)) return "";
     if (["paid","refunded","partially_refunded","test","test_job"].includes(payment)) return "";
-    return ["waiting_payment","payment_sent","sent","pending"].includes(payment) && Number(delivery.approved_price)>0
-      ? "resend" : "approve";
+    const approved = Number(delivery.approved_price);
+    if (approved > 0 && (dispatchCreated || ["waiting_payment","payment_sent","sent","pending"].includes(payment))) {
+      return ["waiting_payment","payment_sent","sent","pending"].includes(payment) || (Number(delivery.customer_charge)>0 && Number(delivery.customer_charge)!==approved) ? "resend" : "send";
+    }
+    return "approve";
   }
 
   function canMarkReady(delivery) {
@@ -1710,7 +1715,7 @@
         <div class="ios-payment-line">${paymentBadgeMarkup(delivery.payment_status)} <span>${paymentCopy}${!hasApprovedPrice ? " · Quote not yet approved" : ""}</span></div>
         ${needsReview && reviewCopy ? `<div class="ios-review-alert">${escapeHtml(reviewCopy)}</div>` : ""}
         ${!readOnlyMode && quotePaymentAction(delivery) ? `<div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:12px;">
-          <button class="action-btn secondary" type="button" style="flex:1;min-height:42px;" data-details-action="approve-send-payment" data-delivery-id="${escapeHtml(String(delivery.id))}" ${customerEmail ? "" : "disabled"}>${quotePaymentAction(delivery)==="resend" ? "Resend Payment Link" : "Approve &amp; Send Payment Link"}</button>
+          <button class="action-btn secondary" type="button" style="flex:1;min-height:42px;" data-details-action="approve-send-payment" data-delivery-id="${escapeHtml(String(delivery.id))}" ${customerEmail ? "" : "disabled"}>${quotePaymentAction(delivery)==="resend" ? "Resend Payment Link" : quotePaymentAction(delivery)==="send" ? "Send Payment Link" : "Approve &amp; Send Payment Link"}</button>
           ${customerEmail ? "" : '<span class="sheet-note">Add a customer email in Edit Job first.</span>'}
         </div>` : ""}
       </section>
@@ -2703,19 +2708,20 @@
     const email = String(delivery.customer_email || "").trim();
     if (!email) throw new Error("Add a customer email in Edit Job first.");
     const proposed = Number(delivery.approved_price) > 0 ? Number(delivery.approved_price) : Number(delivery.preliminary_quote_amount);
-    const value = action === "resend" ? Number(delivery.approved_price).toFixed(2) : window.prompt(
+    const value = action !== "approve" ? Number(delivery.approved_price).toFixed(2) : window.prompt(
       "Review the pickup and delivery addresses, mileage and availability. Enter the FINAL approved customer price (USD):",
       Number.isFinite(proposed) && proposed > 0 ? proposed.toFixed(2) : ""
     );
     if (value === null) return;
     const amount = Number(String(value).trim().replace(/[$,]/g,""));
     if (!Number.isFinite(amount) || amount < 0.01 || amount > 100000 || Math.abs(amount*100-Math.round(amount*100))>0.00001) throw new Error("Enter a valid price from $0.01 to $100,000, with no more than two decimal places.");
-    if (!window.confirm((action === "resend" ? "Resend" : "Confirm route and approve") + " the " + formatMoney(amount) + " payment request for " + (delivery.job_number || "this job") + "? A real Stripe payment link will be emailed to " + email + ". No payment is collected until the customer pays.")) return;
+    if (!window.confirm((action === "resend" ? "Resend" : action === "send" ? "Send" : "Confirm route and approve") + " the " + formatMoney(amount) + " payment request for " + (delivery.job_number || "this job") + "? A real Stripe payment link will be emailed to " + email + ". No payment is collected until the customer pays.")) return;
     const original = button?.textContent;
     if (button) { button.disabled=true; button.textContent="Sending…"; }
     try {
       const payload = { quote_id: delivery.id, mode:"email" };
-      if (action === "approve") payload.final_amount = amount;
+      payload.final_amount = amount;
+      if (action !== "approve") payload.expected_approved_amount = amount;
       const response = await fetch("/api/send-payment-link", {
         method:"POST",
         headers:{"Content-Type":"application/json",Authorization:"Bearer "+await dispatchAccessToken()},
