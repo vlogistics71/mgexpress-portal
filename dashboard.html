@@ -2586,7 +2586,7 @@
                 <div class="mg-pay-split" aria-hidden="true"><i id="mgDriverShareBar"></i></div>
                 <div id="mgPayWarning" role="status" aria-live="polite" hidden></div>
               </div>
-              <div id="pricingStatus" class="pricing-status">Complete the route and service fields for automatic pricing.</div>
+              <div id="pricingStatus" class="pricing-status mg-pricing-routine">Complete the route and service fields for automatic pricing.</div>
 
               <details class="pricing-extra-options" id="pricingExtraOptions" open>
                 <summary>Extra Pricing Options</summary>
@@ -2854,7 +2854,7 @@
     function setPricingStatus(message, type = "") {
       if (!elements.pricingStatus) return;
       elements.pricingStatus.textContent = message || "";
-      elements.pricingStatus.className = type ? `pricing-status ${type}` : "pricing-status";
+      elements.pricingStatus.className = type ? `pricing-status ${type}` : "pricing-status mg-pricing-routine";
     }
 
     function normalizedPriceVehicle(value) {
@@ -2886,8 +2886,11 @@
       if (valid && pay > price) warnings.push("Driver pay exceeds the customer charge. This job has a gross loss.");
       else if (valid && margin < 25) warnings.push("Low gross margin: below 25%, before other operating costs.");
       if (valid && minimum && pay < minimum) warnings.push("Manual pay is below the suggested vehicle minimum of " + money(minimum) + ".");
-      else if (valid && minimum && !desktopManualPay && minimum > price * driverPayPercent / 100) warnings.push("Vehicle minimum of " + money(minimum) + " applied.");
+      const minimumApplied = valid && minimum && !desktopManualPay && minimum > price * driverPayPercent / 100;
+      const infoOnly = Boolean(minimumApplied && !warnings.length);
+      if (minimumApplied) warnings.push("Vehicle minimum of " + money(minimum) + " applied.");
       const warning = document.getElementById("mgPayWarning");
+      warning.classList.toggle("mg-pay-info-only", infoOnly);
       warning.textContent = warnings.join(" ");
       warning.hidden = !warnings.length;
       warning.classList.toggle("mg-pay-danger", !test && ((valid && pay > price) || (Number.isFinite(price) && price > 0 && (!Number.isFinite(pay) || pay <= 0))));
@@ -2974,7 +2977,7 @@
       elements.pricingDriverPay.textContent = "—";
       elements.pricingMargin.textContent = "—";
       updatePricingMargin();
-      setPricingStatus(message || "Enter route miles and service details for automatic pricing.");
+      setPricingStatus(message || "Enter route miles and service details for automatic pricing.", message ? "error" : "");
       notifyJobPriceUpdated();
     }
     function updateDesktopAutomaticPricing() {
@@ -6599,6 +6602,28 @@ html body.mg-main-dashboard.mg-main-dashboard.mobile-create-expanded #createJobS
 html body.mg-main-dashboard.mg-main-dashboard.mobile-create-expanded #createJobSection #createJobForm #paymentPanel .mg-mobile-confirm-actions[hidden]{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:7px!important;margin-top:2px!important}
 html body.mg-main-dashboard.mg-main-dashboard.mobile-create-expanded #createJobSection #createJobForm #paymentPanel .mg-mobile-confirm-actions button{background:#142b39!important;background-image:none!important;border:1px solid #38bdf8!important;border-radius:8px!important;color:#38bdf8!important;min-height:44px!important;font-size:13px!important;line-height:1.3!important;padding:8px!important;white-space:normal!important;min-width:0!important}
 html body.mg-main-dashboard.mg-main-dashboard.mobile-create-expanded #createJobSection #createJobForm #paymentPanel .mg-mobile-confirm-actions button.secondary{background:#161b23!important;border-color:#34536b!important;color:#dcebff!important}
+}
+</style>
+<style id="mg-mobile-pricing-clean-20261212">
+@media screen and (max-width:720px){
+  html body.mg-main-dashboard.mg-main-dashboard.mobile-create-expanded:not(.desktop-create-expanded) #createJobSection #createJobForm .pricing-assistant .pricing-head > div,html body.mg-main-dashboard.mg-main-dashboard.mobile-create-expanded:not(.desktop-create-expanded) #createJobSection #createJobForm .pricing-assistant #pricingStatus.mg-pricing-routine,html body.mg-main-dashboard.mg-main-dashboard.mobile-create-expanded:not(.desktop-create-expanded) #createJobSection #createJobForm .pricing-assistant #mgPayWarning.mg-pay-info-only{display:none!important}
+  html body.mg-main-dashboard.mg-main-dashboard.mobile-create-expanded:not(.desktop-create-expanded) #createJobSection #createJobForm .pricing-assistant .pricing-head{display:flex!important;gap:0!important;padding:0!important;margin:0!important;min-height:0!important}
+  html body.mg-main-dashboard.mg-main-dashboard.mobile-create-expanded:not(.desktop-create-expanded) #createJobSection #createJobForm .pricing-assistant #calculateJobPrice{width:100%!important;min-height:40px!important;padding:7px 10px!important}
+  html body.mg-main-dashboard.mg-main-dashboard.mobile-create-expanded:not(.desktop-create-expanded) #createJobSection #createJobForm .pricing-assistant{gap:8px!important}
+  html body.mg-main-dashboard.mg-main-dashboard.mobile-create-expanded:not(.desktop-create-expanded) #createJobSection #createJobForm .pricing-assistant .pricing-results{gap:6px!important;margin:0!important}
+  html body.mg-main-dashboard.mg-main-dashboard.mobile-create-expanded:not(.desktop-create-expanded) #createJobSection #createJobForm .pricing-assistant .pricing-result{display:flex!important;flex-direction:column!important;justify-content:center!important;gap:4px!important;min-height:62px!important;height:auto!important;padding:7px 6px!important}
+  html body.mg-main-dashboard.mg-main-dashboard.mobile-create-expanded:not(.desktop-create-expanded) #createJobSection #createJobForm .pricing-assistant .pricing-result span{font-size:10px!important;line-height:1.2!important}
+  html body.mg-main-dashboard.mg-main-dashboard.mobile-create-expanded:not(.desktop-create-expanded) #createJobSection #createJobForm .pricing-assistant .pricing-result strong{font-size:16px!important;line-height:1.2!important}
+  html body.mg-main-dashboard.mg-main-dashboard.mobile-create-expanded:not(.desktop-create-expanded) #createJobSection #createJobForm .pricing-assistant .mg-pay-tools{gap:7px!important;padding:8px!important;margin:0!important}
+  html body.mg-main-dashboard.mg-main-dashboard.mobile-create-expanded:not(.desktop-create-expanded) #createJobSection #createJobForm .pricing-assistant .mg-pay-heading{gap:4px!important;font-size:12px!important}
+  html body.mg-main-dashboard.mg-main-dashboard.mobile-create-expanded:not(.desktop-create-expanded) #createJobSection #createJobForm .pricing-assistant .mg-pay-tools:has(#mgPayPercent button[aria-pressed="true"]) #mgPayMode{display:none!important}
+  html body.mg-main-dashboard.mg-main-dashboard.mobile-create-expanded:not(.desktop-create-expanded) #createJobSection #createJobForm .pricing-assistant #mgPayPercent button{min-height:36px!important;padding:5px!important}
+  html body.mg-main-dashboard.mg-main-dashboard.mobile-create-expanded:not(.desktop-create-expanded) #createJobSection #createJobForm .pricing-assistant .mg-pay-summary strong{font-size:18px!important}
+  html body.mg-main-dashboard.mg-main-dashboard.mobile-create-expanded:not(.desktop-create-expanded) #createJobSection #createJobForm .pricing-assistant .mg-pay-summary span{font-size:11px!important;line-height:1.2!important}
+  html body.mg-main-dashboard.mg-main-dashboard.mobile-create-expanded:not(.desktop-create-expanded) #createJobSection #createJobForm .pricing-assistant .mg-pay-split{height:5px!important}
+  html body.mg-main-dashboard.mg-main-dashboard.mobile-create-expanded:not(.desktop-create-expanded) #createJobSection #createJobForm .pricing-assistant #pricingStatus.error{display:block!important;font-size:12px!important;line-height:1.35!important;overflow-wrap:anywhere!important;padding:7px!important;margin:0!important}
+  html body.mg-main-dashboard.mg-main-dashboard.mobile-create-expanded:not(.desktop-create-expanded) #createJobSection #createJobForm .pricing-assistant :is(.pricing-extra-options,.price-chart-details){margin:0!important;padding:0!important;min-height:0!important}
+  html body.mg-main-dashboard.mg-main-dashboard.mobile-create-expanded:not(.desktop-create-expanded) #createJobSection #createJobForm .pricing-assistant :is(.pricing-extra-options,.price-chart-details) > summary{font-size:13px!important;line-height:1.3!important;min-height:0!important;padding:8px 0!important;margin:0!important}
 }
 </style>
 </body>
