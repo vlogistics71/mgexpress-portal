@@ -15,7 +15,7 @@
   const desktopCacheKey = "mgexpress.dispatch.pickup-map.locations.desktop.v2";
   const desktopCache = new Map();
   const currentCache = () => isDesktop() ? desktopCache : cache;
-  const markerColors = {pending:"#ff2998",ready:"#ff963f",live:"#c04bff"};
+  const markerColors = {pending:"#ff4fa3",ready:"#f5faff",live:"#38bdf8"};
   const cacheLifetime = 12 * 60 * 60 * 1000;
   const cache = new Map();
   let jobs = [];
@@ -245,7 +245,7 @@
       const stripes = isDesktop() && kinds.length > 1 ? '<defs><linearGradient id="mixed" x1="0%" x2="100%" y1="0%" y2="0%">' + kinds.map((k,i) => '<stop offset="' + (i/kinds.length*100) + '%" stop-color="' + markerColors[k] + '"/><stop offset="' + ((i+1)/kinds.length*100) + '%" stop-color="' + markerColors[k] + '"/>').join("") + '</linearGradient></defs>' : "";
       const fill = stripes ? "url(#mixed)" : color;
       const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="44" height="52" viewBox="0 0 44 52">'
-        + stripes + '<path d="M22 2C10.4 2 1 11.2 1 22.5c0 15.4 21 28 21 28s21-12.6 21-28C43 11.2 33.6 2 22 2z" fill="' + fill + '" stroke="white" stroke-width="3"/>'
+        + stripes + '<path d="M22 2C10.4 2 1 11.2 1 22.5c0 15.4 21 28 21 28s21-12.6 21-28C43 11.2 33.6 2 22 2z" fill="' + fill + '" stroke="' + (isDesktop() && kinds.includes("ready") ? "#526477" : "white") + '" stroke-width="3"/>'
         + '<circle cx="22" cy="22" r="13" fill="white"/><text x="22" y="27" text-anchor="middle" font-family="Arial,sans-serif" font-size="14" font-weight="700" fill="#123b2e">' + localJobs.length + '</text></svg>';
       const marker = new google.maps.Marker({
         map, position, title: localJobs.length + " pickup job" + (localJobs.length === 1 ? "" : "s") + (isDesktop() ? " · " + kinds.map(kindLabel).join(" / ") : ""),
