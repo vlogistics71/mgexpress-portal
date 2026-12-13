@@ -761,4 +761,55 @@ html body #mgDispatchSideMenu.dispatch-side-menu .dispatch-menu-signout{min-heig
 }
 `;
   document.head.appendChild(graphiteMenuStyle);
+
+  // One desktop Home shortcut per dispatch workspace, independent of the menu.
+  const homePages = new Set([...compactWorkspacePages, "deliveries", "inbound-calls", "job"]);
+  if (homePages.has(compactPage) && compactPage !== "dashboard") {
+    const main = document.querySelector("main");
+    if (main && !document.getElementById("mgDesktopHomeShortcut")) {
+      const heading = main.querySelector(":scope > :is(.heading,.heading-row,.page-head,.page-heading,.head)");
+      const existing = heading?.querySelector("a.home-link,a.dashboard-button");
+      const home = document.createElement("a");
+      home.id = "mgDesktopHomeShortcut";
+      home.className = "mg-desktop-home-shortcut";
+      home.href = routeUrl("/dashboard.html");
+      home.title = "Back to dispatch dashboard";
+      home.setAttribute("aria-label","Home — dispatch dashboard");
+      home.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 10 9-7 9 7v10H3zM9 20v-7h6v7"/></svg><span>Home</span>';
+      if (heading) {
+        heading.classList.add("mg-desktop-home-heading");
+        if (existing) existing.classList.add("mg-desktop-home-replaced");
+        heading.appendChild(home);
+      } else {
+        const title = main.querySelector(":scope > h1");
+        if (title) {
+          title.classList.add("mg-desktop-home-title");
+          title.appendChild(home);
+        } else {
+          const bar = document.createElement("div");
+          bar.className = "mg-desktop-home-bar";
+          bar.appendChild(home);
+          main.prepend(bar);
+        }
+      }
+      const homeStyle = document.createElement("style");
+      homeStyle.id = "mg-desktop-home-shortcut-style";
+      homeStyle.textContent = `
+        #mgDesktopHomeShortcut,.mg-desktop-home-bar{display:none!important}
+        @media screen and (min-width:721px){
+          html body main .mg-desktop-home-replaced{display:none!important}
+          html body main .mg-desktop-home-heading{display:flex!important;align-items:center!important;flex-wrap:wrap!important;gap:10px!important;padding-right:58px!important}
+          html body main .mg-desktop-home-heading > div:first-child{flex:1 1 200px!important;min-width:0!important}
+          html body main .mg-desktop-home-title{display:flex!important;align-items:center!important;flex-wrap:wrap!important;gap:10px!important;padding-right:58px!important}
+          html body main .mg-desktop-home-bar{display:flex!important;justify-content:flex-end!important;padding-right:58px!important;margin-bottom:8px!important}
+          html body main #mgDesktopHomeShortcut{box-sizing:border-box!important;display:inline-flex!important;align-items:center!important;justify-content:center!important;flex:0 0 auto!important;gap:6px!important;width:auto!important;min-width:0!important;min-height:36px!important;height:auto!important;padding:7px 11px!important;margin:0 0 0 auto!important;border:1px solid #345b7b!important;border-radius:8px!important;background:#161b23!important;background-image:none!important;color:#38bdf8!important;-webkit-text-fill-color:#38bdf8!important;font-family:system-ui,-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif!important;font-size:13px!important;font-weight:650!important;line-height:1.3!important;text-decoration:none!important;text-transform:none!important;letter-spacing:normal!important;white-space:nowrap!important;text-shadow:none!important;box-shadow:none!important;filter:none!important;transform:none!important}
+          html body main #mgDesktopHomeShortcut svg{display:block!important;width:17px!important;height:17px!important;flex:none!important;fill:none!important;stroke:currentColor!important;stroke-width:1.7!important;stroke-linecap:round!important;stroke-linejoin:round!important}
+          html body main #mgDesktopHomeShortcut span{color:inherit!important;-webkit-text-fill-color:currentColor!important;font:inherit!important}
+          html body main #mgDesktopHomeShortcut:hover{background:#142b39!important;border-color:#38bdf8!important}
+          html body main #mgDesktopHomeShortcut:focus-visible{outline:2px solid #38bdf8!important;outline-offset:2px!important}
+        }
+      `;
+      document.head.appendChild(homeStyle);
+    }
+  }
 })();
