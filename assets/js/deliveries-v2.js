@@ -1261,7 +1261,7 @@
     elements.editPickupSuiteFloor.value = delivery.pickup_suite_floor || "";
     elements.editPickupZip.value = delivery.pickup_zip || "";
     elements.editPickupCity.value = delivery.pickup_city || "";
-    elements.editPickupState.value = delivery.pickup_state || "";
+    elements.editPickupState.value = String(delivery.pickup_state || "").trim().toUpperCase() || "CO";
     elements.editPickupContactName.value = delivery.pickup_contact_name || instruction("Pickup contact", "Pickup Contact") || "";
     elements.editPickupContactPhone.value = delivery.pickup_contact_phone || instruction("Pickup contact phone", "Pickup Contact Phone") || "";
     elements.editPickupInstructions.value = delivery.pickup_instructions || instruction("Pickup instructions", "Pickup Instructions") || "";
@@ -1270,7 +1270,7 @@
     elements.editDeliverySuiteFloor.value = delivery.delivery_suite_floor || "";
     elements.editDeliveryZip.value = delivery.delivery_zip || "";
     elements.editDeliveryCity.value = delivery.delivery_city || "";
-    elements.editDeliveryState.value = delivery.delivery_state || "";
+    elements.editDeliveryState.value = String(delivery.delivery_state || "").trim().toUpperCase() || "CO";
     elements.editDeliveryContactName.value = delivery.delivery_contact_name || delivery.delivery_recipient_name || delivery.pod_recipient_name || instruction("Delivery contact", "Delivery Contact") || "";
     elements.editDeliveryContactPhone.value = delivery.delivery_contact_phone || instruction("Delivery contact phone", "Delivery Contact Phone") || "";
     elements.editDeliveryInstructions.value = delivery.delivery_instructions || instruction("Delivery instructions", "Delivery Instructions") || "";
