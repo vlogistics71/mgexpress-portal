@@ -38,7 +38,7 @@
   <title>Deliveries | MG Express Dispatch</title>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="assets/js/config.js"></script>
-  <script defer src="assets/js/deliveries-v2.js?v=20261212-default-co"></script>
+  <script defer src="assets/js/deliveries-v2.js?v=20261212-dispatch-payment-link"></script>
   <link rel="stylesheet" href="/assets/css/mobile-delivery-details-steps.css?v=20261116-overview2">
   <style>
     * { box-sizing: border-box; }
@@ -2676,6 +2676,11 @@ html body.mg-deliveries-page.mg-deliveries-page.mg-deliveries-page #editJobModal
 html body.mg-deliveries-page.mg-deliveries-page.mg-deliveries-page #editJobModal #editCalculatePriceBtn{min-height:42px!important;font-size:14px!important;width:100%!important;white-space:normal!important}
 html body.mg-deliveries-page.mg-deliveries-page.mg-deliveries-page #editJobModal .edit-panel.mg-steps-ready #editJobForm > .edit-actions{display:none!important}
 }
+</style>
+<style id="mg-delivery-payment-action">
+html body.mg-deliveries-page #deliveryDetailsModal .ios-order-hero > div:has([data-details-action="approve-send-payment"]){grid-column:1/-1!important;min-width:0!important;margin-top:6px!important}
+html body.mg-deliveries-page #deliveryDetailsModal .ios-order-hero [data-details-action="approve-send-payment"]{width:100%!important;min-height:44px!important;white-space:normal!important;background:#142b39!important;background-image:none!important;border:1px solid #38bdf8!important;color:#38bdf8!important;-webkit-text-fill-color:currentColor!important;border-radius:8px!important;box-shadow:none!important}
+html body.mg-deliveries-page #deliveryDetailsModal .ios-order-hero [data-details-action="approve-send-payment"]:disabled{opacity:.55}
 </style>
 </body>
 </html>
