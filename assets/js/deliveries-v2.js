@@ -542,6 +542,19 @@
     return "Pending";
   }
 
+  // Visual stage only. Preserve workflow state and existing filtering.
+  function deliveryOutlineStage(delivery) {
+    const label = getStatusLabel(delivery);
+    if (label !== "Pending") return label.toLowerCase().replace(/\s+/g, "-");
+    const status = clean(delivery?.status);
+    const payment = clean(delivery?.payment_status);
+    const settled = ["paid","refunded","partially_refunded","test","test_job"].includes(payment);
+    const awaiting = ["waiting_payment","awaiting_payment"].includes(status) ||
+      ["waiting_payment","payment_sent","sent"].includes(payment) ||
+      (payment === "pending" && Number(delivery?.approved_price) > 0);
+    return !settled && awaiting ? "waiting-payment" : "pending";
+  }
+
   function getDriverDisplayName(driver) {
     return String(
       driver?.full_name ||
@@ -905,6 +918,7 @@
       const categoryClass = getCategoryClass(delivery.job_category);
       const categoryLabel = getCategoryLabel(delivery.job_category);
       const statusLabel = getStatusLabel(delivery);
+      const outlineStage = deliveryOutlineStage(delivery);
       const pickupAddress = escapeHtml((delivery.pickup_business_name ? delivery.pickup_business_name+" • " : "")+displayFullAddress(delivery,"pickup"));
       const deliveryAddress = escapeHtml((delivery.delivery_business_name ? delivery.delivery_business_name+" • " : "")+displayFullAddress(delivery,"delivery"));
       const driverName = driverNameById(delivery.assigned_driver_id);
@@ -919,12 +933,12 @@
       const statusClass = isComplete(delivery) ? "stat" : isRejected(delivery) ? "return" : "";
       const serviceLabel = [delivery.delivery_speed, delivery.service_level].filter(Boolean).join(" • ");
       return `
-        <div class="card ${categoryClass}" data-job-stage="${escapeHtml(statusLabel.toLowerCase().replace(/\s+/g, "-"))}" data-delivery-id="${escapeHtml(String(delivery.id || ""))}" role="button" tabindex="0" aria-label="Open ${escapeHtml(delivery.job_number || "delivery")} details">
+        <div class="card ${categoryClass}" data-job-stage="${escapeHtml(statusLabel.toLowerCase().replace(/\s+/g, "-"))}" data-outline-stage="${escapeHtml(outlineStage)}" data-delivery-id="${escapeHtml(String(delivery.id || ""))}" role="button" tabindex="0" aria-label="Open ${escapeHtml(delivery.job_number || "delivery")} details">
           <div class="card-main">
             <div class="job-identity">
               <div class="job-heading">
                 <span class="job-number">${escapeHtml(delivery.job_number || "Delivery")}</span>
-                <span class="badge ${statusClass}">${escapeHtml(statusLabel)}</span>
+                <span class="badge ${statusClass}">${outlineStage === "waiting-payment" ? '<span class="mg-queue-original-status">Pending</span><span class="mg-queue-payment-status" hidden>Waiting Payment</span>' : escapeHtml(statusLabel)}</span>
               </div>
               <div class="card-topline">
                 <span class="badge order-extra-tag">${escapeHtml(categoryLabel)}</span>
