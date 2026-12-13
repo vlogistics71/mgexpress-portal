@@ -46,10 +46,29 @@
   status = 301
   force = true
 
+# Consolidate legacy Active Jobs routes into Today's Deliveries.
+[[redirects]]
+  from = "/jobs"
+  to = "/deliveries.html"
+  status = 302
+  force = true
+
+[[redirects]]
+  from = "/jobs/"
+  to = "/deliveries.html"
+  status = 302
+  force = true
+
+[[redirects]]
+  from = "/jobs.html"
+  to = "/deliveries.html"
+  status = 302
+  force = true
+
 [[redirects]]
   from = "/jobs-backup.html"
-  to = "/jobs.html"
-  status = 301
+  to = "/deliveries.html"
+  status = 302
   force = true
 
 [[redirects]]
