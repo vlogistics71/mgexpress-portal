@@ -1062,5 +1062,56 @@ body.mg-vice-operations .stats .stat-label{order:1!important;color:#fff!importan
   </script>
 
   <script src="/dispatch-menu.js?v=20261129-command-center-menu-v1"></script>
+<style id="mg-desktop-history-graphite">
+@media screen and (min-width:721px){
+html body.mg-vice-operations.mg-vice-operations.mg-vice-operations{background:#101113!important;background-image:none!important;color:#f5faff!important;color-scheme:dark}
+html body.mg-vice-operations.mg-vice-operations.mg-vice-operations > main.container{width:100%!important;max-width:1440px!important;margin:0 auto!important;padding:26px clamp(16px,2vw,28px) 28px!important}
+html body.mg-vice-operations.mg-vice-operations.mg-vice-operations > main.container > .heading-row{align-items:center!important;padding-right:54px!important;margin:0 0 18px!important;gap:12px!important}
+html body.mg-vice-operations.mg-vice-operations.mg-vice-operations > main.container .eyebrow{font-size:13px!important;color:#b8c7d8!important;-webkit-text-fill-color:currentColor!important;margin:0 0 5px!important}
+html body.mg-vice-operations.mg-vice-operations.mg-vice-operations > main.container h1{font-size:clamp(26px,2.7vw,34px)!important;line-height:1.2!important;color:#f5faff!important;-webkit-text-fill-color:currentColor!important;text-shadow:none!important}
+html body.mg-vice-operations.mg-vice-operations.mg-vice-operations > main.container > .stats{gap:12px!important;margin:0 0 16px!important;grid-template-columns:repeat(3,minmax(0,1fr))!important}
+html body.mg-vice-operations.mg-vice-operations.mg-vice-operations > main.container > .stats > .stat-card{--history-accent:#38bdf8;min-height:80px!important;height:auto!important;padding:14px 18px!important;flex-direction:row!important;justify-content:space-between!important;gap:10px!important;background:#161b23!important;background-image:none!important;border:1px solid #345b7b!important;border-radius:11px!important;box-shadow:none!important;backdrop-filter:none!important;text-align:left!important}
+html body.mg-vice-operations.mg-vice-operations.mg-vice-operations > main.container > .stats > .stat-card:nth-child(2){--history-accent:#6ee7a2;border-color:#4f9c78!important}
+html body.mg-vice-operations.mg-vice-operations.mg-vice-operations > main.container > .stats > .stat-card:nth-child(3){--history-accent:#ff5c6c;border-color:#a85c69!important}
+html body.mg-vice-operations.mg-vice-operations.mg-vice-operations > main.container > .stats .stat-label{font-size:15px!important;line-height:1.3!important;margin:0!important;color:#b8c7d8!important;-webkit-text-fill-color:currentColor!important}
+html body.mg-vice-operations.mg-vice-operations.mg-vice-operations > main.container > .stats .stat-number{font-size:32px!important;line-height:1.1!important;color:var(--history-accent)!important;-webkit-text-fill-color:currentColor!important}
+html body.mg-vice-operations.mg-vice-operations.mg-vice-operations > main.container > .filters{padding:0!important;background:transparent!important;background-image:none!important;border:0!important;box-shadow:none!important;backdrop-filter:none!important}
+html body.mg-vice-operations.mg-vice-operations.mg-vice-operations > main.container .filter-grid{grid-template-columns:minmax(0,1.8fr) minmax(140px,1fr) minmax(130px,.8fr) minmax(130px,.8fr) auto!important;gap:10px!important;align-items:end!important}
+html body.mg-vice-operations.mg-vice-operations.mg-vice-operations > main.container .search-field{grid-column:auto!important}
+html body.mg-vice-operations.mg-vice-operations.mg-vice-operations > main.container .field{min-width:0!important}
+html body.mg-vice-operations.mg-vice-operations.mg-vice-operations > main.container .field label{font-size:12px!important;line-height:1.3!important;margin:0 0 6px!important;color:#b8c7d8!important;-webkit-text-fill-color:currentColor!important}
+html body.mg-vice-operations.mg-vice-operations.mg-vice-operations > main.container .field :is(input,select){width:100%!important;min-width:0!important;min-height:42px!important;height:42px!important;padding:8px 10px!important;border:1px solid #345b7b!important;border-radius:8px!important;background:#161b23!important;background-image:none!important;color:#f5faff!important;-webkit-text-fill-color:currentColor!important;font-size:14px!important;box-shadow:none!important}
+html body.mg-vice-operations.mg-vice-operations.mg-vice-operations > main.container input::placeholder{color:#a1adbb!important;opacity:1!important}
+html body.mg-vice-operations.mg-vice-operations.mg-vice-operations > main.container :is(.active-button,.refresh-button){min-height:42px!important;padding:8px 14px!important;border:1px solid #345b7b!important;border-radius:8px!important;background:#161b23!important;background-image:none!important;color:#38bdf8!important;-webkit-text-fill-color:currentColor!important;font-size:14px!important;box-shadow:none!important;white-space:nowrap!important}
+html body.mg-vice-operations.mg-vice-operations.mg-vice-operations > main.container .active-button{border-color:#38bdf8!important}
+html body.mg-vice-operations.mg-vice-operations.mg-vice-operations > main.container > .list-heading{margin:20px 0 10px!important}
+html body.mg-vice-operations.mg-vice-operations.mg-vice-operations > main.container .list-heading h2{font-size:20px!important;color:#f5faff!important}
+html body.mg-vice-operations.mg-vice-operations.mg-vice-operations > main.container .visible-count{font-size:13px!important;color:#b8c7d8!important}
+html body.mg-vice-operations.mg-vice-operations.mg-vice-operations > main.container #historyList.history-list{display:grid!important;gap:8px!important;align-content:start!important;background:transparent!important;background-image:none!important;border:0!important;box-shadow:none!important;overflow:visible!important;padding:0!important}
+html body.mg-vice-operations.mg-vice-operations.mg-vice-operations > main.container #historyList .history-row{--history-accent:#a1adbb;display:grid!important;grid-template-columns:minmax(0,2fr) minmax(110px,.8fr) minmax(160px,1fr) 20px!important;grid-template-rows:auto auto!important;gap:3px 16px!important;min-height:78px!important;padding:10px 16px!important;border:1px solid #34536b!important;border-left:4px solid var(--history-accent)!important;border-radius:10px!important;background:#161b23!important;background-image:none!important;box-shadow:none!important;color:#f5faff!important}
+html body.mg-vice-operations.mg-vice-operations.mg-vice-operations > main.container #historyList .history-row:has(.status-delivered){--history-accent:#6ee7a2;border-color:#4f9c78!important;border-left-color:var(--history-accent)!important}
+html body.mg-vice-operations.mg-vice-operations.mg-vice-operations > main.container #historyList .history-row:has(:is(.status-cancelled,.status-canceled)){--history-accent:#ff5c6c;border-color:#a85c69!important;border-left-color:var(--history-accent)!important}
+html body.mg-vice-operations.mg-vice-operations.mg-vice-operations > main.container #historyList .customer-block{grid-column:1;grid-row:1;min-width:0!important;align-self:end}
+html body.mg-vice-operations.mg-vice-operations.mg-vice-operations > main.container #historyList .customer-name{font-size:17px!important;font-weight:800!important;line-height:1.3!important;color:#f5faff!important;-webkit-text-fill-color:currentColor!important;overflow-wrap:anywhere!important}
+html body.mg-vice-operations.mg-vice-operations.mg-vice-operations > main.container #historyList .customer-email{font-size:12px!important;line-height:1.3!important;margin:2px 0 0!important;color:#b8c7d8!important;-webkit-text-fill-color:currentColor!important;overflow-wrap:anywhere!important}
+html body.mg-vice-operations.mg-vice-operations.mg-vice-operations > main.container #historyList .job-number{grid-column:1;grid-row:2;align-self:start;font-size:12px!important;font-weight:600!important;color:#b8c7d8!important;-webkit-text-fill-color:currentColor!important;overflow-wrap:anywhere!important}
+html body.mg-vice-operations.mg-vice-operations.mg-vice-operations > main.container #historyList .status-pill{grid-column:2;grid-row:1/3;justify-self:start;box-sizing:border-box!important;width:max-content!important;max-width:100%!important;min-width:0!important;height:auto!important;padding:5px 10px!important;font-size:12px!important;line-height:1.3!important;color:var(--history-accent)!important;-webkit-text-fill-color:currentColor!important;background:transparent!important;background-image:none!important;border:1px solid var(--history-accent)!important;box-shadow:none!important;white-space:normal!important}
+html body.mg-vice-operations.mg-vice-operations.mg-vice-operations > main.container #historyList .closed-block{grid-column:3;grid-row:1/3;min-width:0}
+html body.mg-vice-operations.mg-vice-operations.mg-vice-operations > main.container #historyList .closed-label{font-size:10px!important;color:#a1adbb!important;margin-bottom:4px!important}
+html body.mg-vice-operations.mg-vice-operations.mg-vice-operations > main.container #historyList .closed-date{font-size:13px!important;line-height:1.4!important;color:#f5faff!important;overflow-wrap:anywhere!important}
+html body.mg-vice-operations.mg-vice-operations.mg-vice-operations > main.container #historyList .arrow{grid-column:4;grid-row:1/3;justify-self:end;color:var(--history-accent)!important;font-size:23px!important}
+html body.mg-vice-operations.mg-vice-operations.mg-vice-operations > main.container #historyList .history-row:hover{background:#19232e!important;background-image:none!important;border-color:var(--history-accent)!important}
+html body.mg-vice-operations.mg-vice-operations.mg-vice-operations > main.container #historyList .empty{background:#161b23!important;background-image:none!important;border:1px dashed #345b7b!important;border-radius:11px!important;color:#b8c7d8!important;box-shadow:none!important}
+html body.mg-vice-operations.mg-vice-operations.mg-vice-operations > main.container #historyList .error{background:#21191e!important;border:1px solid #a85c69!important;color:#ff9ba9!important}
+html body.mg-vice-operations.mg-vice-operations.mg-vice-operations > main.container :is(a,button,input,select):focus-visible{outline:2px solid #38bdf8!important;outline-offset:2px!important;box-shadow:none!important}
+}
+@media screen and (min-width:721px) and (max-width:1000px){
+html body.mg-vice-operations.mg-vice-operations.mg-vice-operations > main.container .filter-grid{grid-template-columns:repeat(2,minmax(0,1fr)) auto!important}
+html body.mg-vice-operations.mg-vice-operations.mg-vice-operations > main.container .search-field{grid-column:1/3!important}
+html body.mg-vice-operations.mg-vice-operations.mg-vice-operations > main.container .filter-grid > .field:nth-child(2){grid-column:3}
+html body.mg-vice-operations.mg-vice-operations.mg-vice-operations > main.container #historyList .history-row{gap:3px 10px!important;grid-template-columns:minmax(0,1.6fr) minmax(95px,.8fr) minmax(120px,1fr) 16px!important}
+html body.mg-vice-operations.mg-vice-operations.mg-vice-operations > main.container #historyList .customer-name{font-size:15px!important}
+}
+</style>
 </body>
 </html>
