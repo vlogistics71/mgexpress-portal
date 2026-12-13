@@ -6686,6 +6686,23 @@ html body.mg-main-dashboard.mg-main-dashboard.mobile-create-expanded #createJobS
   html body.mg-main-dashboard.mg-main-dashboard.mobile-create-expanded:not(.desktop-create-expanded) #createJobSection #createJobForm .pricing-assistant :is(.pricing-extra-options,.price-chart-details) > summary{font-size:13px!important;line-height:1.3!important;min-height:0!important;padding:8px 0!important;margin:0!important}
 }
 </style>
+<style id="mg-mobile-payment-confirmation-compact">
+@media screen and (max-width:720px){
+html body.mg-main-dashboard.mg-main-dashboard.mobile-create-expanded #createJobSection #createJobForm #paymentPanel:not([hidden]){gap:10px!important;padding:13px!important}
+html body.mg-main-dashboard.mg-main-dashboard.mobile-create-expanded #createJobSection #createJobForm #paymentPanel .payment-panel-header{grid-template-columns:minmax(0,1fr)!important;gap:5px!important}
+html body.mg-main-dashboard.mg-main-dashboard.mobile-create-expanded #createJobSection #createJobForm #paymentPanel .payment-panel-grid .payment-panel-row:nth-child(2){display:none!important}
+html body.mg-main-dashboard.mg-main-dashboard.mobile-create-expanded #createJobSection #createJobForm #paymentPanel #paymentPanelUrl{display:none!important}
+html body.mg-main-dashboard.mg-main-dashboard.mobile-create-expanded #createJobSection #createJobForm #paymentPanel .payment-panel-link:has(#paymentPanelUrl:not([hidden])) #paymentPanelAvailability{display:none!important}
+html body.mg-main-dashboard.mg-main-dashboard.mobile-create-expanded #createJobSection #createJobForm #paymentPanel .payment-panel-link{padding:0!important;margin:0!important;background:none!important;border:0!important;min-height:0!important}
+html body.mg-main-dashboard.mg-main-dashboard.mobile-create-expanded #createJobSection #createJobForm #paymentPanel .lookup-confirm-title{font-size:12px!important;letter-spacing:.035em!important;margin:0!important;color:#38bdf8!important}
+html body.mg-main-dashboard.mg-main-dashboard.mobile-create-expanded #createJobSection #createJobForm #paymentPanel .lookup-confirm-copy{font-size:12px!important;line-height:1.4!important}
+html body.mg-main-dashboard.mg-main-dashboard.mobile-create-expanded #createJobSection #createJobForm #paymentPanel .payment-panel-actions:not(:empty){display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:7px!important;margin:0!important;padding:0!important}
+html body.mg-main-dashboard.mg-main-dashboard.mobile-create-expanded #createJobSection #createJobForm #paymentPanel .payment-panel-actions button{box-sizing:border-box!important;width:100%!important;min-width:0!important;min-height:44px!important;height:auto!important;padding:9px 6px!important;font-size:14px!important;line-height:1.25!important;white-space:normal!important;background:#142b39!important;background-image:none!important;color:#38bdf8!important;border:1px solid #38bdf8!important;border-radius:8px!important}
+html body.mg-main-dashboard.mg-main-dashboard.mobile-create-expanded #createJobSection #createJobForm #paymentPanel .payment-panel-actions button.secondary{background:#161b23!important;border-color:#34536b!important;color:#dcebff!important}
+html body.mg-main-dashboard.mg-main-dashboard.mobile-create-expanded #createJobSection #createJobForm #paymentPanel .payment-panel-actions button:disabled{opacity:.5!important}
+html body.mg-main-dashboard.mg-main-dashboard.mobile-create-expanded #createJobSection #createJobForm #paymentPanel .mg-mobile-confirm-actions[hidden]{margin-top:6px!important;padding-top:10px!important;border-top:1px solid #34536b!important}
+}
+</style>
 </body>
 </html>
 
