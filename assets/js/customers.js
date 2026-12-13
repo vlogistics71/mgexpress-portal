@@ -108,7 +108,7 @@
       const detail = [customer.name, customer.email, customer.phone].filter(Boolean).join(" · ");
       return `
         <article class="saved-customer-row">
-          <div class="saved-customer-title">${escapeHtml(title)}</div>
+          <div class="saved-customer-title"><a class="saved-customer-record-link" href="/customer-record.html?id=${encodeURIComponent(String(customer.id))}">${escapeHtml(title)}</a></div>
           ${detail ? `<div class="saved-customer-detail">${escapeHtml(detail)}</div>` : ""}
           <div class="saved-customer-actions">
             <span class="saved-customer-badge">Saved Customer</span>
