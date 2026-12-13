@@ -5329,7 +5329,8 @@
       const role = String(profileResult.data.role || "").toLowerCase();
       if (!["admin", "staff", "dispatcher"].includes(role)) {
         if (role === "driver") {
-          location.replace("https://drivers.migenteexpress.com");
+          await client.auth.signOut({ scope: "local" });
+          location.replace("/index.html?portal=driver");
           return null;
         }
 
