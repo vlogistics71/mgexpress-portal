@@ -120,17 +120,17 @@ function resolveInvoiceNumber(quote, invoice) {
 
 function resolveInvoiceTotal(quote, invoice) {
   const invoiceAmount = Number(invoice?.amount);
-  if (Number.isFinite(invoiceAmount)) {
+  if (hasValue(invoice?.amount) && Number.isFinite(invoiceAmount)) {
     return invoiceAmount;
   }
 
   const customerCharge = Number(quote?.customer_charge);
-  if (Number.isFinite(customerCharge)) {
+  if (hasValue(quote?.customer_charge) && Number.isFinite(customerCharge)) {
     return customerCharge;
   }
 
   const approvedPrice = Number(quote?.approved_price);
-  if (Number.isFinite(approvedPrice)) {
+  if (hasValue(quote?.approved_price) && Number.isFinite(approvedPrice)) {
     return approvedPrice;
   }
 
@@ -145,7 +145,8 @@ function money(value) {
 }
 
 function formatDate(value) {
-  const date = new Date(value || Date.now());
+  if (!value) return "-";
+  const date = new Date(value);
   if (Number.isNaN(date.getTime())) {
     return "-";
   }
@@ -153,7 +154,8 @@ function formatDate(value) {
   return new Intl.DateTimeFormat("en-US", {
     month: "short",
     day: "2-digit",
-    year: "numeric"
+    year: "numeric",
+    timeZone: /^\d{4}-\d{2}-\d{2}$/.test(String(value)) ? "UTC" : "America/Denver"
   }).format(date);
 }
 
@@ -335,10 +337,9 @@ exports.handler = async function handler(event) {
       return toJsonResponse(400, { error: "quote_id is required" });
     }
 
-    const quote = await loadQuoteById(
-      quoteId,
-      "id,job_number,customer_name,customer_email,customer_phone,pickup_address,delivery_address,delivery_scheduled_at,scheduled_at,pickup_time,delivery_time,approved_price,customer_charge,payment_status,payment_link_url,customer_payment_link,invoice_payment_link,payment_url"
-    );
+    // Optional scheduling and payment fields vary across database versions.
+    // This server-side, dispatch-authorized lookup must not request nonexistent columns.
+    const quote = await loadQuoteById(quoteId);
 
     if (!quote) {
       return toJsonResponse(404, { error: "Job not found" });
@@ -355,8 +356,9 @@ exports.handler = async function handler(event) {
     const serviceDate = formatDate(firstPresentValue([
       quote.delivery_scheduled_at,
       quote.scheduled_at,
-      quote.pickup_time,
-      quote.delivery_time,
+      quote.scheduled_date,
+      quote.estimated_delivery_start,
+      quote.completed_at,
       quote.created_at,
       invoice?.created_at
     ]));
