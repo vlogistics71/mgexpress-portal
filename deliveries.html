@@ -2835,5 +2835,23 @@ html body.mg-deliveries-page.mg-deliveries-page.mg-deliveries-page.mg-deliveries
 html body.mg-deliveries-page.mg-deliveries-page.mg-deliveries-page.mg-deliveries-page #assignModal button:disabled{opacity:.55!important}
 }
 </style>
+<style id="mg-mobile-order-status-outlines">
+@media screen and (max-width:720px) {
+html body.mg-deliveries-page.mg-deliveries-page.mg-deliveries-page > main.container #deliveryList > .card[role="button"]{--job-accent:#38bdf8!important;border-color:var(--job-accent)!important;border-left-color:var(--job-accent)!important}
+html body.mg-deliveries-page.mg-deliveries-page.mg-deliveries-page > main.container #deliveryList > .card[role="button"][data-outline-stage="pending"]{--job-accent:#ff4fa3!important}
+html body.mg-deliveries-page.mg-deliveries-page.mg-deliveries-page > main.container #deliveryList > .card[role="button"][data-outline-stage="waiting-payment"]{--job-accent:#ff5c6c!important}
+html body.mg-deliveries-page.mg-deliveries-page.mg-deliveries-page > main.container #deliveryList > .card[role="button"][data-outline-stage="ready"]{--job-accent:#f5faff!important}
+html body.mg-deliveries-page.mg-deliveries-page.mg-deliveries-page > main.container #deliveryList > .card[role="button"][data-outline-stage="assigned"]{--job-accent:#38bdf8!important}
+html body.mg-deliveries-page.mg-deliveries-page.mg-deliveries-page > main.container #deliveryList > .card[role="button"][data-outline-stage="accepted"]{--job-accent:#38bdf8!important}
+html body.mg-deliveries-page.mg-deliveries-page.mg-deliveries-page > main.container #deliveryList > .card[role="button"][data-outline-stage="in-transit"]{--job-accent:#38bdf8!important}
+html body.mg-deliveries-page.mg-deliveries-page.mg-deliveries-page > main.container #deliveryList > .card[role="button"][data-outline-stage="completed"]{--job-accent:#6ee7a2!important}
+html body.mg-deliveries-page.mg-deliveries-page.mg-deliveries-page > main.container #deliveryList > .card[role="button"][data-outline-stage="cancelled"]{--job-accent:#ff9ba9!important}
+html body.mg-deliveries-page.mg-deliveries-page.mg-deliveries-page > main.container #deliveryList > .card[role="button"][data-outline-stage="canceled"]{--job-accent:#ff9ba9!important}
+html body.mg-deliveries-page.mg-deliveries-page.mg-deliveries-page > main.container #deliveryList > .card[role="button"][data-outline-stage="rejected"]{--job-accent:#ff9ba9!important}
+html body.mg-deliveries-page.mg-deliveries-page.mg-deliveries-page > main.container #deliveryList > .card[role="button"] .job-heading .badge {color:var(--job-accent)!important;border-color:var(--job-accent)!important;background:color-mix(in srgb,var(--job-accent) 8%,transparent)!important;-webkit-text-fill-color:currentColor!important}
+html body.mg-deliveries-page.mg-deliveries-page.mg-deliveries-page > main.container #deliveryList > .card[role="button"][data-outline-stage="waiting-payment"] .mg-queue-original-status {display:none!important}
+html body.mg-deliveries-page.mg-deliveries-page.mg-deliveries-page > main.container #deliveryList > .card[role="button"][data-outline-stage="waiting-payment"] .mg-queue-payment-status {display:inline!important}
+}
+</style>
 </body>
 </html>
