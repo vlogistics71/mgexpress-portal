@@ -2481,9 +2481,9 @@
     deleteTestButton.addEventListener("click", async () => {
       const jobNumber = String(delivery.job_number || "").trim();
       if (!jobNumber) { err.textContent = "This job has no job number, so it cannot be safely confirmed for deletion."; return; }
-      const typed = window.prompt(`TEST JOB ONLY: Permanently delete ${jobNumber}? This cannot be undone. Type the exact job number to continue:`);
+      const typed = window.prompt(`TEST JOB ONLY: Permanently delete ${jobNumber}? This cannot be undone. Type YES to continue:`);
       if (typed === null) return;
-      if (typed.trim() !== jobNumber) { err.textContent = "The job number did not match. Nothing was deleted."; return; }
+      if (typed.trim().toLowerCase() !== "yes") { err.textContent = "Type YES to confirm. Nothing was deleted."; return; }
       if (!window.confirm(`Permanently delete test job ${jobNumber} from dispatch?`)) return;
       deleteTestButton.disabled = true; deleteTestButton.textContent = "Deleting…";
       try {
