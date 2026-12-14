@@ -4,7 +4,7 @@
 <meta charset="utf-8">
   <!-- Hold the first paint until the existing page and shared theme have initialized. -->
   <style id="mg-first-paint-style">
-    html.mg-first-paint { background:#17051f !important; }
+    html.mg-first-paint { background:#101113 !important; }
     html.mg-first-paint body { opacity:0 !important; }
   </style>
   <script id="mg-first-paint-init">
@@ -241,7 +241,7 @@ body.mg-compact-inbound-calls .stats > .stat {
 }
 </style>
 </head>
-<body class="mg-compact-inbound-calls mg-vice-operations">
+<body id="mgCallsWorkspace" class="mg-compact-inbound-calls mg-vice-operations">
 
 <main>
 <h1><span class="calls-desktop-title">Incoming Calls &amp; Follow-Up</span><span class="calls-mobile-title">Calls</span></h1>
@@ -255,9 +255,9 @@ body.mg-compact-inbound-calls .stats > .stat {
 <div class="stat calls-mobile-stat calls-quote-stat"><b id="quoteCalls">—</b>Quotes</div>
 </section>
 <div class="controls">
-<input id="search" placeholder="Search phone, call ID, notes" aria-label="Search calls">
+<input id="search" placeholder="Search calls" aria-label="Search calls">
 <select id="filter" aria-label="Filter follow-up status">
-<option value="all">All incoming calls</option>
+<option value="all">All calls</option>
 <option value="needs_follow_up">Needs follow-up</option>
 <option value="contacted">Followed up</option>
 <option value="no_follow_up_needed">No follow-up needed</option>
@@ -324,7 +324,7 @@ return '<article class="card" data-call-id="'+safe(c.provider_call_id)+'">'+
 '<p><strong>Result:</strong> '+safe(c.end_reason||c.call_outcome||(c.ended_at?"Call ended":"Call in progress"))+'</p>'+
 (c.summary?'<p><strong>Summary:</strong> '+safe(c.summary)+'</p>':"")+
 '</div></article>';
-}).join(""):'<div class="card empty"><span class="calls-mobile-title">No calls match these filters. New calls will appear after the inbound webhook is connected and tested.</span><span class="calls-desktop-title">'+(calls.length?'No calls match your search or selected filter.':'No recent calls. New call records will appear here when received.')+'</span></div>';
+}).join(""):'<div class="card empty">'+(calls.length?'No calls match your filters.':'No incoming calls yet.')+'</div>';
 }
 async function token(){
 const {data,error}=await client.auth.getSession();
@@ -550,6 +550,46 @@ html body.mg-compact-inbound-calls.mg-compact-inbound-calls.mg-compact-inbound-c
 html body.mg-compact-inbound-calls.mg-compact-inbound-calls.mg-compact-inbound-calls > main #cards .calls-mobile-outcome{grid-row:3}
 html body.mg-compact-inbound-calls.mg-compact-inbound-calls.mg-compact-inbound-calls > main #cards .actions{grid-column:3;grid-row:1/3}
 html body.mg-compact-inbound-calls.mg-compact-inbound-calls.mg-compact-inbound-calls > main > .stats > .stat:nth-child(-n+3){padding:12px!important;font-size:13px!important}
+}
+</style>
+
+<style id="mg-calls-graphite-final">
+/* Scope the final graphite skin to this workspace, including shared theme overrides. */
+html:has(>body#mgCallsWorkspace) {background:#101113!important;color-scheme:dark}
+html body#mgCallsWorkspace {
+  --background:#101113;--bg:#101113;--ink:#f5faff;--muted:#b8c7d8;--line:#345b7b;--green:#38bdf8;
+  background:#101113!important;background-image:none!important;color:#f5faff!important;color-scheme:dark;
+}
+html body#mgCallsWorkspace > main {background:transparent!important;box-shadow:none!important}
+html body#mgCallsWorkspace > main > h1 {color:#f5faff!important;-webkit-text-fill-color:#f5faff!important;text-shadow:none!important}
+html body#mgCallsWorkspace > main #cards > .empty {padding:14px!important;min-height:0!important;text-align:center;color:#b8c7d8!important;font-size:14px!important;line-height:1.4!important;background:rgba(22,27,35,.70)!important;border:1px solid #345b7b!important;box-shadow:none!important}
+html body#mgCallsWorkspace > main > #message:empty {display:none!important}
+html body#mgCallsWorkspace > main > #message {color:#ffb35c!important}
+@media(max-width:720px) {
+  html body#mgCallsWorkspace > main {padding:10px 12px 8px!important;gap:6px!important}
+  html body#mgCallsWorkspace > main > h1 {font-size:24px!important;line-height:1.2!important;margin:0 0 3px!important}
+  html body#mgCallsWorkspace > main > .stats {grid-template-columns:repeat(4,minmax(0,1fr))!important;grid-template-rows:40px!important;gap:5px!important;margin:0 0 4px!important;min-height:0!important;height:auto!important}
+  html body#mgCallsWorkspace > main > .stats > .stat:not(.calls-desktop-stat) {display:flex!important;grid-column:auto!important;height:40px!important;min-height:0!important;padding:3px 2px!important;gap:1px!important;border-radius:9px!important;background:rgba(22,27,35,.72)!important;background-image:none!important;color:#b8c7d8!important;border:1px solid #345b7b!important;box-shadow:none!important;font-size:10px!important;line-height:1.1!important}
+  html body#mgCallsWorkspace > main > .stats > .stat b {font-size:19px!important;line-height:1!important;color:#f5faff!important}
+  html body#mgCallsWorkspace > main > .controls {display:grid!important;grid-template-columns:minmax(0,1fr) minmax(0,.8fr) 38px!important;gap:5px!important;margin:0 0 3px!important;padding:0!important;background:transparent!important;border:0!important;box-shadow:none!important}
+  html body#mgCallsWorkspace > main > .controls :is(input,select,button) {height:38px!important;min-height:38px!important;width:100%!important;min-width:0!important;margin:0!important;padding:5px 7px!important;border-radius:9px!important;background:rgba(22,27,35,.76)!important;background-image:none!important;border:1px solid #345b7b!important;color:#f5faff!important;box-shadow:none!important;font-size:12px!important}
+  html body#mgCallsWorkspace > main > .controls #refresh {font-size:22px!important;padding:0!important;color:#38bdf8!important}
+  html body#mgCallsWorkspace input::placeholder {color:#a1adbb!important;opacity:1!important}
+  html body#mgCallsWorkspace > main > #cards {gap:5px!important;padding:0!important;grid-auto-rows:max-content!important;align-content:start!important}
+  html body#mgCallsWorkspace #cards > .card {background:rgba(22,27,35,.75)!important;background-image:none!important;border:1px solid #345b7b!important;border-radius:9px!important;box-shadow:none!important;color:#f5faff!important}
+  html body#mgCallsWorkspace #cards .card-head {grid-template-columns:minmax(0,1fr) auto auto!important;gap:3px 5px!important;padding:6px 8px!important}
+  html body#mgCallsWorkspace #cards .phone,html body#mgCallsWorkspace #cards .phone a {font-size:14px!important;line-height:1.2!important;color:#f5faff!important}
+  html body#mgCallsWorkspace #cards .call-date {font-size:10px!important;line-height:1.2!important;color:#b8c7d8!important}
+  html body#mgCallsWorkspace #cards .card-head .tag {font-size:10px!important;padding:2px 5px!important;line-height:1.15!important}
+  html body#mgCallsWorkspace #cards .caller-history {grid-column:1/3;grid-row:2}
+  html body#mgCallsWorkspace #cards .calls-mobile-outcome {gap:3px!important}
+  html body#mgCallsWorkspace #cards .calls-result-preview {font-size:11px!important;line-height:1.2!important;color:#b8c7d8!important}
+  html body#mgCallsWorkspace #cards .actions button {min-height:32px!important;font-size:11px!important;padding:4px 7px!important}
+  html body#mgCallsWorkspace #cards .card-body :is(p,.meta) {color:#b8c7d8!important}
+  html body#mgCallsWorkspace #cards .card-body .tag {background:rgba(56,189,248,.09)!important;border-color:#345b7b!important;color:#dcebff!important}
+  html body#mgCallsWorkspace #cards .card-body .tag.needs {color:#ffd7a8!important;border-color:#ad7840!important}
+  html body#mgCallsWorkspace #cards .card-body[hidden] {display:none!important}
+  html body#mgCallsWorkspace #mgMobileNav {background:#101113!important;background-image:none!important;border-top-color:#345b7b!important}
 }
 </style>
 </body>
