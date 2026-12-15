@@ -38,7 +38,7 @@
   <title>Deliveries | MG Express Dispatch</title>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="assets/js/config.js"></script>
-  <script defer src="assets/js/deliveries-v2.js?v=20261215-proof-gallery"></script>
+  <script defer src="assets/js/deliveries-v2.js?v=20261215-job-options"></script>
   <link rel="stylesheet" href="/assets/css/mobile-delivery-details-steps.css?v=20261116-overview2">
   <style>
     * { box-sizing: border-box; }
@@ -2977,6 +2977,20 @@ html body.mg-deliveries-page.mg-deliveries-page #deliveryDetailsModal:has(.ios-o
 html body.mg-deliveries-page.mg-deliveries-page #deliveryDetailsModal:has(.ios-order-hero) :is(.mg-desktop-documents-card,.mg-desktop-workflow-card) .details-action-grid button[data-details-action].danger-btn:hover:not(:disabled){border-color:#ff9ba9!important;background:rgba(255,155,169,.10)!important}
 html body.mg-deliveries-page.mg-deliveries-page #deliveryDetailsModal:has(.ios-order-hero) :is(.mg-desktop-documents-card,.mg-desktop-workflow-card) .details-action-grid button[data-details-action].disabled,html body.mg-deliveries-page.mg-deliveries-page #deliveryDetailsModal:has(.ios-order-hero) :is(.mg-desktop-documents-card,.mg-desktop-workflow-card) .details-action-grid button[data-details-action]:disabled{opacity:.5!important;cursor:default!important}
 }
+</style>
+<style id="mg-cancel-notify-graphite">
+html body.mg-deliveries-page #mgCancelNotificationModal#mgCancelNotificationModal{background:rgba(0,0,0,.65)!important;background-image:none!important}
+html body.mg-deliveries-page #mgCancelNotificationModal#mgCancelNotificationModal .mg-cancel-panel{background:#161b23!important;background-image:none!important;border:1px solid #345b7b!important;border-radius:14px!important;box-shadow:0 20px 55px rgba(0,0,0,.48)!important;color:#f5faff!important;color-scheme:dark;box-sizing:border-box!important}
+html body.mg-deliveries-page #mgCancelNotificationModal#mgCancelNotificationModal :is(h3,p,label,span,strong,button,select){font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif!important;font-style:normal!important;text-shadow:none!important;-webkit-text-fill-color:currentColor!important}
+html body.mg-deliveries-page #mgCancelNotificationModal#mgCancelNotificationModal :is(h3,strong,label){color:#f5faff!important}
+html body.mg-deliveries-page #mgCancelNotificationModal#mgCancelNotificationModal .mg-cancel-target{background:#111720!important;background-image:none!important;border:1px solid #34536b!important;color:#dcebff!important;box-shadow:none!important}
+html body.mg-deliveries-page #mgCancelNotificationModal#mgCancelNotificationModal .mg-cancel-note{color:#b8c7d8!important}
+html body.mg-deliveries-page #mgCancelNotificationModal#mgCancelNotificationModal :is(select,select option){background:#111720!important;background-image:none!important;border-color:#345b7b!important;color:#f5faff!important}
+html body.mg-deliveries-page #mgCancelNotificationModal#mgCancelNotificationModal input[type="checkbox"]{accent-color:#38bdf8}
+html body.mg-deliveries-page #mgCancelNotificationModal#mgCancelNotificationModal .mg-cancel-actions button{background:#111720!important;background-image:none!important;border:1px solid #345b7b!important;border-radius:8px!important;color:#dcebff!important;box-shadow:none!important;white-space:normal!important}
+html body.mg-deliveries-page #mgCancelNotificationModal#mgCancelNotificationModal #mgCancelConfirm{background:rgba(255,155,169,.06)!important;background-image:none!important;color:#ff9ba9!important;border-color:#a85c69!important}
+html body.mg-deliveries-page #mgCancelNotificationModal#mgCancelNotificationModal :is(button,select,input):focus-visible{outline:2px solid #38bdf8!important;outline-offset:2px!important}
+html body.mg-deliveries-page #mgCancelNotificationModal#mgCancelNotificationModal .mg-cancel-error{color:#ff9ba9!important}
 </style>
 </body>
 </html>
