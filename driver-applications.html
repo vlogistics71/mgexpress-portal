@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <!-- Hold the first paint until the existing page and shared theme have initialized. -->
   <style id="mg-first-paint-style">
-    html.mg-first-paint { background:#17051f !important; }
+    html.mg-first-paint { background:#101113 !important; }
     html.mg-first-paint body { opacity:0 !important; }
   </style>
   <script id="mg-first-paint-init">
@@ -86,7 +86,7 @@
     @media(max-width:850px){body.mg-vice-driver .topbar-inner{top:8px!important;right:9px!important}body.mg-vice-driver .container{padding:62px 12px 32px!important}body.mg-vice-driver .heading{align-items:flex-start!important;flex-direction:column!important;gap:10px!important}body.mg-vice-driver .heading>a.btn{align-self:flex-start!important;width:max-content!important;max-width:calc(100% - 58px)!important;margin-top:0!important}}
   </style>
 </head>
-<body class="mg-vice-driver">
+<body id="mg-driver-applications" class="mg-vice-driver">
   <header class="topbar"><div class="topbar-inner"><div class="brand">MG <span>EXPRESS</span> DISPATCH</div><div id="staffEmail"></div></div></header>
   <main class="container">
     <section class="heading"><div><div class="eyebrow">Drivers</div><h1>Driver Applications</h1><p class="subhead">Review applicants, hire approved drivers, and send Driver Portal access.</p></div><a class="btn" href="/driver.html" style="text-decoration:none">← Driver Availability</a></section>
@@ -147,5 +147,41 @@
     search.addEventListener('input',render);document.getElementById('refresh').addEventListener('click',load);load();
   </script>
   <script src="/dispatch-menu.js?v=20261129-command-center-menu-v1"></script>
+<style id="mg-driver-applications-graphite">
+html:has(body#mg-driver-applications){background:#101113!important;background-image:none!important}
+html body#mg-driver-applications.mg-vice-driver{background:#101113!important;background-image:none!important;color:#f5faff!important;color-scheme:dark;font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif!important}
+html body#mg-driver-applications.mg-vice-driver::before,html body#mg-driver-applications.mg-vice-driver::after{background:none!important;content:none!important}
+html body#mg-driver-applications .container{background:transparent!important;background-image:none!important;box-shadow:none!important}
+html body#mg-driver-applications .container :is(h1,p,div,b,span,small,a,input,button){font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif!important;text-shadow:none!important;-webkit-text-fill-color:currentColor!important}
+html body#mg-driver-applications :is(.heading,.toolbar,.filters,.list,.topbar,.app-details,.details-inner){background:transparent!important;background-image:none!important;box-shadow:none!important}
+html body#mg-driver-applications .heading h1{color:#f5faff!important;font-size:30px!important}
+html body#mg-driver-applications .eyebrow{color:#38bdf8!important}
+html body#mg-driver-applications :is(.subhead,.count,.summary-name small,.summary-cell b,.detail b,.decision-message){color:#b8c7d8!important}
+html body#mg-driver-applications :is(.btn,.filter,.contact a,.dispatch-menu-button){background:rgba(56,189,248,.06)!important;background-image:none!important;color:#38bdf8!important;border:1px solid #345b7b!important;border-radius:8px!important;box-shadow:none!important;backdrop-filter:none!important}
+html body#mg-driver-applications :is(.btn,.filter,.contact a):hover{background:rgba(56,189,248,.12)!important;border-color:#38bdf8!important}
+html body#mg-driver-applications .filter.active{background:#142b39!important;border-color:#38bdf8!important;color:#38bdf8!important}
+html body#mg-driver-applications .toolbar input{background:#161b23!important;background-image:none!important;color:#f5faff!important;border:1px solid #345b7b!important;box-shadow:none!important}
+html body#mg-driver-applications .toolbar input::placeholder{color:#a1adbb!important}
+html body#mg-driver-applications .app-card{--app-accent:#345b7b;--app-status:#b8c7d8;background:#161b23!important;background-image:none!important;color:#f5faff!important;border:1px solid var(--app-accent)!important;border-left:3px solid var(--app-accent)!important;border-radius:10px!important;box-shadow:none!important}
+html body#mg-driver-applications .app-card.status-pending{--app-accent:#b18b45;--app-status:#fbbf24}
+html body#mg-driver-applications .app-card.status-approved{--app-accent:#4f9c78;--app-status:#6ee7a2}
+html body#mg-driver-applications .app-card.status-hired{--app-accent:#398ab3;--app-status:#38bdf8}
+html body#mg-driver-applications .app-card.status-denied{--app-accent:#a85c69;--app-status:#ff9ba9}
+html body#mg-driver-applications .app-card .app-summary{background:transparent!important;background-image:none!important;border:0!important;color:#f5faff!important;box-shadow:none!important;padding:13px 15px!important}
+html body#mg-driver-applications .app-summary:hover{background:rgba(56,189,248,.04)!important}
+html body#mg-driver-applications :is(.summary-name,.summary-cell,.detail){color:#f5faff!important}
+html body#mg-driver-applications .app-card .badge{background:transparent!important;background-image:none!important;border:1px solid var(--app-accent)!important;color:var(--app-status)!important;box-shadow:none!important}
+html body#mg-driver-applications .chevron{color:#38bdf8!important}
+html body#mg-driver-applications :is(.details-inner,.decision-row){border-color:#34434c!important}
+html body#mg-driver-applications :is(.notes,.hired-note,.invite-note,.empty){background:transparent!important;background-image:none!important;border:1px solid #34434c!important;color:#b8c7d8!important;box-shadow:none!important}
+html body#mg-driver-applications :is(.btn.approve,.btn.hire){color:#6ee7a2!important;border-color:#4f9c78!important;background:rgba(110,231,162,.06)!important}
+html body#mg-driver-applications .btn.deny{color:#ff9ba9!important;border-color:#a85c69!important;background:rgba(255,155,169,.06)!important}
+html body#mg-driver-applications .error{background:#21191e!important;border:1px solid #a85c69!important;color:#ff9ba9!important}
+html body#mg-driver-applications :is(button,a,input):focus-visible{outline:2px solid #38bdf8!important;outline-offset:2px}
+html body#mg-driver-applications #mgDispatchSideMenu,html body#mg-driver-applications #mgDispatchSideMenu :is(.dispatch-menu-header,.dispatch-menu-links,.dispatch-menu-footer){background:#101113!important;background-image:none!important;border-color:#34434c!important}
+html body#mg-driver-applications #mgDispatchSideMenu :is(.dispatch-menu-link,.dispatch-menu-close,.dispatch-menu-signout){background:#161b23!important;background-image:none!important;border:1px solid #34434c!important;color:#f5faff!important;box-shadow:none!important}
+html body#mg-driver-applications #mgDispatchSideMenu :is(.dispatch-menu-icon,.dispatch-menu-group-title){color:#38bdf8!important}
+html body#mg-driver-applications #mgMobileNav{background:#101113!important;background-image:none!important;border-color:#34434c!important;box-shadow:none!important}
+</style>
 </body>
 </html>
