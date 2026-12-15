@@ -19,7 +19,7 @@ grant select,insert,update on public.delivery_reschedule_offers to service_role;
 create unique index if not exists mg_one_active_reschedule on public.delivery_reschedule_offers(quote_id) where state in ('pending','accepted','review');
 create or replace function mg_internal.guard_reschedule_quote() returns trigger language plpgsql security invoker set search_path='' as $$
 begin
- if old.status='awaiting_reschedule' and not (current_user in ('service_role','postgres') and current_setting('mg.reschedule_write',true)='yes') then
+ if old.status='awaiting_reschedule' and not (current_user in ('service_role','postgres') and coalesce(current_setting('mg.reschedule_write',true),'')='yes') then
   if tg_op='DELETE' then raise exception 'Withdraw the reschedule offer before deleting this job.'; end if;
   if (to_jsonb(new)-array['internal_dispatch_notes','internal_notes','exception_notes','exception_type','exception_reported_at']) is distinct from (to_jsonb(old)-array['internal_dispatch_notes','internal_notes','exception_notes','exception_type','exception_reported_at']) then
    raise exception 'This job has a reschedule offer. Manage the offer before editing or dispatching it.';
@@ -51,6 +51,9 @@ begin
  elsif p_action='accept' then
   if q.status<>'awaiting_reschedule' or o.state not in ('pending','accepted') or o.expires_at<now_at+interval '31 minutes' then raise exception 'Offer expired or unavailable'; end if;
   update public.delivery_reschedule_offers set state='accepted',accepted_at=coalesce(accepted_at,now_at) where id=o.id returning * into o;
+ elsif p_action='session' then
+  if o.state not in ('accepted','confirmed') or (o.stripe_session_id is not null and o.stripe_session_id<>p_data->>'session_id') then raise exception 'Checkout no longer available'; end if;
+  update public.delivery_reschedule_offers set stripe_session_id=p_data->>'session_id' where id=o.id returning * into o;
  elsif p_action='decline' then
   if q.status<>'awaiting_reschedule' or o.state<>'pending' or o.expires_at<=now_at then raise exception 'Offer no longer available to decline'; end if;
   update public.delivery_reschedule_offers set state='declined' where id=o.id returning * into o;
@@ -62,7 +65,7 @@ begin
   if o.state in ('pending','accepted') then update public.delivery_reschedule_offers set state='review',review_reason=left(p_data->>'reason',500) where id=o.id returning * into o; end if;
  elsif p_action='confirm' then
   if o.state='confirmed' and o.stripe_session_id=p_data->>'session_id' then return jsonb_build_object('offer',to_jsonb(o),'already_confirmed',true); end if;
-  if q.status<>'awaiting_reschedule' or o.state<>'accepted' or (p_data->>'amount_cents')::integer<>o.amount_cents or (p_data->>'paid_at')::timestamptz>o.expires_at or ((o.pickup_date+o.pickup_time) at time zone 'America/Denver')<=now_at or lower(coalesce(q.payment_status,'')) not in ('','pending','unpaid','waiting_payment','awaiting_payment') then raise exception 'Offer payment requires dispatch review'; end if;
+  if q.status<>'awaiting_reschedule' or o.state<>'accepted' or (o.stripe_session_id is not null and o.stripe_session_id<>p_data->>'session_id') or (p_data->>'amount_cents')::integer<>o.amount_cents or (p_data->>'paid_at')::timestamptz>o.expires_at or ((o.pickup_date+o.pickup_time) at time zone 'America/Denver')<=now_at or lower(coalesce(q.payment_status,'')) not in ('','pending','unpaid','waiting_payment','awaiting_payment') then raise exception 'Offer payment requires dispatch review'; end if;
   notes:=regexp_replace(coalesce(q.special_instructions,''),'(?im)^(Preferred pickup time|Preferred delivery time|Deliver by time|Deliver by|Requested pickup date|Preferred date|Requested pickup time):[^\n]*(\n|$)','','g');
   notes:=concat_ws(E'\n',nullif(btrim(notes),''),'Requested pickup date: '||o.pickup_date::text,'Preferred pickup time: '||to_char(o.pickup_time,'HH12:MI AM'),'Deliver by: '||to_char(o.deliver_by,'HH12:MI AM'));
   update public.delivery_reschedule_offers set state='confirmed',confirmed_at=now_at,stripe_session_id=p_data->>'session_id' where id=o.id returning * into o;
