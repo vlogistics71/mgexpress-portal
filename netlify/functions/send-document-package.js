@@ -132,18 +132,170 @@ async function buildBol(q, extras = {}) {
   const stops = Array.isArray(extras.stops) ? extras.stops : [];
   const evidence = Array.isArray(extras.evidence) ? extras.evidence : [];
   const hasExtra = stops.filter(s => s.stop_type === "drop").length >= 2 || evidence.length > 0;
-  const first = await buildBolFirstPage(q, hasExtra);
-  return hasExtra ? appendEvidencePages(first, { quote: q, stops, evidence }) : first;
+  const firstPage = await buildBolFirstPage(q, {stops, evidence});
+  return hasExtra ? appendEvidencePages(firstPage, { quote: q, stops, evidence }) : firstPage;
 }
 
-async function buildBolFirstPage(q, extraPages) {
-  const pi=first(q.pickup_instructions,packedValue(q,["Pickup instructions"])); const di=first(q.delivery_instructions,packedValue(q,["Delivery instructions"]));
-  return createDocument("BILL OF LADING", `Job ${jobNumber(q)}`, [
-    {title:"Pickup / Shipper",rows:[["Company",businessName(q,"pickup")],["Address",q.pickup_address],["Suite / Floor",q.pickup_suite_floor],["City / State / ZIP",[q.pickup_city,q.pickup_state,q.pickup_zip].filter(Boolean).join(", ")],["Contact",contactLine(q,"pickup")],["Pickup Instructions",pi||"None"]]},
-    {title:"Delivery / Consignee",rows:[["Company",businessName(q,"delivery")],["Address",q.delivery_address],["Suite / Floor",q.delivery_suite_floor],["City / State / ZIP",[q.delivery_city,q.delivery_state,q.delivery_zip].filter(Boolean).join(", ")],["Contact",contactLine(q,"delivery")],["Delivery Instructions",di||"None"]]},
-    {title:"Service Information",rows:[["Job Number",jobNumber(q)],["Service Date",first(q.scheduled_date,q.service_date,formatDate(q.created_at))],["Pickup Time",pickupTime(q)],["Deliver By",deliveryTime(q)],["Estimated Miles",first(q.estimated_miles,q.miles)],["Vehicle",q.vehicle_type],["Category",q.job_category]]},
-    {title:"Package / Shipment",rows:[["Description",first(q.package_description,q.package_type)],["Pieces",pieces(q)],["Approx. Weight",weight(q)],["Reference",first(q.reference_number,q.po_number)]]}
-  ], { extraPages });
+// Portrait shipping record, matched to the approved BOL design. The invoice,
+// label, evidence selection and attachment workflow keep their existing builders.
+async function buildBolFirstPage(q, {stops=[], evidence=[]}={}) {
+  const pdf=await PDFDocument.create();
+  const regular=await pdf.embedFont(StandardFonts.Helvetica);
+  const bold=await pdf.embedFont(StandardFonts.HelveticaBold);
+  const W=612,H=792,M=30,CW=W-2*M,BOTTOM=40;
+  const ink=rgb(.06,.09,.12),gray=rgb(.28,.33,.37),pale=rgb(.94,.95,.95),rule=rgb(.66,.70,.73),white=rgb(1,1,1);
+  const val=v=>clean(v,"").replace(/\s+/g," ").trim();
+  // Standard PDF fonts cannot encode every Unicode character. Keep supported
+  // characters, transliterate accents when possible, mark unsupported glyphs.
+  function safe(v,font=regular){
+    return Array.from(val(v)).map(ch=>{
+      try{font.encodeText(ch);return ch;}catch(_){
+        const simple=ch.normalize("NFKD").replace(/[\u0300-\u036f]/g,"");
+        try{font.encodeText(simple);return simple;}catch(_){return "?";}
+      }
+    }).join("");
+  }
+  function lines(v,font,size,width){
+    const out=[];let row="";
+    for(const word of safe(v,font).split(/\s+/).filter(Boolean)){
+      const next=row?row+" "+word:word;
+      if(font.widthOfTextAtSize(next,size)<=width){row=next;continue;}
+      if(row){out.push(row);row="";}
+      for(const ch of word){
+        if(row&&font.widthOfTextAtSize(row+ch,size)>width){out.push(row);row="";}
+        row+=ch;
+      }
+    }
+    if(row)out.push(row);
+    return out;
+  }
+  let page=pdf.addPage([W,H]),y=H-M;
+  const txt=(t,x,baseline,size=12,font=regular,color=ink)=>page.drawText(safe(t,font),{x,y:baseline,size,font,color});
+  const rect=(x,b,w,h,fill)=>page.drawRectangle({x,y:b,width:w,height:h,borderColor:rule,borderWidth:.7,...(fill?{color:fill}:{})});
+  const hr=(x,right,at)=>page.drawLine({start:{x,y:at},end:{x:right,y:at},thickness:.7,color:rule});
+  function right(t,x,baseline,width,size,font=bold,color=ink){
+    const str=safe(t,font);while(size>9&&font.widthOfTextAtSize(str,size)>width)size--;
+    const ls=lines(str,font,size,width);ls.forEach((l,i)=>txt(l,x+width-font.widthOfTextAtSize(l,size),baseline-i*(size+2),size,font,color));
+    return ls.length*(size+2);
+  }
+  function footer(){txt("MG Express  |  migenteexpress.com",M,24,9,regular,gray);right("SHIPMENT RECORD",W-M-190,24,190,9,bold,gray);}
+  function nextPage(){
+    footer();page=pdf.addPage([W,H]);y=H-M;
+    txt("BILL OF LADING - CONTINUED",M,y-19,18,bold);
+    y-=30;
+    for(const l of lines(jobNumber(q),bold,12,CW)){txt(l,M,y-12,12,bold);y-=15;}
+    y-=8;hr(M,W-M,y);y-=10;
+  }
+  function ensure(h){if(y-h<BOTTOM)nextPage();}
+  function dateLabel(v){
+    const raw=val(v);if(!raw)return "Not recorded";
+    const date=/^\d{4}-\d{2}-\d{2}$/.test(raw)?new Date(raw+"T12:00:00Z"):new Date(raw);
+    return Number.isNaN(date.getTime())?raw:new Intl.DateTimeFormat("en-US",{timeZone:"America/Denver",month:"short",day:"numeric",year:"numeric"}).format(date).toUpperCase();
+  }
+  function timeLabel(v){
+    const raw=val(v);if(!raw)return "Not recorded";
+    const m=raw.match(/^(\d{1,2}):(\d{2})(?::\d{2}(?:\.\d+)?)?$/);
+    if(m&&Number(m[1])<24&&Number(m[2])<60){const h=Number(m[1]);return (h%12||12)+":"+m[2]+(h<12?" AM":" PM");}
+    if(/^\d{4}-\d{2}-\d{2}T/.test(raw)){const d=new Date(raw);if(!Number.isNaN(d.getTime()))return new Intl.DateTimeFormat("en-US",{timeZone:"America/Denver",hour:"numeric",minute:"2-digit"}).format(d);}
+    return raw;
+  }
+  function weightLabel(v){return val(v).replace(/^(\d+)_to_(\d+)_lbs$/i,"$1-$2 lbs").replace(/^under_(\d+)_lbs$/i,"Under $1 lbs").replace(/^over_(\d+)_lbs$/i,"Over $1 lbs")||"Not recorded";}
+  // A row's measured height drives both its border and page break. Long fields
+  // are wrapped, never silently truncated; huge fields continue on another page.
+  const rowHeight=row=>Math.max(...row.map(c=>13+lines(c.value,c.font||regular,c.size||12,c.width-18).length*((c.size||12)+3)),25)+8;
+  function heading(title,dark=false){
+    ensure(48);
+    rect(M,y-26,CW,26,dark?ink:pale);
+    txt(title,M+12,y-17,12,bold,dark?white:ink);y-=26;
+  }
+  function row(cells){
+    const h=rowHeight(cells);
+    if(h>H-M-BOTTOM-75){
+      // Very long fields are split into normal-sized rows, including all text.
+      for(const c of cells){
+        const ls=lines(c.value,c.font||regular,c.size||12,CW-18);
+        const max=Math.max(1,Math.floor((H-M-BOTTOM-115)/((c.size||12)+3)));
+        for(let at=0;at<ls.length;at+=max)row([{...c,width:CW,label:c.label+(at?" (continued)":""),value:ls.slice(at,at+max).join(" ")}]);
+      }
+      return;
+    }
+    ensure(h);
+    rect(M,y-h,CW,h);
+    let x=M;
+    for(const c of cells){
+      if(x>M)page.drawLine({start:{x,y},end:{x,y:y-h},thickness:.5,color:rule});
+      const size=c.size||12,font=c.font||regular;
+      let baseline=y-9;
+      if(c.label){txt(c.label,x+10,baseline-7,9,bold,gray);baseline-=17;}
+      else baseline-=size-4;
+      lines(c.value,font,size,c.width-18).forEach((l,i)=>txt(l,x+10,baseline-i*(size+3),size,font));
+      x+=c.width;
+    }
+    y-=h;
+  }
+  const cell=(label,value,width=CW,size=12,font=regular)=>({label,value:val(value)||"Not recorded",width,size,font});
+  // Brand header with the official logo, matching the current label artwork.
+  let logoOffset=0;
+  try{
+    const response=await fetch("https://portal.migenteexpress.com/assets/images/mg-express-logo-2026.svg");
+    if(!response.ok)throw Error("Logo unavailable");
+    const svg=await response.text(),match=svg.match(/href=["']data:image\/jpeg;base64,([^"']+)["']/i);
+    if(!match)throw Error("Logo image unavailable");
+    const logo=await pdf.embedJpg(Buffer.from(match[1].replace(/\s+/g,""),"base64"));
+    const scaled=logo.scaleToFit(52,42);page.drawImage(logo,{x:M,y:y-43,width:scaled.width,height:scaled.height});logoOffset=scaled.width+8;
+  }catch(e){console.warn("BOL logo unavailable",e.message);}
+  txt("MG EXPRESS",M+logoOffset,y-20,19,bold);
+  txt("LOCAL COURIER & DELIVERY",M+logoOffset,y-36,8,bold,gray);
+  right("BILL OF LADING",W-M-250,y-20,250,22);
+  right("SHIPMENT RECORD",W-M-220,y-36,220,9,bold,gray);
+  y-=48;hr(M,W-M,y);y-=8;
+  const scheduled=first(q.scheduled_date,q.service_date,q.pickup_scheduled_at);
+  row([cell("JOB NUMBER",jobNumber(q),CW*.62,23,bold),cell(scheduled?"SERVICE DATE":"JOB DATE",dateLabel(first(scheduled,q.created_at)),CW*.38,15,bold)]);
+  y-=8;
+  row([cell("READY AT",timeLabel(pickupTime(q)),CW/4,16,bold),cell("DELIVER BY",timeLabel(deliveryTime(q)),CW/4,16,bold),cell("PIECES",pieces(q),CW/4,16,bold),cell("EST. WEIGHT",weightLabel(weight(q)),CW/4,16,bold)]);
+  y-=12;
+  function address(p,title,dark){
+    const name=val(businessName(q,p));
+    const suite=val(q[p+"_suite_floor"]);
+    const locality=[val(q[p+"_city"]),[val(q[p+"_state"]),val(q[p+"_zip"])].filter(Boolean).join(" ")].filter(Boolean).join(", ");
+    const street=val(q[p+"_address"])||"Address not recorded";
+    const contact=val(contactLine(q,p));
+    const instructions=val(first(q[p+"_instructions"],packedValue(q,[p==="pickup"?"Pickup instructions":"Delivery instructions"])));
+    const parts=[...(name?[{t:name,size:12,font:bold}]:[]),{t:street,size:20,font:bold},...(suite?[{t:"Suite / Floor: "+suite,size:12,font:regular}]:[]),...(locality?[{t:locality,size:16,font:bold}]:[])];
+    const detail=[cell("CONTACT",contact||"Not recorded",CW*.41,11),cell("INSTRUCTIONS",instructions||"None",CW*.59,11)];
+    const addrHeight=parts.reduce((sum,p)=>sum+lines(p.t,p.font,p.size,CW-24).length*(p.size+3),14);
+    if(addrHeight+26+rowHeight(detail)<=H-M-BOTTOM-65)ensure(addrHeight+26+rowHeight(detail));
+    heading(title,dark);
+    if(addrHeight<=H-M-BOTTOM-65){
+      ensure(addrHeight);rect(M,y-addrHeight,CW,addrHeight);
+      let baseline=y-9;
+      for(const p of parts){for(const l of lines(p.t,p.font,p.size,CW-24)){baseline-=p.size;txt(l,M+12,baseline,p.size,p.font);baseline-=3;}}
+      y-=addrHeight;
+    }else{
+      for(const p of parts)row([cell("",p.t,CW,p.size,p.font)]);
+    }
+    row(detail);y-=12;
+  }
+  address("pickup","01  PICKUP / SHIPPER",false);
+  const drops=stops.filter(s=>s.stop_type==="drop");
+  address("delivery",drops.length>1?"02  DELIVERY / CONSIGNEE (SEE ROUTE STOPS)":"02  DELIVERY / CONSIGNEE",true);
+  heading("03  SHIPMENT & SERVICE INFORMATION");
+  row([cell("SERVICE / CATEGORY",first(q.job_category,"Local delivery"),CW/4,12,bold),cell("VEHICLE",q.vehicle_type,CW/4,12,bold),cell("DESCRIPTION",first(q.package_description,q.package_type),CW/4,12,bold),cell("REFERENCE",first(q.reference_number,q.po_number),CW/4,12,bold)]);
+  const miles=first(q.estimated_miles,q.miles);
+  if(miles!=="")row([cell("ESTIMATED MILES",miles,CW,11)]);
+  y-=12;
+  heading("04  DELIVERY CONFIRMATION");
+  const status=val(q.status).toLowerCase(),workflow=val(q.driver_workflow_status).toLowerCase();
+  const delivered=["completed","delivered","closed"].includes(status)||workflow==="delivered";
+  const cancelled=["cancelled","canceled"].includes(status);
+  const state=cancelled?"Cancelled":delivered?"Delivered":status?status.replace(/_/g," ").replace(/^./,c=>c.toUpperCase()):"Awaiting delivery";
+  row([cell("STATUS",state,CW/2,13,bold),cell("COMPLETED AT",q.completed_at?formatDate(q.completed_at):"Not recorded",CW/2,12)]);
+  const photoCount=evidence.filter(e=>e.bytes).length;
+  row([cell("RECEIVED BY",q.pod_recipient_name||"Not recorded",CW/2,12),cell("PROOF PHOTOS",photoCount?photoCount+" selected - see proof pages":evidence.length?"Unavailable - see proof pages":"None attached",CW/2,12)]);
+  const driver=first(q.assigned_driver_name,q.driver_name);
+  if(driver)row([cell("DRIVER",driver,CW,11)]);
+  footer();
+  return Buffer.from(await pdf.save());
 }
 
 async function loadBolExtras(q, photoIds) {
