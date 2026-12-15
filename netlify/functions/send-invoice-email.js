@@ -332,9 +332,8 @@ exports.handler = async function handler(event) {
     }
 
     const user = await requireDispatchAccess(event);
-    if (!isProductionRequest(event)) return toJsonResponse(409, {error:"Preview deploy: customer emails are disabled."});
-
     const body = parseJsonBody(event.body);
+    if (body.preview_email !== true && !isProductionRequest(event)) return toJsonResponse(409, {error:"Preview deploy: customer emails are disabled."});
     const quoteId = String(body.quote_id || body.quoteId || body.job_id || body.jobId || "").trim();
 
     if (!quoteId) {
@@ -380,6 +379,8 @@ exports.handler = async function handler(event) {
       actionUrl: links.actionUrl,
       siteUrl: getSiteUrl()
     });
+
+    if (body.preview_email === true) return toJsonResponse(200,{ok:true,preview:true,subject:email.subject,text:email.text,html:email.html,to,cc});
 
     const emailResult = await sendResendEmail({
       from: INVOICE_SENDER,
