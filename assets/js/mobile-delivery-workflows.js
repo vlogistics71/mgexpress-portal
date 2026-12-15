@@ -239,6 +239,6 @@
     setStep(0);
   }
 
-  initEdit();
+  if(!document.getElementById("editJobModal")?.hasAttribute("data-compact-edit"))initEdit();
   initAssign();
 })();
