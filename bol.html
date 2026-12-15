@@ -413,6 +413,7 @@
 .bol-proof-page{background:#fff;color:#17221e;margin-top:22px;padding:22px;border-top:1px solid #34434c}.bol-proof-page h2{font-size:20px}.bol-proof-grid{display:grid;grid-template-columns:1fr 1fr;gap:18px}.bol-proof-grid img{display:block;width:100%;height:auto;max-height:320px;object-fit:contain;margin:10px 0}.bol-proof-grid p{font-size:12px}
 @media print{#bolRecipientDialog{display:none!important}.bol-proof-page{break-before:page;page-break-before:always;border:0;margin:0;padding:18px}.bol-proof-grid>div{break-inside:avoid}.bol-document,.bol-preview-scroll{height:auto!important;max-height:none!important;overflow:visible!important}}
 </style>
+<script src="/assets/js/document-review.js?v=20261215-preview"></script>
 </head>
 <body>
   <div class="screen-shell">
@@ -825,9 +826,15 @@
         if(sending||!recipientInput.reportValidity())return;
         sending=true;confirmSend.disabled=true;
         const message=document.getElementById("bolSendMessage");
-        message.textContent="Sending BOL PDF...";
+        message.textContent="Preparing BOL preview...";
         try{
-          const result=await documentRequest({bol_only:true,to_email:recipientInput.value.trim()});
+          const {data,error}=await client.auth.getSession();
+          if(error||!data?.session?.access_token)throw Error("Please sign in again.");
+          const recipient=recipientInput.value.trim();
+          const confirmed=await window.MGDocumentReview.review({quoteId:state.id,token:data.session.access_token,recipient,kind:"bol"});
+          if(!confirmed){message.textContent="BOL not sent.";return;}
+          message.textContent="Sending BOL PDF...";
+          const result=await documentRequest({bol_only:true,to_email:recipient});
           statusText.textContent="BOL accepted by email service. "+(result.cc?.length?"CC: "+result.cc.join(", "):"Copy address already included.");
           recipientDialog.close();
         }catch(e){message.textContent=e.message||"Unable to send BOL.";}
