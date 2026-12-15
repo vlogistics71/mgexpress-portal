@@ -70,7 +70,7 @@ async function reconcileSession(session){
 async function reconcilePage(cursor,{write=false,get=stripeGet,collect=collectSession,save=persist}={}){
  if(cursor&&!stripeId(cursor,"cs"))fail("Invalid reconciliation cursor.");
  // Small pages bound function runtime; caller continues until has_more=false.
- const page=await get("checkout/sessions",{limit:"5",...(cursor?{starting_after:cursor}:{})});
+ const page=await get("checkout/sessions",{limit:"2",...(cursor?{starting_after:cursor}:{})});
  if(!Array.isArray(page.data)||page.has_more&&!page.data.length)fail("Invalid Stripe page.");
  let verified=0,ignored=0;
  for(const session of page.data){
@@ -82,4 +82,12 @@ async function reconcilePage(cursor,{write=false,get=stripeGet,collect=collectSe
  if(next&&!stripeId(next,"cs"))fail("Invalid next Stripe cursor.");
  return {verified,ignored,next_cursor:next};
 }
-module.exports={stripeGet,collectSession,persist,reconcileSession,reconcilePage,liveKey};
+async function reconcileRefundIntent(piId){
+ if(!stripeId(piId,"pi"))return 0;
+ const page=await stripeGet("checkout/sessions",{payment_intent:piId,limit:"10"});
+ if(!Array.isArray(page.data)||page.has_more)fail("Ambiguous Checkout session for refund.");
+ const matching=page.data.filter(s=>s.livemode===true&&s.payment_status==="paid"&&objectId(s.payment_intent)===piId&&uuid.test(s.metadata?.quote_id||""));
+ if(matching.length>1)fail("Multiple paid Checkout sessions for refund.");
+ return matching.length?reconcileSession(matching[0]):0;
+}
+module.exports={stripeGet,collectSession,persist,reconcileSession,reconcilePage,reconcileRefundIntent,liveKey};
