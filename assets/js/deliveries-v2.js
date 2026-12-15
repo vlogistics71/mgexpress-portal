@@ -389,7 +389,7 @@
   }
 
   function scheduledDeliveryDateTime(delivery) {
-    return delivery?.scheduled_at || delivery?.pickup_time || delivery?.delivery_time || null;
+    return delivery?.estimated_delivery_start || delivery?.scheduled_at || delivery?.pickup_time || delivery?.delivery_time || null;
   }
 
   function formatMoney(value) {
@@ -648,7 +648,7 @@
   function mobilePending(delivery) {
     return !isComplete(delivery) && !isCancelled(delivery) && !isRejected(delivery)
       && !isAssigned(delivery) && !isReady(delivery)
-      && ["new","waiting_payment","pending_approval","pending approval"].includes(clean(delivery?.status));
+      && ["new","pending","waiting_payment","pending_approval","pending approval","awaiting_reschedule"].includes(clean(delivery?.status));
   }
   function mobileLive(delivery) {
     return (isAssigned(delivery) || isInTransit(delivery) || clean(delivery?.status) === "assigned")
