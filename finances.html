@@ -7,7 +7,8 @@
 <div id="status" class="status" role="status">Loading Finances…</div>
 <main id="finance" hidden><header class="finance-head"><svg class="brandicon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="17" height="15" rx="3"/><path d="M3 9h17m-2 3h4v5h-4a2.5 2.5 0 0 1 0-5z"/></svg><h1>Finances</h1><a class="home" href="/dashboard.html" aria-label="Dispatch home"><svg viewBox="0 0 24 24"><path d="m3 10 9-7 9 7v11h-6v-7H9v7H3z"/></svg></a><button type="button" class="dispatch-menu-button" aria-label="Open navigation"></button></header>
 <div class="periods" role="group" aria-label="Reporting period"><button data-period="today" aria-pressed="false">Today</button><button data-period="week" aria-pressed="true">Week</button><button data-period="month" aria-pressed="false">Month</button><button data-period="year" aria-pressed="false">Year</button></div><p class="periodcaption" id="periodcaption"></p>
-<section class="metrics" aria-label="Financial overview"><div class="metric"><span class="label">Revenue collected</span><strong class="green" id="revenue">—</strong><p class="note">Recorded payments only</p></div><div class="metric"><span class="label">Driver expenses</span><strong class="yellow" id="cost">—</strong><p class="note">Earned on completed jobs</p></div><div class="metric"><span class="label">Delivery margin</span><strong class="blue" id="margin">—</strong><p class="note">Before operating costs</p></div><div class="metric"><span class="label">Outstanding invoices</span><strong class="orange" id="outstanding">—</strong><p class="note">All open recorded invoices</p></div></section>
+<section class="metrics" aria-label="Financial overview"><div class="metric"><span class="label">Delivery revenue</span><strong class="green" id="revenue">—</strong><p class="note">Completed job charges</p></div><div class="metric"><span class="label">Driver expenses</span><strong class="yellow" id="cost">—</strong><p class="note">Earned on completed jobs</p></div><div class="metric"><span class="label">Delivery margin</span><strong class="blue" id="margin">—</strong><p class="note">Before operating costs</p></div><div class="metric"><span class="label">Outstanding invoices</span><strong class="orange" id="outstanding">—</strong><p class="note" id="outstandingNote">All open recorded invoices</p></div></section>
+<section class="receipt-summary" aria-label="Payment reconciliation"><div><span class="label">Completed jobs marked paid</span><strong id="markedPaid" class="green">—</strong><p class="note">Based on job completion date</p></div><div><span class="label">Recorded payments collected</span><strong id="receipts" class="green">—</strong><p class="note" id="receiptStatus">Payment ledger not reconciled</p></div></section>
 <section class="breakdown"><h2>Revenue breakdown</h2><p class="note">Completed delivery charges for this period, not cash receipts.</p><div class="line"><span class="label">Driver expenses</span><span id="costline">—</span></div><div class="track"><div class="bar cost" id="costbar"></div></div><div class="line"><span class="label">Delivery margin</span><span id="marginline">—</span></div><div class="track"><div class="bar margin" id="marginbar"></div></div><p class="note" id="breaknote"></p></section>
 <div class="notice" id="notice" role="status"></div>
 <nav class="links" aria-label="Finance tools">
@@ -17,7 +18,7 @@
 <button type="button" class="navrow" id="expenses" aria-expanded="false" aria-controls="expenseInfo"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M3 10h18m-14 5h4"/></svg>Business Expenses<small>Not tracked yet</small></button><section class="detail" id="expenseInfo" hidden><p class="note">Operating costs, processing fees and actual driver payouts are not yet recorded in this overview. Delivery margin is not net profit.</p></section>
 <a class="navrow" href="/Reports.html"><svg viewBox="0 0 24 24"><path d="M4 20V12h4v8zm6 0V8h4v12zm6 0V4h4v16z"/></svg>Reports<span class="arrow">›</span></a>
 </nav><button class="refresh" id="refresh" type="button">Refresh figures</button>
-</main><script src="/dispatch-menu.js?v=20261214-finances-v2"></script><script src="/assets/js/finance-overview.js?v=20261214-v1"></script>
+</main><script src="/dispatch-menu.js?v=20261214-finances-v2"></script><script src="/assets/js/finance-overview.js?v=20261214-v2"></script>
 <!-- Finance-specific palette: shared legacy dispatch themes must not recolor this workspace. -->
 <style id="mg-finance-graphite">
 html body#mg-finance-page {
@@ -56,5 +57,21 @@ html body#mg-finance-page #mgDispatchSideMenu :is(.dispatch-menu-brand,.dispatch
 html body#mg-finance-page #mgMobileNav{background:#111419!important;background-image:none!important;border-color:#34434c!important;box-shadow:none!important}
 html body#mg-finance-page #mgMobileNav .mg-mobile-tab{color:#a9b4bf!important;background:transparent!important;background-image:none!important;box-shadow:none!important;border-color:transparent!important}
 html body#mg-finance-page #mgMobileNav .mg-mobile-tab:is([aria-current="page"],[aria-expanded="true"]){color:#38bdf8!important}
+</style>
+<style id="mg-finance-full-width">
+html body#mg-finance-page main#finance{box-sizing:border-box!important;width:100%!important;max-width:none!important;min-width:0!important;min-height:100dvh;margin:0!important;padding:20px 16px 96px!important}
+html body#mg-finance-page #finance .receipt-summary{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:12px;border:1px solid #34434c!important;background:#161b23!important;background-image:none!important;border-radius:12px;padding:12px 16px}
+html body#mg-finance-page #finance .receipt-summary>div{display:grid;gap:4px;min-width:0;background:transparent!important}
+html body#mg-finance-page #finance .receipt-summary strong{font-size:21px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+html body#mg-finance-page #finance .receipt-summary>div+div{border-left:1px solid #34434c;padding-left:14px}
+@media(min-width:721px){
+html body#mg-finance-page main#finance{padding:32px clamp(22px,3vw,48px) 36px!important}
+html body#mg-finance-page #finance .periods{max-width:560px!important}
+html body#mg-finance-page #finance .metrics{gap:14px!important}
+html body#mg-finance-page #finance .metric{min-height:126px!important;padding:16px 20px!important}
+html body#mg-finance-page #finance .receipt-summary{gap:20px;padding:14px 20px}
+html body#mg-finance-page #finance .links{grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:12px!important}
+}
+@media(max-width:360px){html body#mg-finance-page main#finance{padding-left:10px!important;padding-right:10px!important}html body#mg-finance-page #finance .receipt-summary{padding:10px;gap:8px}}
 </style>
 </body></html>
