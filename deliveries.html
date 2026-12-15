@@ -2914,5 +2914,32 @@ html body.mg-deliveries-page #editJobModal#editJobModal :is(input,select,textare
 html body.mg-deliveries-page #editJobModal#editJobModal #editPriceResult{color:#b8c7d8!important}
 }
 </style>
+<style id="mg-job-options-midnight-graphite">
+/* Shared desktop and mobile job options, including the injected problem form. */
+html body.mg-deliveries-page.mg-deliveries-page.mg-deliveries-page .mg-job-action-backdrop{background:rgba(0,0,0,.65)!important;background-image:none!important;backdrop-filter:blur(4px)!important;box-sizing:border-box!important}
+html body.mg-deliveries-page.mg-deliveries-page.mg-deliveries-page .mg-job-action-backdrop .mg-job-action-dialog{box-sizing:border-box!important;background:#161b23!important;background-image:none!important;border:1px solid #345b7b!important;border-radius:14px!important;box-shadow:0 20px 55px rgba(0,0,0,.48)!important;color:#f5faff!important;color-scheme:dark;padding:22px!important;max-height:90dvh!important}
+html body.mg-deliveries-page.mg-deliveries-page.mg-deliveries-page .mg-job-action-dialog :is(h3,p,strong,label,button,select,textarea,div){font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif!important;text-shadow:none!important;font-style:normal!important;-webkit-text-fill-color:currentColor!important}
+html body.mg-deliveries-page.mg-deliveries-page.mg-deliveries-page .mg-job-action-dialog h3{font-size:20px!important;line-height:1.3!important;color:#f5faff!important;font-weight:700!important}
+html body.mg-deliveries-page.mg-deliveries-page.mg-deliveries-page .mg-job-action-dialog .mg-job-action-summary{color:#b8c7d8!important;font-size:13px!important;margin:8px 0!important}
+html body.mg-deliveries-page.mg-deliveries-page.mg-deliveries-page .mg-job-action-dialog .mg-job-action-summary strong{color:#f5faff!important}
+html body.mg-deliveries-page.mg-deliveries-page.mg-deliveries-page .mg-job-action-dialog .mg-job-action-options{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:9px!important;margin-top:16px!important;background:transparent!important;background-image:none!important}
+html body.mg-deliveries-page.mg-deliveries-page.mg-deliveries-page .mg-job-action-dialog button{background:#142b39!important;background-image:none!important;border:1px solid #345b7b!important;border-radius:8px!important;color:#38bdf8!important;box-shadow:none!important;font-size:14px!important;font-weight:650!important;white-space:normal!important}
+html body.mg-deliveries-page.mg-deliveries-page.mg-deliveries-page .mg-job-action-dialog .mg-job-action-options button{width:100%!important;min-width:0!important;min-height:44px!important;padding:10px!important;line-height:1.3!important}
+html body.mg-deliveries-page.mg-deliveries-page.mg-deliveries-page .mg-job-action-dialog .mg-job-action-close{width:36px!important;min-width:36px!important;height:36px!important;min-height:36px!important;padding:0!important;font-size:23px!important}
+html body.mg-deliveries-page.mg-deliveries-page.mg-deliveries-page .mg-job-action-dialog button.danger-btn{background:rgba(255,155,169,.06)!important;background-image:none!important;border-color:#a85c69!important;color:#ff9ba9!important}
+html body.mg-deliveries-page.mg-deliveries-page.mg-deliveries-page .mg-job-action-dialog :is([data-job-action="back"],[data-problem-back]){background:#111720!important;color:#b8c7d8!important}
+html body.mg-deliveries-page.mg-deliveries-page.mg-deliveries-page .mg-job-action-dialog button:not(:disabled):hover{border-color:#38bdf8!important;filter:brightness(1.12)}
+html body.mg-deliveries-page.mg-deliveries-page.mg-deliveries-page .mg-job-action-dialog button.danger-btn:not(:disabled):hover{border-color:#ff9ba9!important}
+html body.mg-deliveries-page.mg-deliveries-page.mg-deliveries-page .mg-job-action-dialog button:disabled{opacity:.55!important;cursor:not-allowed!important}
+html body.mg-deliveries-page.mg-deliveries-page.mg-deliveries-page .mg-job-action-dialog .mg-job-action-warning{background:#211d19!important;background-image:none!important;border:1px solid #ad7840!important;color:#ffcf99!important;font-size:13px!important}
+html body.mg-deliveries-page.mg-deliveries-page.mg-deliveries-page .mg-job-action-dialog form{background:transparent!important;background-image:none!important;box-shadow:none!important}
+html body.mg-deliveries-page.mg-deliveries-page.mg-deliveries-page .mg-job-action-dialog form label{color:#b8c7d8!important;font-size:12px!important;font-weight:550!important}
+html body.mg-deliveries-page.mg-deliveries-page.mg-deliveries-page .mg-job-action-dialog form :is(select,textarea){background:#111720!important;background-image:none!important;color:#f5faff!important;border:1px solid #34536b!important;border-radius:8px!important;font-size:14px!important;box-shadow:none!important;color-scheme:dark}
+html body.mg-deliveries-page.mg-deliveries-page.mg-deliveries-page .mg-job-action-dialog textarea::placeholder{color:#8495a8!important}
+html body.mg-deliveries-page.mg-deliveries-page.mg-deliveries-page .mg-job-action-dialog :is(button,select,textarea):focus-visible{outline:2px solid #38bdf8!important;outline-offset:2px!important}
+html body.mg-deliveries-page.mg-deliveries-page.mg-deliveries-page .mg-job-action-dialog .mg-job-action-error{color:#ff9ba9!important;font-size:13px!important;overflow-wrap:anywhere!important}
+html body.mg-deliveries-page.mg-deliveries-page.mg-deliveries-page .mg-job-action-dialog .mg-job-action-error:empty{display:none!important}
+@media(max-width:380px){html body.mg-deliveries-page.mg-deliveries-page.mg-deliveries-page .mg-job-action-backdrop .mg-job-action-dialog{padding:16px!important}html body.mg-deliveries-page.mg-deliveries-page.mg-deliveries-page .mg-job-action-dialog .mg-job-action-options{grid-template-columns:1fr!important}}
+</style>
 </body>
 </html>
