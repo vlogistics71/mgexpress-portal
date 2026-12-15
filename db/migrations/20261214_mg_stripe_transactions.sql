@@ -2,7 +2,8 @@
 begin;
 create table public.mg_stripe_transactions (
   stripe_id text primary key check (stripe_id ~ '^(ch|re)_[A-Za-z0-9_]+$'),
-  quote_id uuid not null references public.quotes(id) on delete restrict,
+  quote_id uuid not null, -- retain the original reference even if dispatch deletes the job
+  job_number text not null,
   payment_intent_id text not null check (payment_intent_id ~ '^pi_[A-Za-z0-9_]+$'),
   transaction_type text not null check (transaction_type in ('charge','refund')),
   amount_cents bigint not null check (amount_cents > 0),
@@ -27,9 +28,9 @@ returns integer language plpgsql security invoker set search_path='' as $$
 declare row_count integer;
 begin
   if jsonb_typeof(p_rows) is distinct from 'array' or jsonb_array_length(p_rows)>101 then raise exception 'Invalid ledger batch'; end if;
-  insert into public.mg_stripe_transactions as t(stripe_id,quote_id,payment_intent_id,transaction_type,amount_cents,fee_cents,currency,transaction_status,created_at)
-  select r.stripe_id,r.quote_id,r.payment_intent_id,r.transaction_type,r.amount_cents,r.fee_cents,r.currency,r.transaction_status,r.created_at
-  from jsonb_to_recordset(p_rows) as r(stripe_id text,quote_id uuid,payment_intent_id text,transaction_type text,amount_cents bigint,fee_cents bigint,currency text,transaction_status text,created_at timestamptz)
+  insert into public.mg_stripe_transactions as t(stripe_id,quote_id,job_number,payment_intent_id,transaction_type,amount_cents,fee_cents,currency,transaction_status,created_at)
+  select r.stripe_id,r.quote_id,r.job_number,r.payment_intent_id,r.transaction_type,r.amount_cents,r.fee_cents,r.currency,r.transaction_status,r.created_at
+  from jsonb_to_recordset(p_rows) as r(stripe_id text,quote_id uuid,job_number text,payment_intent_id text,transaction_type text,amount_cents bigint,fee_cents bigint,currency text,transaction_status text,created_at timestamptz)
   on conflict(stripe_id) do update set fee_cents=coalesce(excluded.fee_cents,t.fee_cents),transaction_status=excluded.transaction_status,verified_at=now()
   where t.quote_id=excluded.quote_id and t.payment_intent_id=excluded.payment_intent_id and t.transaction_type=excluded.transaction_type and t.amount_cents=excluded.amount_cents and t.currency=excluded.currency and t.created_at=excluded.created_at;
   get diagnostics row_count = ROW_COUNT;
