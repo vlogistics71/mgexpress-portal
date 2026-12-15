@@ -95,8 +95,9 @@
     selected=type;preview.hidden=false;dialog.classList.add("mg-review-expanded");
     previewTitle.textContent=label;
     const frame=node("iframe","","mg-review-pdf");frame.title=label+" inline preview";
-    frame.src=item.url+"#toolbar=0&navpanes=0&view=FitH";
-    frameHost.replaceChildren(frame);
+    if(navigator.pdfViewerEnabled===false){
+     frameHost.replaceChildren(node("p","Inline PDF viewing is disabled in this browser. Enable its built-in PDF viewer to preview here, or use the optional controls above."));
+    }else{frame.src=item.url+"#toolbar=0&navpanes=0&view=FitH";frameHost.replaceChildren(frame);}
     openTab.href=item.url;download.href=item.url;download.download=item.filename;
     buttons.forEach((b,key)=>b.setAttribute("aria-pressed",String(key===type)));
     message.textContent=type==="bol"?"BOL preview · "+item.photos+" photos included.":"Preview ready. No file needs to be saved.";
