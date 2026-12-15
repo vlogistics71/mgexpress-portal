@@ -9,7 +9,7 @@
   return data;
  }
  function node(tag,text,className){const el=document.createElement(tag);if(text)el.textContent=text;if(className)el.className=className;return el;}
- async function review({quoteId,token,recipient,kind}){
+ async function review({quoteId,token,recipient,kind,initialPhotoIds}){
   if(active)return false;
   active=true;
   const dialog=node("dialog","","mg-doc-review");
@@ -26,12 +26,12 @@
   const send=node("button","Send Email");send.type="button";send.disabled=true;
   actions.append(cancel,send);dialog.append(style,title,to,cc,notice,content,message,actions);document.body.append(dialog);
   const urls=[];
-  let settled=false,ready=false,loading=0;
+  let settled=false,ready=false,loading=0,photoIds;
   function finish(value){if(settled)return;settled=true;dialog.close();dialog.remove();active=false;for(const url of urls)setTimeout(()=>URL.revokeObjectURL(url),60000);return value;}
   const result=new Promise(resolve=>{
    cancel.onclick=()=>resolve(finish(false));
    dialog.addEventListener("cancel",e=>{e.preventDefault();resolve(finish(false));});
-   send.onclick=()=>{if(ready&&loading===0)resolve(finish(true));};
+   send.onclick=()=>{if(ready&&loading===0)resolve(finish(kind==="invoice"?true:{photoIds:[...photoIds]}));};
   });
   dialog.showModal();
   if(kind==="invoice"){
@@ -50,6 +50,7 @@
     ready=true;send.disabled=false;
    }catch(e){if(!settled)message.textContent=e.message;}
   }else{
+   const invalidation=[];
    const types=kind==="bol"?[["bol","BOL + proof photos"]]:[["invoice","Invoice PDF"],["bol","BOL + proof photos"],["label","Delivery label PDF"]];
    message.textContent="Checking email recipients…";
    try {
@@ -57,22 +58,31 @@
     if(settled)return result;
     to.textContent="To: "+envelope.to.join(", ");cc.textContent="CC: "+(envelope.cc?.join(", ")||"Copy address already included");
     content.append(node("p","Subject: "+envelope.subject));
+    const photos=await window.MGProofPhotos.list(quoteId,token);
+    if(settled)return result;
+    const photoPanel=node("div");photoPanel.append(node("h3","BOL photo selection"));
+    const photoHost=node("div");photoPanel.append(photoHost);content.append(photoPanel);
+    const invalidateBol=invalidation;
+    window.MGProofPhotos.mount(photoHost,photos,{selectable:true,photoIds:initialPhotoIds,onChange:ids=>{photoIds=ids;invalidateBol.forEach(reset=>reset());}});
     ready=true;send.disabled=false;message.textContent="Open any PDF to review it before sending.";
+
    } catch(e){if(!settled)message.textContent=e.message;return result;}
    const opened=new Set();
    for(const [type,label] of types){
     const row=node("div","","mg-review-file");row.append(node("span",label));const btn=node("button","Open PDF");btn.type="button";row.append(btn);content.append(row);
+    let link=null,photoInfo=null,version=0;
+    if(type==="bol")invalidation.push(()=>{version++;if(link){link.remove();link=null;}if(photoInfo){photoInfo.remove();photoInfo=null;}if(!btn.isConnected)row.append(btn);opened.delete(type);});
     btn.onclick=async()=>{
      if(loading||settled)return;
-     loading++;send.disabled=true;btn.disabled=true;message.textContent="Preparing "+label+"…";
+     const requestVersion=version;loading++;send.disabled=true;btn.disabled=true;message.textContent="Preparing "+label+"…";
      try{
-      const data=await request("/api/send-document-package",token,{quote_id:quoteId,preview_document:type});
-      if(settled)return;
+      const data=await request("/api/send-document-package",token,{quote_id:quoteId,preview_document:type,...(type==="bol"?{photo_ids:photoIds}:{})});
+      if(settled||requestVersion!==version)return;
       const bytes=Uint8Array.from(atob(data.pdf_base64),c=>c.charCodeAt(0));
       const url=URL.createObjectURL(new Blob([bytes],{type:"application/pdf"}));urls.push(url);
-      const link=node("a","View / save PDF");link.href=url;link.target="_blank";link.rel="noopener";link.download=data.filename;row.replaceChild(link,btn);
+      link=node("a","View / save PDF");link.href=url;link.target="_blank";link.rel="noopener";link.download=data.filename;row.replaceChild(link,btn);
       link.onclick=()=>{opened.add(type);message.textContent=opened.size===types.length?"All PDF links opened. Confirm Send Email when ready.":"You can open any remaining documents before sending.";};
-      if(type==="bol")row.append(node("span",data.photos+" photo references loaded"));
+      if(type==="bol"){photoInfo=node("span",data.photos+" photos loaded");row.append(photoInfo);}
       message.textContent="Tap View / save PDF to inspect the generated document.";
      }catch(e){if(!settled)message.textContent=e.message;}
      finally{loading--;btn.disabled=false;send.disabled=!ready||loading>0;}

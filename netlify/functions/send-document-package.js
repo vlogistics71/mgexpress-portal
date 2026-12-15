@@ -3,7 +3,7 @@ const { PDFDocument, StandardFonts, rgb } = require("pdf-lib");
 const fs = require("fs");
 const path = require("path");
 const { loadQuoteById, requireDispatchAccess, sendResendEmail, supabaseRequest, toJsonResponse } = require("./_shared");
-const { appendEvidencePages, loadEvidence, makeStorageFetch } = require("./_bol-evidence");
+const { appendEvidencePages, listEvidence, loadEvidence, makeStorageFetch } = require("./_bol-evidence");
 const { isProductionRequest } = require("./_payment-environment");
 
 const GREEN = rgb(0.02, 0.20, 0.16);
@@ -146,7 +146,7 @@ async function buildBolFirstPage(q, extraPages) {
   ], { extraPages });
 }
 
-async function loadBolExtras(q) {
+async function loadBolExtras(q, photoIds) {
   const extras = { stops: [], evidence: [] };
   try {
     const rows = await supabaseRequest(`delivery_stops?select=*&quote_id=eq.${encodeURIComponent(q.id)}&order=sequence.asc`);
@@ -157,8 +157,9 @@ async function loadBolExtras(q) {
   try {
     const url = String(process.env.SUPABASE_URL || "").trim();
     const key = String(process.env.SUPABASE_SERVICE_ROLE_KEY || "").trim();
-    if (url && key) extras.evidence = await loadEvidence(q, { supabaseRequest, storageFetch: makeStorageFetch(url, key) });
+    if (url && key) extras.evidence = await loadEvidence(q, { supabaseRequest, storageFetch: makeStorageFetch(url, key), photoIds });
   } catch (error) {
+    if (photoIds !== undefined) throw error;
     console.warn("BOL evidence skipped", error.message);
   }
   return extras;
@@ -184,6 +185,10 @@ exports.handler = async event => {
     if (!quoteId) return toJsonResponse(400, { error: "Missing quote_id" });
     const quote = await loadQuoteById(quoteId, "*");
     if (!quote) return toJsonResponse(404, { error: "Delivery not found" });
+    if (body.preview_photos === true) {
+      const photos=await listEvidence(quote,{supabaseRequest});
+      return toJsonResponse(200,{ok:true,photos});
+    }
     if (body.preview_email === true) {
       const {to,cc}=documentRecipients(body,quote.customer_email,auth.user);
       const subject=(body.bol_only === true?"MG Express Bill of Lading - ":"MG Express delivery documents - ")+jobNumber(quote);
@@ -192,13 +197,13 @@ exports.handler = async event => {
     const previewType = body.preview_bol === true ? "bol" : body.preview_document;
     if (previewType !== undefined && !["bol","invoice","label"].includes(previewType)) return toJsonResponse(400,{error:"Invalid document preview type."});
     if (previewType) {
-      const extras = previewType==="bol" ? await loadBolExtras(quote) : {stops:[],evidence:[]};
+      const extras = previewType==="bol" ? await loadBolExtras(quote,body.photo_ids) : {stops:[],evidence:[]};
       const pdf = previewType==="bol" ? await buildBol(quote,extras) : previewType==="invoice" ? await buildInvoice(quote) : await buildLabel(quote);
       if (pdf.length > 4 * 1024 * 1024) return toJsonResponse(413,{error:"This PDF is too large for online preview. No email was sent."});
       const label = {bol:"BOL",invoice:"Invoice",label:"Delivery-Label"}[previewType];
       return toJsonResponse(200,{ok:true,preview:true,filename:`MG-Express-${label}-${jobNumber(quote)}.pdf`,pdf_base64:pdf.toString("base64"),photos:extras.evidence.filter(e=>e.bytes).length,stops:extras.stops.length});
     }
-    const extras = await loadBolExtras(quote);
+    const extras = await loadBolExtras(quote,body.photo_ids);
     const {to,cc} = documentRecipients(body,quote.customer_email,auth.user);
     if (!isProductionRequest(event) && String(process.env.PAYMENT_MESSAGES_ENABLED || "") !== "true") {
       return toJsonResponse(409, { error: "Preview deploy: customer emails are disabled. Use the BOL preview download instead." });

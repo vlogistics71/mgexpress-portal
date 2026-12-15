@@ -38,7 +38,7 @@
   <title>Deliveries | MG Express Dispatch</title>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="assets/js/config.js"></script>
-  <script defer src="assets/js/deliveries-v2.js?v=20261215-document-review"></script>
+  <script defer src="assets/js/deliveries-v2.js?v=20261215-proof-gallery"></script>
   <link rel="stylesheet" href="/assets/css/mobile-delivery-details-steps.css?v=20261116-overview2">
   <style>
     * { box-sizing: border-box; }
@@ -814,7 +814,9 @@
       background:rgba(199,40,155,.58) !important;
     }
   </style>
-<script src="/assets/js/document-review.js?v=20261215-preview"></script>
+<script src="/assets/js/document-review.js?v=20261215-photo-selection"></script>
+<link rel="stylesheet" href="/assets/css/proof-photos.css?v=1">
+<script src="/assets/js/proof-photos.js?v=1"></script>
 </head>
 <body class="mg-deliveries-page">
   <div class="deliveries-brand-row">
@@ -2878,6 +2880,12 @@ html body.mg-deliveries-page #deliveryDetailsModal#deliveryDetailsModal .mg-rout
 html body.mg-deliveries-page #deliveryDetailsModal#deliveryDetailsModal .mg-route-stops button[data-rs="edit"],
 html body.mg-deliveries-page #deliveryDetailsModal#deliveryDetailsModal .mg-route-stops button[data-rs="add"],
 html body.mg-deliveries-page #deliveryDetailsModal#deliveryDetailsModal .mg-route-stops button[data-rs="save"]{border-color:#38bdf8!important}
+</style>
+<style id="mg-closed-proof-grid">
+@media screen and (min-width:721px){
+html body.mg-deliveries-page #deliveryDetailsModal:has(.ios-order-hero) .delivery-details-body:has(.mg-closed-proof){grid-template-areas:'hero hero' 'route customer' 'route driver' 'order notes' 'proof proof' 'docs docs' 'actions actions'!important}
+html body.mg-deliveries-page #deliveryDetailsModal:has(.ios-order-hero) .delivery-details-body>.mg-closed-proof{grid-area:proof!important;grid-column:1/-1!important}
+}
 </style>
 </body>
 </html>
