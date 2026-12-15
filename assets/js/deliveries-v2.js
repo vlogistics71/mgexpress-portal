@@ -1284,7 +1284,7 @@
     elements.editPreferredPickupTime.value = timeValueFromLabel(delivery.preferred_pickup_time || instruction("Preferred pickup time"));
     elements.editPreferredDeliveryTime.value = timeValueFromLabel(delivery.preferred_delivery_time || instruction("Deliver by time"));
     syncEditRequestedWindow();
-    elements.editPriceMiles.value = delivery.estimated_miles || delivery.route_miles || delivery.calculated_route_miles || instruction("Calculated route miles", "Estimated miles") || "";
+    elements.editPriceMiles.value = delivery.estimated_miles || delivery.quoted_route_miles || delivery.route_miles || delivery.calculated_route_miles || instruction("Calculated route miles", "Estimated miles") || "";
     elements.editPriceAdditionalStops.value = "0";
     elements.editPriceWaitBlocks.value = "0";
     elements.editPriceHandlingFee.value = "0";
@@ -1353,6 +1353,11 @@
     populateEditJobForm(delivery);
     elements.deliveryDetailsModal?.classList.remove("open");
     openModal(elements.editJobModal);
+    if(window.MGCompactEdit)window.MGCompactEdit.open(delivery, fresh=>{
+      state.selectedDelivery=fresh;
+      populateEditJobForm(fresh);
+    });
+    else {document.getElementById("saveEditJobButton").disabled=true;showToast("Edit form could not load. Refresh the page.","error");}
   }
 
   async function saveEditedJob(event) {
@@ -1482,16 +1487,8 @@
     });
 
     try {
-      const result = await client
-        .from("quotes")
-        .update(payload)
-        .eq("id", deliveryId)
-        .select("*")
-        .maybeSingle();
-
-      if (result.error) {
-        throw result.error;
-      }
+      if(!window.MGCompactEdit)throw Error("Refresh the page before saving.");
+      await window.MGCompactEdit.saveJob(deliveryId,payload);
 
       closeModal(elements.editJobModal);
       showToast("Job updated successfully.", "success");
