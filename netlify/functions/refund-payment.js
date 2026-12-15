@@ -1,3 +1,5 @@
+const { reconcileSession } = require("./_stripe-financial-ledger");
+const { isProductionRequest } = require("./_payment-environment");
 const crypto = require("crypto");
 const {
   getStripeSecretKey,
@@ -129,6 +131,10 @@ exports.handler = async function handler(event) {
       customerEmailSent = Boolean(email.configured);
     }
 
+    // Accounting only: do not repeat an already-issued refund if ledger sync fails.
+    if(isProductionRequest(event)&&(!process.env.CONTEXT||process.env.CONTEXT==="production")){
+      try{await reconcileSession(session);}catch(error){console.warn("Stripe refund ledger sync pending",{code:error?.statusCode||500});}
+    }
     return toJsonResponse(200, {
       ok: true,
       refund_id: refund.id,
