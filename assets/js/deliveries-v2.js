@@ -838,19 +838,23 @@
     return ["paid", "partially_refunded"].includes(clean(delivery.payment_status));
   }
 
-  function workflowActionButtons(delivery, groupDetailsActions = false) {
+  function canRetryCancellationEmail(delivery) {
+    return isCancelled(delivery) && delivery.exception_type === "service_cancellation" &&
+        String(delivery.exception_notes || "").includes("Email pending retry");
+  }
+
+  function hasJobManagementOptions(delivery) {
+    return Boolean(String(delivery.assigned_driver_id || "").trim()) || isActiveJob(delivery) || isComplete(delivery);
+  }
+
+  function workflowActionButtons(delivery) {
     const id = escapeHtml(String(delivery.id || ""));
     const buttons = [];
-
     if (isActiveJob(delivery) || isComplete(delivery)) {
       buttons.push(`<button class="action-btn secondary" type="button" data-details-action="edit" data-delivery-id="${id}">Edit Job</button>`);
     }
-
     if (canAssignDriver(delivery)) {
       buttons.push(`<button class="action-btn secondary" type="button" data-details-action="assign" data-delivery-id="${id}">${delivery.assigned_driver_id ? "Reassign Driver" : "Assign Driver"}</button>`);
-    }
-    if (String(delivery.assigned_driver_id || "").trim() || isActiveJob(delivery) || isComplete(delivery)) {
-      buttons.push(`<button class="action-btn secondary" type="button" data-details-action="unassign-problem" data-delivery-id="${id}">Unassign / Problem Job</button>`);
     }
     if (canMarkReady(delivery)) {
       buttons.push(`<button class="action-btn secondary" type="button" data-details-action="ready" data-delivery-id="${id}">Mark Ready</button>`);
@@ -858,18 +862,8 @@
     if (canMarkPaid(delivery)) {
       buttons.push(`<button class="action-btn secondary" type="button" data-details-action="paid" data-delivery-id="${id}">Mark Paid</button>`);
     }
-    if (isCancelled(delivery) && delivery.exception_type === "service_cancellation" &&
-        String(delivery.exception_notes || "").includes("Email pending retry")) {
-      buttons.push(`<button class="action-btn danger-btn" type="button" data-details-action="retry-cancellation-email" data-delivery-id="${id}">Retry Cancellation Email</button>`);
-    }
-    if (canRefundPayment(delivery)) {
-      buttons.push(`<button class="action-btn danger-btn" type="button" data-details-action="refund" data-delivery-id="${id}">Issue Refund</button>`);
-    }
-
-    if (groupDetailsActions) {
-      const primary = buttons.filter(button => /data-details-action="(?:edit|assign|ready|paid)"/.test(button));
-      const secondary = buttons.filter(button => !primary.includes(button));
-      return primary.join("") + (secondary.length ? '<details class="mg-desktop-more-actions"><summary aria-label="More workflow actions"><span aria-hidden="true">···</span> More actions</summary><div class="mg-desktop-more-grid">' + secondary.join("") + '</div></details>' : "");
+    if (hasJobManagementOptions(delivery) || canRetryCancellationEmail(delivery) || canRefundPayment(delivery)) {
+      buttons.push(`<button class="action-btn secondary" type="button" data-details-action="unassign-problem" data-delivery-id="${id}">Manage Job</button>`);
     }
     return buttons.join("");
   }
@@ -1670,7 +1664,7 @@
           ${detailsBlock("Scheduled Time", formatTimeOnly(scheduledValue))}
     ` : "";
     const readOnlyMode = state.readOnlyDetails || isComplete(delivery);
-    const workflowButtons = readOnlyMode ? "" : workflowActionButtons(delivery, true);
+    const workflowButtons = readOnlyMode ? "" : workflowActionButtons(delivery);
     const documentButtons = documentActionButtons(delivery);
     const completeMode = isComplete(delivery);
 
@@ -2412,14 +2406,16 @@
     dialog.innerHTML = `
       <section class="mg-job-action-dialog" role="dialog" aria-modal="true" aria-labelledby="mgJobActionTitle">
         <button type="button" class="mg-job-action-close" aria-label="Close">×</button>
-        <h3 id="mgJobActionTitle">Dispatch job options</h3>
+        <h3 id="mgJobActionTitle">Manage Job</h3>
         <p class="mg-job-action-summary"><strong>${escapeHtml(delivery.job_number || "This job")}</strong> · ${assigned ? "Assigned to a driver" : "Not currently assigned"}</p>
         ${started ? '<p class="mg-job-action-warning">Unassigning removes this driver from the driver portal. The job and its route history stay in dispatch so you can review or edit it.</p>' : ""}
         <div class="mg-job-action-options">
           ${assigned ? '<button type="button" class="action-btn secondary" data-job-action="unassign">Unassign Driver</button>' : ""}
-          <button type="button" class="action-btn secondary" data-job-action="problem">Report a Problem</button>
+          ${hasJobManagementOptions(delivery) ? '<button type="button" class="action-btn secondary" data-job-action="problem">Report a Problem</button>' : ""}
           ${canCancelDelivery(delivery) ? '<button type="button" class="action-btn danger-btn" data-job-action="cancel-notify">Cancel &amp; Notify Customer</button>' : ""}
-          <button type="button" class="action-btn danger-btn" data-job-action="delete-test">Delete Test Job</button>
+          ${canRefundPayment(delivery) ? '<button type="button" class="action-btn danger-btn" data-job-action="refund">Issue Refund</button>' : ""}
+          ${canRetryCancellationEmail(delivery) ? '<button type="button" class="action-btn danger-btn" data-job-action="retry-cancellation-email">Retry Cancellation Email</button>' : ""}
+          ${hasJobManagementOptions(delivery) ? '<button type="button" class="action-btn danger-btn" data-job-action="delete-test">Delete Test Job</button>' : ""}
           <button type="button" class="action-btn secondary" data-job-action="back">Go Back</button>
         </div>
         <div class="mg-job-action-error" role="alert"></div>
@@ -2457,8 +2453,22 @@
       close();
       openCancelNotificationModal(delivery);
     });
+    dialog.querySelector('[data-job-action="refund"]')?.addEventListener("click", () => {
+      if (!canRefundPayment(delivery)) return;
+      close();
+      issuePaymentRefund(delivery).catch(error => showToast(error.message || "Unable to issue refund.", "error"));
+    });
+    dialog.querySelector('[data-job-action="retry-cancellation-email"]')?.addEventListener("click", () => {
+      if (!canRetryCancellationEmail(delivery)) return;
+      if (!String(delivery.customer_email || "").trim()) {
+        err.textContent = "Add the verified customer email before retrying.";
+        return;
+      }
+      close();
+      openCancelNotificationModal(delivery, true);
+    });
     const problemButton = dialog.querySelector('[data-job-action="problem"]');
-    problemButton.addEventListener("click", () => {
+    problemButton?.addEventListener("click", () => {
       const form = document.createElement("form");
       form.innerHTML = `
         <label for="mgProblemType">What needs dispatch attention?</label>
@@ -2504,7 +2514,7 @@
     });
     const unassignButton = dialog.querySelector('[data-job-action="unassign"]');
     const deleteTestButton = dialog.querySelector('[data-job-action="delete-test"]');
-    deleteTestButton.addEventListener("click", async () => {
+    deleteTestButton?.addEventListener("click", async () => {
       const jobNumber = String(delivery.job_number || "").trim();
       if (!jobNumber) { err.textContent = "This job has no job number, so it cannot be safely confirmed for deletion."; return; }
       const typed = window.prompt(`TEST JOB ONLY: Permanently delete ${jobNumber}? This cannot be undone. Type YES to continue:`);
