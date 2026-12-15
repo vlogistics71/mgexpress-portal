@@ -10,7 +10,7 @@ const load = () => freshRequire("netlify/functions/_checkout-sessions.js");
 test("resend reuses the open session for the same job and amount (no new session)", async () => {
   const stripe = fakeStripe({ sessions: [openSession()] });
   global.fetch = stripe.fetch;
-  const result = await load().resolveCheckoutSession({ quote: QUOTE, amountCents: 4500 });
+  const result = await load().resolveCheckoutSession({ quote: QUOTE, amountCents: 4500, checkQuote: async()=>{} });
   assert.equal(result.reused, true);
   assert.equal(result.session.id, "cs_test_open");
   assert.equal(stripe.calls.filter(c => c.method === "POST").length, 0);
@@ -19,7 +19,7 @@ test("resend reuses the open session for the same job and amount (no new session
 test("price change expires the old link before creating exactly one new session", async () => {
   const stripe = fakeStripe({ sessions: [openSession({ amount_total: 4000, metadata: { ...openSession().metadata, amount_cents: "4000" } })] });
   global.fetch = stripe.fetch;
-  const result = await load().resolveCheckoutSession({ quote: QUOTE, amountCents: 4500 });
+  const result = await load().resolveCheckoutSession({ quote: QUOTE, amountCents: 4500, checkQuote: async()=>{} });
   assert.equal(result.reused, false);
   assert.deepEqual(result.expired_session_ids, ["cs_test_open"]);
   assert.equal(stripe.sessions.filter(s => s.status === "open").length, 1);
@@ -35,7 +35,7 @@ test("concurrent resolves for a job with no sessions converge on one session via
   const stripe = fakeStripe();
   global.fetch = stripe.fetch;
   const mod = load();
-  const [a, b] = await Promise.all([mod.resolveCheckoutSession({ quote: QUOTE, amountCents: 4500 }), mod.resolveCheckoutSession({ quote: QUOTE, amountCents: 4500 })]);
+  const [a, b] = await Promise.all([mod.resolveCheckoutSession({ quote: QUOTE, amountCents: 4500, checkQuote: async()=>{} }), mod.resolveCheckoutSession({ quote: QUOTE, amountCents: 4500, checkQuote: async()=>{} })]);
   assert.equal(a.session.id, b.session.id);
   assert.equal(stripe.created, 1);
 });
@@ -43,7 +43,7 @@ test("concurrent resolves for a job with no sessions converge on one session via
 test("a completed Stripe payment blocks any new or resent link", async () => {
   const stripe = fakeStripe({ sessions: [openSession({ id: "cs_paid", status: "complete", payment_status: "paid" }), openSession()] });
   global.fetch = stripe.fetch;
-  await assert.rejects(load().resolveCheckoutSession({ quote: QUOTE, amountCents: 4500 }), err => err.statusCode === 409 && err.code === "already_paid_in_stripe");
+  await assert.rejects(load().resolveCheckoutSession({ quote: QUOTE, amountCents: 4500, checkQuote: async()=>{} }), err => err.statusCode === 409 && err.code === "already_paid_in_stripe");
   assert.equal(stripe.calls.filter(c => c.method === "POST").length, 0);
 });
 
@@ -51,7 +51,7 @@ test("sessions for other jobs are ignored and never expired", async () => {
   const other = openSession({ id: "cs_other", metadata: { quote_id: "other", job_number: "X", amount_cents: "4500" } });
   const stripe = fakeStripe({ sessions: [other] });
   global.fetch = stripe.fetch;
-  const result = await load().resolveCheckoutSession({ quote: QUOTE, amountCents: 4500 });
+  const result = await load().resolveCheckoutSession({ quote: QUOTE, amountCents: 4500, checkQuote: async()=>{} });
   assert.equal(result.reused, false);
   assert.equal(stripe.sessions.find(s => s.id === "cs_other").status, "open");
 });
@@ -60,7 +60,7 @@ test("a link expiring within the hour is replaced, not resent", async () => {
   const now = Math.floor(Date.now() / 1000);
   const stripe = fakeStripe({ sessions: [openSession({ expires_at: now + 600 })] });
   global.fetch = stripe.fetch;
-  const result = await load().resolveCheckoutSession({ quote: QUOTE, amountCents: 4500 });
+  const result = await load().resolveCheckoutSession({ quote: QUOTE, amountCents: 4500, checkQuote: async()=>{} });
   assert.equal(result.reused, false);
   assert.deepEqual(result.expired_session_ids, ["cs_test_open"]);
 });
@@ -68,7 +68,7 @@ test("a link expiring within the hour is replaced, not resent", async () => {
 test("dry run reads Stripe but never creates or expires", async () => {
   const stripe = fakeStripe({ sessions: [openSession({ amount_total: 4000 })] });
   global.fetch = stripe.fetch;
-  const plan = await load().resolveCheckoutSession({ quote: QUOTE, amountCents: 4500, dryRun: true });
+  const plan = await load().resolveCheckoutSession({ quote: QUOTE, amountCents: 4500, checkQuote: async()=>{}, dryRun: true });
   assert.equal(plan.would_create, true);
   assert.deepEqual(plan.would_expire, ["cs_test_open"]);
   assert.equal(stripe.calls.filter(c => c.method === "POST").length, 0);
@@ -77,7 +77,7 @@ test("dry run reads Stripe but never creates or expires", async () => {
 test("fails closed when Stripe history cannot be fully read", async () => {
   const stripe = fakeStripe({ pages: { data: [openSession({ id: "cs_x", metadata: { quote_id: "other" } })], has_more: true } });
   global.fetch = stripe.fetch;
-  await assert.rejects(load().resolveCheckoutSession({ quote: QUOTE, amountCents: 4500 }), err => err.statusCode === 503);
+  await assert.rejects(load().resolveCheckoutSession({ quote: QUOTE, amountCents: 4500, checkQuote: async()=>{} }), err => err.statusCode === 503);
   assert.equal(stripe.calls.filter(c => c.method === "POST").length, 0);
 });
 
