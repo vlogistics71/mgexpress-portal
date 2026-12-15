@@ -413,7 +413,9 @@
 .bol-proof-page{background:#fff;color:#17221e;margin-top:22px;padding:22px;border-top:1px solid #34434c}.bol-proof-page h2{font-size:20px}.bol-proof-grid{display:grid;grid-template-columns:1fr 1fr;gap:18px}.bol-proof-grid img{display:block;width:100%;height:auto;max-height:320px;object-fit:contain;margin:10px 0}.bol-proof-grid p{font-size:12px}
 @media print{#bolRecipientDialog{display:none!important}.bol-proof-page{break-before:page;page-break-before:always;border:0;margin:0;padding:18px}.bol-proof-grid>div{break-inside:avoid}.bol-document,.bol-preview-scroll{height:auto!important;max-height:none!important;overflow:visible!important}}
 </style>
-<script src="/assets/js/document-review.js?v=20261215-preview"></script>
+<script src="/assets/js/document-review.js?v=20261215-photo-selection"></script>
+<link rel="stylesheet" href="/assets/css/proof-photos.css?v=1">
+<script src="/assets/js/proof-photos.js?v=1"></script>
 </head>
 <body>
   <div class="screen-shell">
@@ -812,7 +814,7 @@
       const recipientDialog=document.getElementById("bolRecipientDialog");
       const recipientInput=document.getElementById("bolToEmail");
       const confirmSend=document.getElementById("bolConfirmSend");
-      let sending=false;
+      let sending=false, selectedPhotoIds;
       function sendBol(){
         if(!state.quote||!state.id)return;
         recipientInput.value=state.quote.customer_email||state.quote.email||"";
@@ -831,10 +833,10 @@
           const {data,error}=await client.auth.getSession();
           if(error||!data?.session?.access_token)throw Error("Please sign in again.");
           const recipient=recipientInput.value.trim();
-          const confirmed=await window.MGDocumentReview.review({quoteId:state.id,token:data.session.access_token,recipient,kind:"bol"});
+          const confirmed=await window.MGDocumentReview.review({quoteId:state.id,token:data.session.access_token,recipient,kind:"bol",initialPhotoIds:selectedPhotoIds});
           if(!confirmed){message.textContent="BOL not sent.";return;}
           message.textContent="Sending BOL PDF...";
-          const result=await documentRequest({bol_only:true,to_email:recipient});
+          const result=await documentRequest({bol_only:true,to_email:recipient,photo_ids:confirmed.photoIds});
           statusText.textContent="BOL accepted by email service. "+(result.cc?.length?"CC: "+result.cc.join(", "):"Copy address already included.");
           recipientDialog.close();
         }catch(e){message.textContent=e.message||"Unable to send BOL.";}
@@ -842,10 +844,11 @@
       });
       async function downloadBol(){
         if(!state.id||!state.quote)return;
+        if(selectedPhotoIds===undefined){statusText.textContent="Wait for proof photo selection to load, or refresh.";return;}
         const button=document.getElementById("downloadBolBtn");
         button.disabled=true;
         try{
-          const result=await documentRequest({preview_bol:true});
+          const result=await documentRequest({preview_bol:true,photo_ids:selectedPhotoIds});
           const bytes=Uint8Array.from(atob(result.pdf_base64),c=>c.charCodeAt(0));
           const url=URL.createObjectURL(new Blob([bytes],{type:"application/pdf"}));
           const a=document.createElement("a");a.href=url;a.download=result.filename;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);
@@ -853,34 +856,18 @@
         }catch(e){statusText.textContent=e.message;}
         finally{button.disabled=false;}
       }
-      function evidencePath(q,stage){
-        let path=String(q[stage+"_photo_url"]||"").trim();
-        if(path.startsWith("https://")||path.startsWith("http://")){
-          try{const u=new URL(path),prefix="/storage/v1/object/public/delivery-photos/";if(u.origin!==new URL(window.MG_CONFIG.supabaseUrl).origin||!u.pathname.startsWith(prefix))return "";path=decodeURIComponent(u.pathname.slice(prefix.length));}catch(_){return "";}
-        }
-        const p=path.split("/");
-        return p.length===3&&q.assigned_driver_id&&p[0]===String(q.assigned_driver_id)&&p[1]===String(q.id)&&new RegExp("^"+stage+"-\\d{13}\\.jpg$").test(p[2])?path:"";
-      }
       async function renderProof(q){
-        if(!q.pickup_photo_url&&!q.delivery_photo_url)return;
         const page=document.createElement("section");page.className="bol-proof-page";
         const heading=document.createElement("h2");heading.textContent="PROOF OF DELIVERY";page.append(heading);
         const detail=document.createElement("p");detail.textContent="Received by: "+(q.pod_recipient_name||"Not recorded")+" • Completed: "+(q.completed_at?new Date(q.completed_at).toLocaleString("en-US",{timeZone:"America/Denver"})+" MT":"Not recorded");page.append(detail);
-        const grid=document.createElement("div");grid.className="bol-proof-grid";page.append(grid);bolDocument.append(page);
-        await Promise.all(["pickup","delivery"].map(async stage=>{
-          if(!q[stage+"_photo_url"])return;
-          const card=document.createElement("div"),title=document.createElement("strong"),caption=document.createElement("p");
-          title.textContent=stage==="pickup"?"Pickup photo":"Delivery photo";card.append(title);grid.append(card);
-          const path=evidencePath(q,stage);
-          try{if(!path)throw Error("Invalid reference");
-            const {data,error}=await client.storage.from("delivery-photos").createSignedUrl(path,600);
-            if(error||!data?.signedUrl)throw Error("Photo unavailable");
-            const img=document.createElement("img");img.alt=title.textContent;img.src=data.signedUrl;card.append(img);
-            img.addEventListener("error",()=>{img.remove();caption.textContent="Photo could not be displayed. Try Download PDF + Photos.";});
-            const at=q[stage+"_photo_uploaded_at"];caption.textContent=at?new Date(at).toLocaleString("en-US",{timeZone:"America/Denver"})+" MT":"Upload time not recorded";
-          }catch(_){caption.textContent="Photo could not be displayed. Try Download PDF + Photos.";}
-          card.append(caption);
-        }));
+        const host=document.createElement("div");page.append(host);bolDocument.append(page);
+        try{
+          const {data,error}=await client.auth.getSession();
+          if(error||!data?.session?.access_token)throw Error("Please sign in again.");
+          const photos=await window.MGProofPhotos.list(q.id,data.session.access_token);
+          if(!photos.length){page.remove();selectedPhotoIds=[];return;}
+          window.MGProofPhotos.mount(host,photos,{selectable:true,onChange:ids=>{selectedPhotoIds=ids;page.classList.toggle("mg-proof-none-selected",ids.length===0);}});
+        }catch(e){host.textContent=e.message||"Unable to load photos.";statusText.textContent="Unable to load proof photo selection. Refresh before emailing or downloading.";}
       }
 
       function bindEvents() {
