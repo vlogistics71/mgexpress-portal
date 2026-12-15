@@ -454,6 +454,7 @@
       .invoice-table tr {break-inside:avoid}
     }
   </style>
+<script src="/assets/js/document-review.js?v=20261215-preview"></script>
 </head>
 <body>
   <div class="screen-shell">
@@ -1033,7 +1034,7 @@
         }
 
         invoiceSending=true;
-        statusText.textContent = "Sending invoice email...";
+        statusText.textContent = "Preparing invoice preview...";
 
         try {
           const sessionResult = await client.auth.getSession();
@@ -1045,6 +1046,9 @@
             throw new Error("Please sign in again to send invoice emails.");
           }
 
+          const confirmed=await window.MGDocumentReview.review({quoteId:state.id,token:accessToken,recipient:email,kind:"invoice"});
+          if(!confirmed){statusText.textContent="Invoice not sent.";return;}
+          statusText.textContent="Sending invoice email...";
           const response = await fetch(SEND_INVOICE_EMAIL_ENDPOINT, {
             method: "POST",
             headers: {
