@@ -1,3 +1,4 @@
+const { documentRecipients } = require("./_document-recipients");
 const { PDFDocument, StandardFonts, rgb } = require("pdf-lib");
 const fs = require("fs");
 const path = require("path");
@@ -175,7 +176,9 @@ async function buildLabel(q) {
 exports.handler = async event => {
   if (event.httpMethod !== "POST") return toJsonResponse(405, { error: "Method not allowed" });
   try {
-    await requireDispatchAccess(event);
+    const auth = await requireDispatchAccess(event);
+    const profiles = await supabaseRequest(`profiles?select=team_disabled_at&id=eq.${encodeURIComponent(auth.user.id)}&limit=1`);
+    if (!profiles?.length || profiles[0].team_disabled_at) return toJsonResponse(403,{error:"Dispatch access required."});
     const body = JSON.parse(event.body || "{}");
     const quoteId = String(body.quote_id || "").trim();
     if (!quoteId) return toJsonResponse(400, { error: "Missing quote_id" });
@@ -185,30 +188,31 @@ exports.handler = async event => {
     if (body.preview_bol === true) {
       // Download-only review of the BOL; nothing is emailed.
       const bolOnly = await buildBol(quote, extras);
+      if (bolOnly.length > 4 * 1024 * 1024) return toJsonResponse(413, {error:"PDF is too large for online download. Use Print / Save PDF on the BOL viewer or send by email."});
       return toJsonResponse(200, { ok: true, preview: true, filename: `MG-Express-BOL-${jobNumber(quote)}.pdf`, pdf_base64: bolOnly.toString("base64"), photos: extras.evidence.filter(e => e.bytes).length, stops: extras.stops.length });
     }
-    const email = String(quote.customer_email || "").trim();
-    if (!email) return toJsonResponse(409, { error: "This job does not have a customer email." });
+    const {to,cc} = documentRecipients(body,quote.customer_email,auth.user);
     if (!isProductionRequest(event) && String(process.env.PAYMENT_MESSAGES_ENABLED || "") !== "true") {
       return toJsonResponse(409, { error: "Preview deploy: customer emails are disabled. Use the BOL preview download instead." });
     }
 
-    const [invoice, bol, label] = await Promise.all([buildInvoice(quote), buildBol(quote, extras), buildLabel(quote)]);
+    const bol = await buildBol(quote,extras);
     const job = jobNumber(quote);
-    const result = await sendResendEmail({
-      from: "MG Express Documents <documents@notify.migenteexpress.com>",
-      to: email,
-      subject: `MG Express delivery documents - ${job}`,
-      html: `<div style="font-family:Arial,sans-serif;line-height:1.5;color:#17221e"><h2>Your MG Express delivery documents</h2><p>Attached are the invoice, Bill of Lading, and printable delivery label for job <strong>${job}</strong>.</p><p>Please print the delivery label and attach it securely to the package before pickup.</p><p>Thank you for choosing MG Express.</p></div>`,
-      text: `Attached are the invoice, Bill of Lading, and printable delivery label for job ${job}. Please print the delivery label and attach it securely to the package before pickup.`,
-      attachments: [
-        { filename: `MG-Express-Invoice-${job}.pdf`, content: invoice.toString("base64") },
-        { filename: `MG-Express-BOL-${job}.pdf`, content: bol.toString("base64") },
-        { filename: `MG-Express-Delivery-Label-${job}.pdf`, content: label.toString("base64") }
-      ]
+    const bolOnly = body.bol_only === true;
+    const attachments = [{filename:`MG-Express-BOL-${job}.pdf`,content:bol.toString("base64")}];
+    if(!bolOnly){
+      const [invoice,label]=await Promise.all([buildInvoice(quote),buildLabel(quote)]);
+      attachments.unshift({filename:`MG-Express-Invoice-${job}.pdf`,content:invoice.toString("base64")});
+      attachments.push({filename:`MG-Express-Delivery-Label-${job}.pdf`,content:label.toString("base64")});
+    }
+    const subject=bolOnly?"MG Express Bill of Lading - "+job:"MG Express delivery documents - "+job;
+    const message=bolOnly?"Attached is your Bill of Lading, including available delivery evidence.":"Attached are your invoice, Bill of Lading, and delivery label.";
+    const result=await sendResendEmail({
+      from:"MG Express Documents <documents@notify.migenteexpress.com>",to,cc,subject,
+      text:message+" Thank you for choosing MG Express.",attachments
     });
-    if (!result.configured) return toJsonResponse(503, { error: "Email service is not configured." });
-    return toJsonResponse(200, { ok: true, sent_to: email, attachments: 3 });
+    if(!result.configured)return toJsonResponse(503,{error:"Email service is not configured."});
+    return toJsonResponse(200,{ok:true,sent_to:to.join(", "),cc,attachments:attachments.length,photos:extras.evidence.filter(e=>e.bytes).length});
   } catch (error) {
     console.error("send-document-package failed", error);
     return toJsonResponse(error.statusCode || 500, { error: error.message || "Unable to email documents" });
