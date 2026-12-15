@@ -38,7 +38,7 @@
   <title>Deliveries | MG Express Dispatch</title>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="assets/js/config.js"></script>
-  <script defer src="assets/js/deliveries-v2.js?v=20261215-job-options"></script>
+  <script defer src="assets/js/deliveries-v2.js?v=20261215-manage-job"></script>
   <link rel="stylesheet" href="/assets/css/mobile-delivery-details-steps.css?v=20261116-overview2">
   <style>
     * { box-sizing: border-box; }
@@ -1121,7 +1121,7 @@
     </section>
   </div>
 
-  <script src="/assets/js/mobile-delivery-details-steps.js?v=20261212-compact-financials"></script>
+  <script src="/assets/js/mobile-delivery-details-steps.js?v=20261215-manage-job"></script>
   <script src="/assets/js/mobile-delivery-workflows.js?v=20261212-edit-two-steps"></script>
   <script src="/dispatch-menu.js?v=20261201-mobile-more-v1"></script>
   <link rel="stylesheet" href="/assets/css/dispatch-multistop-payments.css?v=20261215-multistop">
@@ -2991,6 +2991,19 @@ html body.mg-deliveries-page #mgCancelNotificationModal#mgCancelNotificationModa
 html body.mg-deliveries-page #mgCancelNotificationModal#mgCancelNotificationModal #mgCancelConfirm{background:rgba(255,155,169,.06)!important;background-image:none!important;color:#ff9ba9!important;border-color:#a85c69!important}
 html body.mg-deliveries-page #mgCancelNotificationModal#mgCancelNotificationModal :is(button,select,input):focus-visible{outline:2px solid #38bdf8!important;outline-offset:2px!important}
 html body.mg-deliveries-page #mgCancelNotificationModal#mgCancelNotificationModal .mg-cancel-error{color:#ff9ba9!important}
+</style>
+<style id="mg-unified-job-action-tiles">
+@media screen and (min-width:721px){
+html body.mg-deliveries-page.mg-deliveries-page #deliveryDetailsModal:has(.ios-order-hero) .mg-desktop-documents-card .details-action-grid,
+html body.mg-deliveries-page.mg-deliveries-page #deliveryDetailsModal:has(.ios-order-hero) .mg-desktop-documents-card .details-action-grid:has(.mg-desktop-review-button),
+html body.mg-deliveries-page.mg-deliveries-page #deliveryDetailsModal:has(.ios-order-hero) .mg-desktop-workflow-card .details-action-grid{display:grid!important;grid-template-columns:repeat(auto-fit,minmax(min(100%,125px),1fr))!important;gap:8px!important;align-items:stretch!important}
+html body.mg-deliveries-page.mg-deliveries-page #deliveryDetailsModal:has(.ios-order-hero) :is(.mg-desktop-documents-card,.mg-desktop-workflow-card) .details-action-grid button[data-details-action]{display:flex!important;flex-direction:column!important;justify-content:center!important;align-items:center!important;gap:7px!important;min-height:66px!important;height:100%!important;width:100%!important;padding:9px 8px!important;text-align:center!important;line-height:1.25!important;font-size:13px!important}
+html body.mg-deliveries-page.mg-deliveries-page #deliveryDetailsModal:has(.ios-order-hero) :is(.mg-desktop-documents-card,.mg-desktop-workflow-card) .details-action-grid button[data-details-action]::before{width:23px!important;height:23px!important;flex:0 0 23px!important}
+html body.mg-deliveries-page.mg-deliveries-page #deliveryDetailsModal:has(.ios-order-hero) :is(.mg-desktop-documents-card,.mg-desktop-workflow-card) .details-action-grid button[data-details-action][data-details-action="ready"]{color:#38bdf8!important;border-color:#345b7b!important;background:rgba(56,189,248,.04)!important}
+html body.mg-deliveries-page.mg-deliveries-page #deliveryDetailsModal:has(.ios-order-hero) :is(.mg-desktop-documents-card,.mg-desktop-workflow-card) .details-action-grid button[data-details-action][data-details-action="ready"]::before{background:#38bdf8!important}
+html body.mg-deliveries-page.mg-deliveries-page #deliveryDetailsModal:has(.ios-order-hero) :is(.mg-desktop-documents-card,.mg-desktop-workflow-card) .details-action-grid button[data-details-action][data-details-action="unassign-problem"]{color:#ffb35c!important;border-color:#80613e!important;background:rgba(255,179,92,.04)!important}
+html body.mg-deliveries-page.mg-deliveries-page #deliveryDetailsModal:has(.ios-order-hero) :is(.mg-desktop-documents-card,.mg-desktop-workflow-card) .details-action-grid button[data-details-action][data-details-action="unassign-problem"]::before{background:#ffb35c!important;--mg-action-icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round'%3E%3Cpath d='M4 6h16M4 12h16M4 18h16'/%3E%3Ccircle cx='8' cy='6' r='2' fill='white'/%3E%3Ccircle cx='16' cy='12' r='2' fill='white'/%3E%3Ccircle cx='10' cy='18' r='2' fill='white'/%3E%3C/svg%3E")}
+}
 </style>
 </body>
 </html>
