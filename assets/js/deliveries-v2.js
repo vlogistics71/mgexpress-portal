@@ -877,7 +877,7 @@
       <button class="action-btn secondary${bolDisabled}" type="button" data-details-action="bol" data-delivery-id="${id}">View BOL</button>
       <button class="action-btn secondary${invoiceDisabled}" type="button" data-details-action="invoice" data-delivery-id="${id}">View Invoice</button>
       <button class="action-btn secondary${invoiceDisabled}" type="button" data-details-action="email-documents" data-delivery-id="${id}">Email PDF Package</button>
-      <button class="action-btn secondary${bolDisabled}" type="button" data-details-action="bol-pdf" data-delivery-id="${id}">BOL PDF + Photos</button>
+      <button class="action-btn secondary${bolDisabled}" type="button" data-details-action="view-photos" data-delivery-id="${id}">View Photos</button>
       ${isComplete(delivery) && !isCancelled(delivery) && delivery.customer_email ? `<button class="action-btn secondary mg-desktop-review-button" type="button" data-details-action="google-review" data-delivery-id="${id}">Send Google Review Email</button>` : ""}
     `;
   }
@@ -2919,22 +2919,53 @@
     showToast(`Documents accepted by email service for ${data.sent_to || customerEmail}.${data.cc?.length ? " CC: " + data.cc.join(", ") : ""}`, "success");
   }
 
-  async function downloadBolPdf(delivery) {
-    // Builds the same BOL PDF the package email attaches (stops + private proof photos); nothing is sent.
-    const response = await fetch("/api/send-document-package", {
-      method: "POST",
-      headers: { "Content-Type": "application/json", Authorization: "Bearer " + await dispatchAccessToken() },
-      body: JSON.stringify({ quote_id: delivery.id, preview_bol: true })
-    });
-    const data = await response.json().catch(() => ({}));
-    if (!response.ok || !data.pdf_base64) throw new Error(data.error || "Unable to build the BOL PDF.");
-    const bytes = Uint8Array.from(atob(data.pdf_base64), ch => ch.charCodeAt(0));
-    const url = URL.createObjectURL(new Blob([bytes], { type: "application/pdf" }));
-    const link = document.createElement("a");
-    link.href = url; link.download = data.filename || "MG-Express-BOL.pdf";
-    document.body.appendChild(link); link.click(); link.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 60000);
-    showToast("BOL PDF ready" + (data.photos ? " with " + data.photos + " proof photo" + (data.photos === 1 ? "" : "s") : " (no embeddable proof photos on file)") + ".", "success");
+  // Read-only gallery; no PDF generation, email, or storage writes.
+  function openJobPhotos(delivery) {
+    const existing=document.getElementById("mgJobPhotosDialog");
+    if(existing?.open)return;
+    if(existing)existing.remove();
+    const previousFocus=document.activeElement;
+    const dialog=document.createElement("dialog");
+    dialog.id="mgJobPhotosDialog";
+    dialog.setAttribute("aria-labelledby","mgJobPhotosTitle");
+    const header=document.createElement("div");
+    header.className="mg-job-photos-header";
+    const title=document.createElement("h3");
+    title.id="mgJobPhotosTitle";title.textContent="View Photos";
+    const close=document.createElement("button");
+    close.type="button";close.className="mg-job-photos-close";close.textContent="Close";
+    header.append(title,close);
+    const subtitle=document.createElement("p");
+    subtitle.className="mg-job-photos-subtitle";
+    subtitle.textContent="Job "+String(delivery.job_number||"")+" · Pickup and delivery photos";
+    const host=document.createElement("div");
+    host.className="mg-job-photos-content";
+    host.setAttribute("aria-live","polite");
+    dialog.append(header,subtitle,host);
+    document.body.append(dialog);
+    close.addEventListener("click",()=>dialog.close());
+    dialog.addEventListener("close",()=>{dialog.remove();if(previousFocus?.isConnected)previousFocus.focus();},{once:true});
+    async function load(){
+      host.textContent="Loading photos…";
+      try{
+        const token=await dispatchAccessToken();
+        const photos=await window.MGProofPhotos.list(delivery.id,token);
+        if(!dialog.open||!dialog.isConnected)return;
+        window.MGProofPhotos.mount(host,photos);
+        if(photos.length){
+          const hint=document.createElement("p");
+          hint.className="mg-proof-caption";hint.textContent="Select a photo to view it full size.";
+          host.append(hint);
+        }
+      }catch(error){
+        if(!dialog.open||!dialog.isConnected)return;
+        const note=document.createElement("p");note.textContent=error.message||"Unable to load photos.";
+        const retry=document.createElement("button");retry.type="button";retry.className="mg-job-photos-close";retry.textContent="Try Again";retry.addEventListener("click",load,{once:true});
+        host.replaceChildren(note,retry);
+      }
+    }
+    try{dialog.showModal();}catch(error){dialog.remove();throw error;}
+    load();
   }
 
   async function copyDeliveryLink(delivery) {
@@ -3028,8 +3059,8 @@
       return;
     }
 
-    if (action === "bol-pdf") {
-      downloadBolPdf(delivery).catch(error => showToast(error.message || "Unable to build the BOL PDF.", "error"));
+    if (action === "view-photos" || action === "bol-pdf") {
+      try { openJobPhotos(delivery); } catch (error) { showToast(error.message || "Unable to open photos.", "error"); }
       return;
     }
 
