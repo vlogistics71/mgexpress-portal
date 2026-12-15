@@ -38,7 +38,7 @@
   <title>Deliveries | MG Express Dispatch</title>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="assets/js/config.js"></script>
-  <script defer src="assets/js/deliveries-v2.js?v=20261215-compact-edit"></script>
+  <script defer src="assets/js/deliveries-v2.js?v=20261215-reschedule"></script>
   <link rel="stylesheet" href="/assets/css/mobile-delivery-details-steps.css?v=20261116-overview2">
   <style>
     * { box-sizing: border-box; }
@@ -3020,5 +3020,7 @@ html body.mg-deliveries-page #mgJobPhotosDialog{box-sizing:border-box;width:min(
 <script src="/assets/js/route-stops-core.js?v=20261215-compact-edit"></script>
 <script src="/assets/js/edit-job-compact.js?v=20261215-compact-edit"></script>
 <link rel="stylesheet" href="/assets/css/edit-job-compact.css?v=20261215-compact-edit">
-</body>
+<style>
+#mgRescheduleDialog{width:min(640px,94vw);max-height:90dvh;overflow:auto;box-sizing:border-box;background:#111419;color:#f5faff;border:1px solid #345b7b;border-radius:12px;padding:18px;font:14px/1.4 system-ui,sans-serif;color-scheme:dark}#mgRescheduleDialog::backdrop{background:#000b}#mgRescheduleDialog .mg-offer-head{display:flex;align-items:center;justify-content:space-between;gap:12px}#mgRescheduleDialog h3{margin:0;color:#38bdf8;font:700 19px system-ui}#mgRescheduleDialog .mg-offer-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}#mgRescheduleDialog label{display:flex;flex-direction:column;gap:4px;min-width:0;color:#b8c7d8;font-weight:600}#mgRescheduleDialog .wide{grid-column:1/-1}#mgRescheduleDialog :is(input,textarea){width:100%;box-sizing:border-box;border:1px solid #34536b;background:#161b23;color:#f5faff;border-radius:6px;padding:9px;font:14px system-ui}#mgRescheduleDialog button{background:#142b39;color:#38bdf8;border:1px solid #345b7b;border-radius:7px;padding:10px 14px;font:650 14px system-ui;cursor:pointer}#mgRescheduleDialog button:disabled{opacity:.5}#mgRescheduleDialog form>button{width:100%}#mgRescheduleDialog [data-offer-error]{color:#ff9ba9}@media(max-width:480px){#mgRescheduleDialog{padding:12px}#mgRescheduleDialog :is(input,textarea){font-size:16px}}
+</style><script src="/assets/js/reschedule-dispatch.js?v=20261215-offer"></script></body>
 </html>
