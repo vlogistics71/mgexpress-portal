@@ -184,6 +184,11 @@ exports.handler = async event => {
     if (!quoteId) return toJsonResponse(400, { error: "Missing quote_id" });
     const quote = await loadQuoteById(quoteId, "*");
     if (!quote) return toJsonResponse(404, { error: "Delivery not found" });
+    if (body.preview_email === true) {
+      const {to,cc}=documentRecipients(body,quote.customer_email,auth.user);
+      const subject=(body.bol_only === true?"MG Express Bill of Lading - ":"MG Express delivery documents - ")+jobNumber(quote);
+      return toJsonResponse(200,{ok:true,preview:true,to,cc,subject});
+    }
     const previewType = body.preview_bol === true ? "bol" : body.preview_document;
     if (previewType !== undefined && !["bol","invoice","label"].includes(previewType)) return toJsonResponse(400,{error:"Invalid document preview type."});
     if (previewType) {
