@@ -202,7 +202,14 @@ async function buildBolFirstPage(q, {stops=[], evidence=[]}={}) {
   function weightLabel(v){return val(v).replace(/^(\d+)_to_(\d+)_lbs$/i,"$1-$2 lbs").replace(/^under_(\d+)_lbs$/i,"Under $1 lbs").replace(/^over_(\d+)_lbs$/i,"Over $1 lbs")||"Not recorded";}
   // A row's measured height drives both its border and page break. Long fields
   // are wrapped, never silently truncated; huge fields continue on another page.
-  const rowHeight=row=>Math.max(...row.map(c=>13+lines(c.value,c.font||regular,c.size||12,c.width-18).length*((c.size||12)+3)),25)+8;
+  function measureCell(c){
+    const size=c.size||12,font=c.font||regular,width=c.width-20;
+    const labels=c.label?lines(c.label,bold,9,width):[];
+    const values=lines(c.value,font,size,width);
+    const labelHeight=labels.length?labels.length*11+4:0;
+    return {size,font,labels,values,labelHeight,height:8+labelHeight+values.length*(size+3)+6};
+  }
+  const rowHeight=cells=>Math.max(33,...cells.map(c=>measureCell(c).height));
   function heading(title,dark=false){
     ensure(48);
     rect(M,y-26,CW,26,dark?ink:pale);
@@ -224,11 +231,11 @@ async function buildBolFirstPage(q, {stops=[], evidence=[]}={}) {
     let x=M;
     for(const c of cells){
       if(x>M)page.drawLine({start:{x,y},end:{x,y:y-h},thickness:.5,color:rule});
-      const size=c.size||12,font=c.font||regular;
-      let baseline=y-9;
-      if(c.label){txt(c.label,x+10,baseline-7,9,bold,gray);baseline-=17;}
-      else baseline-=size-4;
-      lines(c.value,font,size,c.width-18).forEach((l,i)=>txt(l,x+10,baseline-i*(size+3),size,font));
+      const {size,font,labels,values,labelHeight}=measureCell(c);
+      // Each value starts BELOW the label's entire line box, regardless of size.
+      labels.forEach((l,i)=>txt(l,x+10,y-8-9-i*11,9,bold,gray));
+      const baseline=y-8-labelHeight-size;
+      values.forEach((l,i)=>txt(l,x+10,baseline-i*(size+3),size,font));
       x+=c.width;
     }
     y-=h;
@@ -249,10 +256,27 @@ async function buildBolFirstPage(q, {stops=[], evidence=[]}={}) {
   right("BILL OF LADING",W-M-250,y-20,250,22);
   right("SHIPMENT RECORD",W-M-220,y-36,220,9,bold,gray);
   y-=48;hr(M,W-M,y);y-=8;
+  // Legacy dispatch records store package details in either labeled notes field.
+  function recordedNote(labels){
+    const wanted=new Set(labels.map(x=>x.toLowerCase()));
+    for(const source of [q.special_instructions,q.billing_notes]){
+      for(const line of String(source||"").split(/\r?\n/)){
+        const colon=line.indexOf(":");
+        if(colon<0)continue;
+        if(wanted.has(line.slice(0,colon).trim().toLowerCase())){
+          const value=line.slice(colon+1).trim();
+          if(value)return value;
+        }
+      }
+    }
+    return "";
+  }
+  const recordedPieces=first(q.piece_count,q.package_quantity,q.quantity,q.item_quantity,recordedNote(["Pieces / boxes","Pieces/boxes","Pieces"]));
+  const recordedWeight=first(q.package_weight,q.estimated_weight,q.total_weight,q.weight,recordedNote(["Estimated total weight","Estimated weight","Weight"]));
   const scheduled=first(q.scheduled_date,q.service_date,q.pickup_scheduled_at);
   row([cell("JOB NUMBER",jobNumber(q),CW*.62,23,bold),cell(scheduled?"SERVICE DATE":"JOB DATE",dateLabel(first(scheduled,q.created_at)),CW*.38,15,bold)]);
   y-=8;
-  row([cell("READY AT",timeLabel(pickupTime(q)),CW/4,16,bold),cell("DELIVER BY",timeLabel(deliveryTime(q)),CW/4,16,bold),cell("PIECES",pieces(q),CW/4,16,bold),cell("EST. WEIGHT",weightLabel(weight(q)),CW/4,16,bold)]);
+  row([cell("READY AT",timeLabel(pickupTime(q)),CW/4,16,bold),cell("DELIVER BY",timeLabel(deliveryTime(q)),CW/4,16,bold),cell("PIECES",recordedPieces,CW/4,16,bold),cell("EST. WEIGHT",weightLabel(recordedWeight),CW/4,16,bold)]);
   y-=12;
   function address(p,title,dark){
     const name=val(businessName(q,p));
