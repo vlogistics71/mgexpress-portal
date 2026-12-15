@@ -416,14 +416,27 @@
 <script src="/assets/js/document-review.js?v=20261215-inline-preview"></script>
 <link rel="stylesheet" href="/assets/css/proof-photos.css?v=1">
 <script src="/assets/js/proof-photos.js?v=1"></script>
+<style id="mg-bol-shared-pdf-viewer">
+@media screen{
+body #previewScroll{width:min(100%,1050px);padding:0!important;overflow:visible!important}
+body #bolDocument{display:flex;flex-direction:column;gap:12px;width:100%!important;min-width:0!important;max-width:100%!important;height:auto!important;padding:0!important;border:0!important;background:transparent!important;box-shadow:none!important;box-sizing:border-box;color:#dcebff}
+#bolLivePdfHost{width:100%;min-height:100px;background:#161b23;border:1px solid #345b7b;border-radius:8px;overflow:hidden;box-sizing:border-box}
+#bolLivePdfHost iframe{display:block;width:100%;height:76vh;min-height:320px;border:0;background:#fff}
+#bolLivePdfHost p{padding:14px;font:14px system-ui,sans-serif;color:#dcebff}
+#bolLivePdfHost button{margin:0 14px 14px}
+body #bolDocument .bol-proof-page{margin:0;padding:16px;background:#161b23;color:#f5faff;border:1px solid #345b7b;border-radius:8px}
+body #bolDocument .bol-proof-page.mg-proof-none-selected{display:block!important}
+body .controls button:disabled{opacity:.5;cursor:not-allowed}
+}
+</style>
 </head>
 <body>
   <div class="screen-shell">
     <div class="controls" id="screenControls">
       <div class="control-actions">
-        <button class="btn" id="printBtn" type="button">Print / Save PDF</button>
-        <button class="btn" id="downloadBolBtn" type="button">Download PDF + Photos</button>
-        <button class="btn" id="sendBolBtn" type="button">Send BOL</button>
+        <button class="btn" id="printBtn" type="button" disabled>Open PDF / Print</button>
+        <button class="btn" id="downloadBolBtn" type="button" disabled>Download PDF + Photos</button>
+        <button class="btn" id="sendBolBtn" type="button" disabled>Send BOL</button>
         <button class="btn" id="backBtn" type="button">Back</button>
       </div>
       <div class="status-text" id="statusText">Loading delivery document...</div>
@@ -670,131 +683,55 @@
         return result.data;
       }
 
-      function renderBol(quote) {
-        const jobNumber = firstPresentValue([quote.job_number, "-"]);
-        const referenceNumber = firstPresentValue([quote.reference_number, quote.customer_reference_number]);
-        const bolDateValue = firstPresentValue([quote.created_at]) ? formatDate(quote.created_at) : formatDate(Date.now());
-
-        const pickupCompany = firstPresentValue([quote.pickup_company_name, quote.shipper_company_name, quote.company_name]);
-        const deliveryCompany = firstPresentValue([quote.delivery_company_name, quote.consignee_company_name, quote.company_name]);
-
-        const pickupLines = [
-          lineHtml("Company", pickupCompany),
-          lineHtml("Address", firstPresentValue([quote.pickup_address])),
-          lineHtml("Suite/Floor", firstPresentValue([quote.pickup_suite_floor])),
-          lineHtml("City", firstPresentValue([quote.pickup_city])),
-          lineHtml("ZIP", firstPresentValue([quote.pickup_zip])),
-          lineHtml("Contact", firstPresentValue([quote.pickup_contact_name])),
-          lineHtml("Phone", firstPresentValue([quote.pickup_contact_phone]))
-        ].join("");
-
-        const deliveryLines = [
-          lineHtml("Company", deliveryCompany),
-          lineHtml("Address", firstPresentValue([quote.delivery_address])),
-          lineHtml("Suite/Floor", firstPresentValue([quote.delivery_suite_floor])),
-          lineHtml("City", firstPresentValue([quote.delivery_city])),
-          lineHtml("ZIP", firstPresentValue([quote.delivery_zip])),
-          lineHtml("Recipient", firstPresentValue([quote.delivery_contact_name, quote.delivery_recipient_name, quote.pod_recipient_name])),
-          lineHtml("Phone", firstPresentValue([quote.delivery_contact_phone]))
-        ].join("");
-
-        const isScheduled = clean(quote.service_level) === "scheduled";
-        const pickupDateTime = firstPresentValue([
-          quote.pickup_scheduled_at,
-          quote.pickup_time,
-          quote.requested_pickup_time,
-          quote.created_at
-        ]);
-        const scheduledDeliveryValue = firstPresentValue([
-          quote.scheduled_at,
-          quote.delivery_scheduled_at,
-          quote.delivery_time,
-          quote.requested_delivery_time
-        ]);
-
-        const serviceRows = [
-          lineHtml("Pickup Date/Time", hasValue(pickupDateTime) ? formatDateTime(pickupDateTime) : ""),
-          isScheduled && hasValue(scheduledDeliveryValue)
-            ? lineHtml("Scheduled Delivery", formatDateTime(scheduledDeliveryValue))
-            : "",
-          lineHtml("Vehicle Type", firstPresentValue([quote.vehicle_type])),
-          lineHtml("Delivery Speed", deliverySpeedLabel(quote.delivery_speed)),
-          lineHtml("Service Level", serviceLevelLabel(quote.service_level)),
-          lineHtml("Job Category", jobCategoryLabel(quote.job_category)),
-          lineHtml("Delivery Type", deliveryTypeLabel(quote.delivery_type))
-        ].join("");
-
-        const packageRows = [
-          lineHtml("Description", firstPresentValue([quote.package_type])),
-          lineHtml("Quantity", firstPresentValue([quote.package_quantity, quote.quantity, quote.item_quantity])),
-          lineHtml("Approx Weight", firstPresentValue([quote.package_weight, quote.weight])),
-          lineHtml("Miles", firstPresentValue([quote.estimated_miles]))
-        ].join("");
-
-        const hasReturn = returnRequiredFlag(quote.return_required);
-        let returnSection = "";
-        if (hasReturn) {
-          const returnRows = [
-            lineHtml("Return Timing", returnTimingLabel(quote.return_timing)),
-            lineHtml("Return Destination", returnLocationLabel(quote.return_location_type)),
-            lineHtml("Return Address", firstPresentValue([quote.return_address])),
-            lineHtml("Suite/Floor", firstPresentValue([quote.return_suite_floor])),
-            lineHtml("ZIP", firstPresentValue([quote.return_zip]))
-          ].join("");
-          returnSection = sectionHtml("Return Service", "<div class=\"return-lines\">" + returnRows + "</div>", "package-grid");
-        } else {
-          returnSection = sectionHtml("Return Service", lineHtml("Status", "No Return Required"), "package-grid");
-        }
-
-        const instructionsText = combineInstructions([
-          { label: "Pickup", value: quote.pickup_instructions },
-          { label: "Delivery", value: quote.delivery_instructions },
-          { label: "Special Handling", value: quote.special_instructions }
-        ]);
-
-        const deliveredTo = firstPresentValue([quote.pod_recipient_name, quote.delivery_recipient_name]);
-
-        const footerRows = [
-          lineHtml("Company", "MG Express"),
-          lineHtml("Document", "Delivery Documentation"),
-          lineHtml("Job", jobNumber),
-          lineHtml("Page", "1 of 1")
-        ].join("");
-
-        bolDocument.innerHTML = ""
-          + "<header class=\"bol-header\">"
-          + "  <div>"
-          + "    <img class=\"brand-logo\" src=\"https://migenteexpress.com/assets/mg-express-logo-2026.jpg\" alt=\"MG Express\">"
-          + "    <div class=\"doc-title\">BILL OF LADING</div>"
-          + "    <div class=\"doc-subtitle\">Delivery Documentation</div>"
-          + "  </div>"
-          + "  <div class=\"header-meta\">"
-          + "    <div class=\"header-meta-row\"><span class=\"meta-label\">Job Number</span><span>" + escapeHtml(jobNumber) + "</span></div>"
-          + "    " + (hasValue(referenceNumber)
-            ? "<div class=\"header-meta-row\"><span class=\"meta-label\">Reference</span><span>" + escapeHtml(referenceNumber) + "</span></div>"
-            : "")
-          + "    <div class=\"header-meta-row\"><span class=\"meta-label\">BOL Date</span><span>" + escapeHtml(bolDateValue) + "</span></div>"
-          + "  </div>"
-          + "</header>"
-          + "<div class=\"route-grid\">"
-          + sectionHtml("Pickup / Shipper", pickupLines, "panel")
-          + sectionHtml("Delivery / Consignee", deliveryLines, "panel")
-          + "</div>"
-          + sectionHtml("Service Information", "<div class=\"service-grid\">" + serviceRows + "</div>", "service-table")
-          + sectionHtml("Package / Shipment", "<div class=\"package-lines\">" + packageRows + "</div>", "package-grid")
-          + returnSection
-          + sectionHtml("Special Instructions", instructionsText ? "<div class=\"instructions-text\">" + escapeHtml(instructionsText) + "</div>" : lineHtml("Instructions", "None"), "instructions-block")
-          + (hasValue(deliveredTo)
-            ? sectionHtml("Delivery Confirmation", lineHtml("Delivered To", deliveredTo), "instructions-block")
-            : "")
-          + "<footer class=\"footer-bar\">"
-          + "  <div class=\"section-title\">Footer</div>"
-          + "  <div class=\"footer-grid\">" + footerRows + "</div>"
-          + "  <div class=\"footer-doc\">MG Express Delivery Documentation</div>"
-          + "</footer>";
-
-        statusText.textContent = "BOL ready. Download PDF + Photos for the full document.";
+      // The same authenticated PDF builder powers View BOL, downloads and email.
+      let currentPdf=null,previewVersion=0,previewTimer=null;
+      const downloadButton=document.getElementById("downloadBolBtn");
+      function setPdfReady(ready){
+        printBtn.disabled=downloadButton.disabled=!ready;
       }
+      function releasePdf(){
+        if(currentPdf){const url=currentPdf.url;currentPdf=null;setTimeout(()=>URL.revokeObjectURL(url),60000);}
+      }
+      function renderBol(){
+        bolDocument.replaceChildren();
+        const host=document.createElement("div");host.id="bolLivePdfHost";
+        const loading=document.createElement("p");loading.textContent="Preparing updated BOL…";host.append(loading);
+        bolDocument.append(host);
+      }
+      function schedulePreview(){
+        const version=++previewVersion;
+        clearTimeout(previewTimer);
+        setPdfReady(false);releasePdf();
+        const host=document.getElementById("bolLivePdfHost");
+        if(!host)return;
+        const loading=document.createElement("p");loading.textContent="Preparing BOL preview…";host.replaceChildren(loading);
+        statusText.textContent="Generating BOL with selected proof photos…";
+        previewTimer=setTimeout(()=>refreshPreview(version),120);
+      }
+      async function refreshPreview(version){
+        const host=document.getElementById("bolLivePdfHost");
+        if(!host||selectedPhotoIds===undefined||version!==previewVersion)return;
+        try{
+          const result=await documentRequest({preview_bol:true,photo_ids:[...selectedPhotoIds]});
+          if(version!==previewVersion)return;
+          const bytes=Uint8Array.from(atob(result.pdf_base64),c=>c.charCodeAt(0));
+          const url=URL.createObjectURL(new Blob([bytes],{type:"application/pdf"}));
+          currentPdf={url,filename:result.filename||"MG-Express-BOL.pdf"};
+          if(navigator.pdfViewerEnabled===false){
+            const note=document.createElement("p");note.textContent="Inline PDF viewing is disabled in this browser. Use Open PDF / Print or Download PDF + Photos.";host.replaceChildren(note);
+          }else{
+            const frame=document.createElement("iframe");frame.title="Updated Bill of Lading";frame.src=url+"#toolbar=0&navpanes=0&view=FitH";host.replaceChildren(frame);
+          }
+          setPdfReady(true);
+          statusText.textContent="BOL ready. Preview, print or download the same PDF used for email.";
+        }catch(e){
+          if(version!==previewVersion)return;
+          const note=document.createElement("p");note.textContent=e.message||"Unable to generate preview.";
+          const retry=document.createElement("button");retry.type="button";retry.className="btn";retry.textContent="Retry Preview";retry.onclick=schedulePreview;
+          host.replaceChildren(note,retry);statusText.textContent="Unable to load PDF preview.";
+        }
+      }
+      window.addEventListener("pagehide",()=>{clearTimeout(previewTimer);previewVersion++;if(currentPdf)URL.revokeObjectURL(currentPdf.url);});
 
       function showError(message) {
         errorBox.classList.remove("hidden");
@@ -816,7 +753,7 @@
       const confirmSend=document.getElementById("bolConfirmSend");
       let sending=false, selectedPhotoIds;
       function sendBol(){
-        if(!state.quote||!state.id)return;
+        if(!state.quote||!state.id||selectedPhotoIds===undefined)return;
         recipientInput.value=state.quote.customer_email||state.quote.email||"";
         document.getElementById("bolSendMessage").textContent="";
         recipientDialog.showModal();
@@ -842,19 +779,10 @@
         }catch(e){message.textContent=e.message||"Unable to send BOL.";}
         finally{sending=false;confirmSend.disabled=false;}
       });
-      async function downloadBol(){
-        if(!state.id||!state.quote)return;
-        if(selectedPhotoIds===undefined){statusText.textContent="Wait for proof photo selection to load, or refresh.";return;}
-        const button=document.getElementById("downloadBolBtn");
-        button.disabled=true;
-        try{
-          const result=await documentRequest({preview_bol:true,photo_ids:selectedPhotoIds});
-          const bytes=Uint8Array.from(atob(result.pdf_base64),c=>c.charCodeAt(0));
-          const url=URL.createObjectURL(new Blob([bytes],{type:"application/pdf"}));
-          const a=document.createElement("a");a.href=url;a.download=result.filename;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);
-          statusText.textContent="BOL PDF downloaded.";
-        }catch(e){statusText.textContent=e.message;}
-        finally{button.disabled=false;}
+      function downloadBol(){
+        if(!currentPdf)return;
+        const a=document.createElement("a");a.href=currentPdf.url;a.download=currentPdf.filename;document.body.append(a);a.click();a.remove();
+        statusText.textContent="BOL PDF download requested.";
       }
       async function renderProof(q){
         const page=document.createElement("section");page.className="bol-proof-page";
@@ -865,14 +793,16 @@
           const {data,error}=await client.auth.getSession();
           if(error||!data?.session?.access_token)throw Error("Please sign in again.");
           const photos=await window.MGProofPhotos.list(q.id,data.session.access_token);
-          if(!photos.length){page.remove();selectedPhotoIds=[];return;}
-          window.MGProofPhotos.mount(host,photos,{selectable:true,onChange:ids=>{selectedPhotoIds=ids;page.classList.toggle("mg-proof-none-selected",ids.length===0);}});
+          if(!photos.length){page.remove();selectedPhotoIds=[];sendBolBtn.disabled=false;schedulePreview();return;}
+          window.MGProofPhotos.mount(host,photos,{selectable:true,onChange:ids=>{selectedPhotoIds=ids;sendBolBtn.disabled=false;page.classList.toggle("mg-proof-none-selected",ids.length===0);schedulePreview();}});
         }catch(e){host.textContent=e.message||"Unable to load photos.";statusText.textContent="Unable to load proof photo selection. Refresh before emailing or downloading.";}
       }
 
       function bindEvents() {
         printBtn.addEventListener("click", function () {
-          window.print();
+          if(!currentPdf)return;
+          window.open(currentPdf.url,"_blank","noopener,noreferrer");
+          statusText.textContent="Use the PDF viewer’s Print button to print or save the document.";
         });
 
         sendBolBtn.addEventListener("click", sendBol);
