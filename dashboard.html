@@ -2291,7 +2291,7 @@
     <section id="createJobSection" class="panel create-section">
       <div class="create-section-head">
         <div>
-          <h2>Create New Job</h2>
+          <h2 id="mgCreateJobHeading">Create New Job</h2>
           <div class="hint">Summary + Create Job here. Delivery management remains in Deliveries.</div>
         </div>
 
@@ -2678,11 +2678,12 @@
             <div class="payment-panel-link">
               <div class="lookup-confirm-title">SEND PAYMENT LINK</div>
               <div id="paymentPanelAvailability" class="lookup-confirm-copy"></div>
-              <div id="paymentPanelUrl" class="payment-panel-url" hidden></div>
+              <div id="paymentPanelUrl" class="payment-panel-url" hidden aria-hidden="true"></div>
             </div>
 
             <div class="payment-panel-actions" id="paymentPanelActions"></div>
-            <div class="mg-mobile-confirm-actions" hidden><button type="button" id="mgConfirmHome" class="action-btn secondary">Back to Dashboard</button><button type="button" id="mgConfirmNew" class="action-btn">Create Another Job</button></div>
+            <div id="mgPaymentFeedback" role="status" aria-live="polite" hidden></div>
+            <div class="mg-mobile-confirm-actions"><button type="button" id="mgConfirmHome" class="action-btn secondary">Back to Dashboard</button><button type="button" id="mgConfirmNew" class="action-btn">Create Another Job</button></div>
           </section>
         </form>
       </div>
@@ -2790,6 +2791,8 @@
 
     const CREATE_JOB_EXPANDED_KEY = "mgexpress.dashboard.createJobExpanded";
     const PAYMENT_PANEL_LAST_KEY = "mgexpress.dashboard.lastPaymentLink";
+    let activePaymentContext = null;
+    try { sessionStorage.removeItem(PAYMENT_PANEL_LAST_KEY); } catch (_) {}
     const GEOAPIFY_AUTOCOMPLETE_CONFIG = Object.freeze({
       apiKey: String(window.MG_CONFIG?.geoapifyApiKey || window.MG_GEOAPIFY_API_KEY || "").trim(),
       minChars: 3,
@@ -3951,15 +3954,23 @@
       }
 
       elements.paymentPanel.hidden = !visible;
-      if (!visible) elements.paymentPanel.classList.remove("mg-test-confirmation");
+      elements.createJobSection.classList.toggle("mg-job-confirmed", visible);
+      const title = document.getElementById("mgCreateJobHeading");
+      if (title) title.textContent = visible ? "Job Created" : "Create New Job";
+      if (!visible) {
+        activePaymentContext = null;
+        elements.paymentPanel.classList.remove("mg-test-confirmation");
+        elements.paymentPanelActions.replaceChildren();
+        setPaymentFeedback("");
+      }
     }
 
-    function storeLastPaymentLink(data) {
-      try {
-        sessionStorage.setItem(PAYMENT_PANEL_LAST_KEY, JSON.stringify(data || {}));
-      } catch (_error) {
-        // Non-blocking convenience storage.
-      }
+    function setPaymentFeedback(text, type = "success") {
+      const node = document.getElementById("mgPaymentFeedback");
+      if (!node) return;
+      node.textContent = text || "";
+      node.hidden = !text;
+      node.dataset.type = type;
     }
 
     function buildPaymentMethodList(context) {
@@ -3988,7 +3999,10 @@
       }
 
       const isTestJob = String(context.payment_status_label || "").toLowerCase().includes("test job");
-      const methods = isTestJob ? [] : buildPaymentMethodList(context);
+      const isAccount = context.payment_status_label === "Biweekly Account";
+      const methods = isTestJob || isAccount ? [] : buildPaymentMethodList(context);
+      activePaymentContext = context;
+      setPaymentFeedback("");
       elements.paymentPanel.classList.toggle("mg-test-confirmation", isTestJob);
       elements.paymentPanelJobNumber.textContent = context.job_number || "-";
       elements.paymentPanelAmount.textContent = context.amount_label || "$0.00";
@@ -3997,16 +4011,16 @@
 
       const hasCheckoutUrl = Boolean(String(context.checkout_url || "").trim());
       elements.paymentPanelAvailability.textContent = isTestJob
-        ? "Test jobs do not create or send customer payment links."
-        : hasCheckoutUrl
-          ? "Choose a delivery method to send the secure Stripe link, or copy it below."
-          : methods.length
-            ? "No payment link is ready yet. Choose Email or Text to create and send a secure Stripe link."
-            : "Add a customer email or phone number to create and send a secure payment link.";
-
+        ? "Test job only — no customer payment."
+        : isAccount ? "Payment will be included in the biweekly invoice."
+        : hasCheckoutUrl ? ""
+        : methods.length ? "Choose Email or Text to generate a secure link."
+        : "Payment link unavailable. Open the job in Deliveries to retry.";
+      elements.paymentPanelAvailability.hidden = !elements.paymentPanelAvailability.textContent;
+      elements.paymentPanel.querySelector(".payment-panel-link").hidden = hasCheckoutUrl;
       if (elements.paymentPanelUrl) {
-        elements.paymentPanelUrl.textContent = context.checkout_url || "";
-        elements.paymentPanelUrl.hidden = !hasCheckoutUrl;
+        elements.paymentPanelUrl.textContent = "";
+        elements.paymentPanelUrl.hidden = true;
       }
 
       elements.paymentPanelActions.innerHTML = "";
@@ -4029,22 +4043,28 @@
       copyButton.disabled = !hasCheckoutUrl;
       copyButton.addEventListener("click", async () => {
         if (!context.checkout_url) {
-          setCreateJobMessage("No payment link available to copy.", "error");
+          setPaymentFeedback("No payment link available to copy.", "error");
           return;
         }
 
         try {
           await navigator.clipboard.writeText(context.checkout_url);
-          setCreateJobMessage("Payment link copied.", "success");
+          if (activePaymentContext === context) {
+            copyButton.textContent = "Copied ✓";
+            setPaymentFeedback("Payment link copied.");
+          }
         } catch (_error) {
-          setCreateJobMessage("Unable to copy payment link on this device.", "error");
+          if (activePaymentContext === context) setPaymentFeedback("Unable to copy payment link on this device. Try again.", "error");
         }
       });
-      if (!isTestJob) elements.paymentPanelActions.appendChild(copyButton);
+      if (!isTestJob && !isAccount) elements.paymentPanelActions.appendChild(copyButton);
 
       setPaymentPanelVisible(true);
-      if (window.matchMedia("(max-width:720px)").matches) elements.createJobForm.scrollTop = 0;
-      storeLastPaymentLink(context);
+      if (elements.createJobBody.classList.contains("hidden")) setCreateJobExpanded(true);
+      elements.createJobForm.scrollTop = 0;
+      window.requestAnimationFrame(() => {
+        if (activePaymentContext === context) elements.paymentPanel.scrollIntoView({block:"nearest"});
+      });
     }
 
     async function createStripeCheckoutForJob(quoteId) {
@@ -4070,7 +4090,7 @@
 
     async function sendPaymentLink(context, mode, button) {
       if (!context?.quote_id) {
-        setCreateJobMessage("No job is available for payment sending.", "error");
+        setPaymentFeedback("No job is available for payment sending.", "error");
         return;
       }
 
@@ -4105,19 +4125,19 @@
           const configuredMessage = Array.isArray(data.errors) && data.errors.length
             ? data.errors.join(" ")
             : "Sending is not configured yet.";
-          setCreateJobMessage(configuredMessage, "error");
+          if (activePaymentContext === context) setPaymentFeedback(configuredMessage, "error");
           return;
         }
 
         if (data.checkout_url) {
           context.checkout_url = data.checkout_url;
           context.amount_label = data.amount_label || context.amount_label;
-          renderPaymentPanel(context);
+          if (activePaymentContext === context) renderPaymentPanel(context);
         }
 
-        setCreateJobMessage(`Payment link sent via ${data.sent_via.join(", ")}.`, "success");
+        if (activePaymentContext === context) setPaymentFeedback(`Payment link sent via ${data.sent_via.join(", ")}.`);
       } catch (error) {
-        setCreateJobMessage(error.message || "Unable to send payment link.", "error");
+        if (activePaymentContext === context) setPaymentFeedback(error.message || "Unable to send payment link.", "error");
       } finally {
         if (button) {
           button.disabled = false;
@@ -5273,7 +5293,7 @@
     async function createJob(event) {
       event.preventDefault();
 
-      if (state.submitting || !elements.createJobForm || !elements.createJobSubmitBtn) {
+      if (state.submitting || activePaymentContext || !elements.createJobForm || !elements.createJobSubmitBtn) {
         return;
       }
 
@@ -5416,11 +5436,10 @@
           }
         }
 
-        setCreateJobMessage(`Job ${createdJobNumber} created successfully.`, "success");
+        resetCreateJobForm({ clearMessage: true });
         renderPaymentPanel(paymentContext);
-        resetCreateJobForm({ clearMessage: false });
-
-        await loadQuotes();
+        try { await loadQuotes(); }
+        catch (refreshError) { console.warn("Job saved; dashboard list refresh failed", refreshError); }
       } catch (error) {
         console.error("Unable to create dashboard job", error);
         if (isTestJob) resetCreateJobForm({ clearMessage: false });
@@ -5534,17 +5553,18 @@
       elements.createJobForm.scrollTop = 0;
     });
     elements.newQuoteButton.addEventListener("click", () => {
-      if (window.matchMedia("(max-width:720px)").matches && !elements.paymentPanel.hidden) resetCreateJobForm();
+      if (!elements.paymentPanel.hidden) resetCreateJobForm();
       setCreateJobExpanded(true, { scroll: true, focusFirstField: true });
     });
 
     elements.toggleCreateJobBtn.addEventListener("click", () => {
       const expanded = elements.createJobBody.classList.contains("hidden");
+      if (!expanded && activePaymentContext) resetCreateJobForm();
       setCreateJobExpanded(expanded, { scroll: expanded, focusFirstField: expanded });
     });
 
     elements.createTestJobBtn?.addEventListener("click", async () => {
-      if (state.submitting || !elements.createJobForm) return;
+      if (state.submitting || activePaymentContext || !elements.createJobForm) return;
       const form = elements.createJobForm;
       const setField = (name, value) => {
         const field = form.elements.namedItem(name);
@@ -6805,6 +6825,25 @@ html body.mg-main-dashboard.mg-main-dashboard.mobile-create-expanded #createJobS
 html body.mg-main-dashboard.mg-main-dashboard.mobile-create-expanded #createJobSection #createJobForm #paymentPanel .payment-panel-actions button:disabled{opacity:.5!important}
 html body.mg-main-dashboard.mg-main-dashboard.mobile-create-expanded #createJobSection #createJobForm #paymentPanel .mg-mobile-confirm-actions[hidden]{margin-top:6px!important;padding-top:10px!important;border-top:1px solid #34536b!important}
 }
+</style>
+<style id="mg-job-confirmation-clean">
+html body.mg-main-dashboard.mg-main-dashboard #createJobSection.mg-job-confirmed #createJobForm > .form-group,
+html body.mg-main-dashboard.mg-main-dashboard #createJobSection.mg-job-confirmed :is(.mg-wizard-progress,.mg-wizard-footer,.create-actions,#createTestJobBtn,#refreshButton){display:none!important}
+html body.mg-main-dashboard.mg-main-dashboard #createJobSection.mg-job-confirmed #createJobForm{display:flex!important;flex-direction:column!important;align-items:center!important;justify-content:flex-start!important;grid-template-columns:none!important;grid-template-rows:none!important;gap:0!important;padding:clamp(12px,3vw,32px) 8px!important;overflow:auto!important}
+html body.mg-main-dashboard.mg-main-dashboard #createJobSection.mg-job-confirmed #paymentPanel:not([hidden]){display:grid!important;align-self:center!important;box-sizing:border-box!important;width:100%!important;max-width:620px!important;min-width:0!important;height:auto!important;min-height:0!important;margin:0!important;padding:clamp(14px,2vw,22px)!important;gap:14px!important;border:1px solid #345b7b!important;border-radius:12px!important;background:#161b23!important;background-image:none!important;box-shadow:none!important}
+html body.mg-main-dashboard.mg-main-dashboard #createJobSection #paymentPanel[hidden],
+html body.mg-main-dashboard.mg-main-dashboard #createJobSection #paymentPanel #paymentPanelUrl,
+html body.mg-main-dashboard.mg-main-dashboard #createJobSection #paymentPanel [hidden]{display:none!important}
+html body.mg-main-dashboard.mg-main-dashboard #createJobSection.mg-job-confirmed #paymentPanel .payment-panel-grid .payment-panel-row:nth-child(2){display:none!important}
+html body.mg-main-dashboard.mg-main-dashboard #createJobSection.mg-job-confirmed #paymentPanel .payment-panel-title{color:#6ee7a2!important;font-size:13px!important}
+html body.mg-main-dashboard.mg-main-dashboard #createJobSection.mg-job-confirmed #paymentPanel .payment-panel-job{font-size:21px!important;color:#f5faff!important;overflow-wrap:anywhere!important}
+html body.mg-main-dashboard.mg-main-dashboard #createJobSection.mg-job-confirmed #paymentPanel .payment-panel-actions:not(:empty),
+html body.mg-main-dashboard.mg-main-dashboard #createJobSection.mg-job-confirmed #paymentPanel .mg-mobile-confirm-actions{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:8px!important}
+html body.mg-main-dashboard.mg-main-dashboard #createJobSection.mg-job-confirmed #paymentPanel .mg-mobile-confirm-actions{border-top:1px solid #34536b!important;padding-top:14px!important}
+html body.mg-main-dashboard.mg-main-dashboard #createJobSection.mg-job-confirmed #paymentPanel :is(.payment-panel-actions,.mg-mobile-confirm-actions) button{min-height:43px!important;min-width:0!important;width:100%!important;padding:8px!important;border:1px solid #38bdf8!important;border-radius:8px!important;color:#38bdf8!important;background:#142b39!important;background-image:none!important;font-size:14px!important;white-space:normal!important;box-shadow:none!important}
+html body.mg-main-dashboard.mg-main-dashboard #createJobSection.mg-job-confirmed #paymentPanel :is(.payment-panel-actions,.mg-mobile-confirm-actions) button.secondary{background:#111720!important;color:#dcebff!important;border-color:#345b7b!important}
+html body.mg-main-dashboard.mg-main-dashboard #createJobSection.mg-job-confirmed #paymentPanel #mgPaymentFeedback{color:#6ee7a2!important;font-size:13px!important;overflow-wrap:anywhere!important}
+html body.mg-main-dashboard.mg-main-dashboard #createJobSection.mg-job-confirmed #paymentPanel #mgPaymentFeedback[data-type="error"]{color:#ff9ba9!important}
 </style>
 </body>
 </html>
