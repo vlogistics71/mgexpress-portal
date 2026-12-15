@@ -206,8 +206,8 @@ async function buildBolFirstPage(q, {stops=[], evidence=[]}={}) {
     const size=c.size||12,font=c.font||regular,width=c.width-20;
     const labels=c.label?lines(c.label,bold,9,width):[];
     const values=lines(c.value,font,size,width);
-    const labelHeight=labels.length?labels.length*11+4:0;
-    return {size,font,labels,values,labelHeight,height:8+labelHeight+values.length*(size+3)+6};
+    const labelHeight=labels.length?labels.length*12+5:0;
+    return {size,font,labels,values,labelHeight,height:8+labelHeight+values.length*(size+6)+4};
   }
   const rowHeight=cells=>Math.max(33,...cells.map(c=>measureCell(c).height));
   function heading(title,dark=false){
@@ -221,7 +221,7 @@ async function buildBolFirstPage(q, {stops=[], evidence=[]}={}) {
       // Very long fields are split into normal-sized rows, including all text.
       for(const c of cells){
         const ls=lines(c.value,c.font||regular,c.size||12,CW-18);
-        const max=Math.max(1,Math.floor((H-M-BOTTOM-115)/((c.size||12)+3)));
+        const max=Math.max(1,Math.floor((H-M-BOTTOM-115)/((c.size||12)+6)));
         for(let at=0;at<ls.length;at+=max)row([{...c,width:CW,label:c.label+(at?" (continued)":""),value:ls.slice(at,at+max).join(" ")}]);
       }
       return;
@@ -233,9 +233,9 @@ async function buildBolFirstPage(q, {stops=[], evidence=[]}={}) {
       if(x>M)page.drawLine({start:{x,y},end:{x,y:y-h},thickness:.5,color:rule});
       const {size,font,labels,values,labelHeight}=measureCell(c);
       // Each value starts BELOW the label's entire line box, regardless of size.
-      labels.forEach((l,i)=>txt(l,x+10,y-8-9-i*11,9,bold,gray));
+      labels.forEach((l,i)=>txt(l,x+10,y-8-9-i*12,9,bold,gray));
       const baseline=y-8-labelHeight-size;
-      values.forEach((l,i)=>txt(l,x+10,baseline-i*(size+3),size,font));
+      values.forEach((l,i)=>txt(l,x+10,baseline-i*(size+6),size,font));
       x+=c.width;
     }
     y-=h;
@@ -287,13 +287,13 @@ async function buildBolFirstPage(q, {stops=[], evidence=[]}={}) {
     const instructions=val(first(q[p+"_instructions"],packedValue(q,[p==="pickup"?"Pickup instructions":"Delivery instructions"])));
     const parts=[...(name?[{t:name,size:12,font:bold}]:[]),{t:street,size:20,font:bold},...(suite?[{t:"Suite / Floor: "+suite,size:12,font:regular}]:[]),...(locality?[{t:locality,size:16,font:bold}]:[])];
     const detail=[cell("CONTACT",contact||"Not recorded",CW*.41,11),cell("INSTRUCTIONS",instructions||"None",CW*.59,11)];
-    const addrHeight=parts.reduce((sum,p)=>sum+lines(p.t,p.font,p.size,CW-24).length*(p.size+3),14);
+    const addrHeight=parts.reduce((sum,p)=>sum+lines(p.t,p.font,p.size,CW-24).length*(p.size+6),14);
     if(addrHeight+26+rowHeight(detail)<=H-M-BOTTOM-65)ensure(addrHeight+26+rowHeight(detail));
     heading(title,dark);
     if(addrHeight<=H-M-BOTTOM-65){
       ensure(addrHeight);rect(M,y-addrHeight,CW,addrHeight);
       let baseline=y-9;
-      for(const p of parts){for(const l of lines(p.t,p.font,p.size,CW-24)){baseline-=p.size;txt(l,M+12,baseline,p.size,p.font);baseline-=3;}}
+      for(const p of parts){for(const l of lines(p.t,p.font,p.size,CW-24)){baseline-=p.size;txt(l,M+12,baseline,p.size,p.font);baseline-=6;}}
       y-=addrHeight;
     }else{
       for(const p of parts)row([cell("",p.t,CW,p.size,p.font)]);
