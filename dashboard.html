@@ -4351,6 +4351,11 @@
       }
 
       const shouldExpand = Boolean(expanded);
+      // Closing the form ends an explicit #create-job visit on every screen size,
+      // so a later reload of the dashboard does not reopen it.
+      if (!shouldExpand && clean(window.location.hash || "").replace(/^#/, "") === "create-job") {
+        history.replaceState(history.state,"",window.location.pathname + window.location.search);
+      }
       elements.createJobBody.classList.toggle("hidden", !shouldExpand);
       document.body.classList.toggle("mobile-create-expanded", shouldExpand);
       elements.toggleCreateJobBtn.textContent = shouldExpand ? "Collapse" : "Expand";
@@ -4364,9 +4369,6 @@
           }
           window.scrollTo({top:0,behavior:"instant"});
         } else {
-          if (clean(window.location.hash || "").replace(/^#/, "") === "create-job") {
-            history.replaceState(null,"",window.location.pathname + window.location.search);
-          }
           window.scrollTo({top:0,behavior:"instant"});
           window.requestAnimationFrame(() => {
             window.MGDispatchPickupMap?.resize?.();
@@ -4391,7 +4393,11 @@
     }
 
     function restoreCreateJobExpandedState() {
-      const expanded = sessionStorage.getItem(CREATE_JOB_EXPANDED_KEY) === "1";
+      // On phones the form is a full-screen overlay, so a reload or pull-to-refresh
+      // always lands on the dashboard. Only an explicit #create-job link opens it.
+      const phone = window.matchMedia("(max-width: 720px)").matches;
+      const expanded = !phone && sessionStorage.getItem(CREATE_JOB_EXPANDED_KEY) === "1";
+      if (clean(window.location.hash || "").replace(/^#/, "") === "create-job") return; // applyCreateJobRouteIntent opens it
       setCreateJobExpanded(expanded, { scroll: false, focusFirstField: false });
     }
 
