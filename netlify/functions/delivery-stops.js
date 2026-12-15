@@ -298,8 +298,8 @@ async function editJobRoute(quoteId,body,user){
   if(body.revision!==context.revision)throw httpError(409,"This job changed since you opened it. Close Edit Job and reopen it before saving.");
   const patch=body.patch;
   if(!patch||typeof patch!=="object"||Array.isArray(patch)||Object.keys(patch).some(k=>!EDIT_FIELDS.has(k)||!Object.hasOwn(quote,k)))throw httpError(400,"Unsupported edit fields.");
-  const pickup=pickupFromQuote({...quote,...patch});
-  pickup.state=String(patch.pickup_state||quote.pickup_state||"CO").toUpperCase();
+  const pickup={...normalizeDropList([body.pickup],{requireCityOrZip:true})[0],stop_type:"pickup",sequence:0,leg_miles:null,deliver_by:null};
+  for(const [key,field] of Object.entries({address:"pickup_address",city:"pickup_city",state:"pickup_state",zip:"pickup_zip",suite_floor:"pickup_suite_floor",business_name:"pickup_business_name",contact_name:"pickup_contact_name",contact_phone:"pickup_contact_phone",instructions:"pickup_instructions"}))if(Object.hasOwn(quote,field))patch[field]=pickup[key];
   const drops=normalizeDropList(body.drops,{requireCityOrZip:true});
   if(!pickup.city||!pickup.zip||!/^[A-Z]{2}$/.test(pickup.state))throw httpError(400,"Pickup city, state and ZIP are required.");
   if(!text(patch.customer_name??quote.customer_name,200))throw httpError(400,"Customer name is required.");
@@ -312,9 +312,10 @@ async function editJobRoute(quoteId,body,user){
   const miles=totalMiles(drops);
   patch.special_instructions=withRouteSummary(patch.special_instructions??quote.special_instructions,drops.length>1?drops:[]);
   if(drops.length>1||stops.length){
-    if(Object.hasOwn(quote,"estimated_miles"))patch.estimated_miles=miles;
-    if(Object.hasOwn(quote,"quoted_route_miles"))patch.quoted_route_miles=miles;
+    if(Object.hasOwn(quote,"estimated_miles")&&miles!==null)patch.estimated_miles=miles;
+    if(Object.hasOwn(quote,"quoted_route_miles")&&miles!==null)patch.quoted_route_miles=miles;
   }
+  if("quoted_route_miles" in patch && patch.quoted_route_miles!==null && (!Number.isFinite(Number(patch.quoted_route_miles))||Number(patch.quoted_route_miles)<=0))throw httpError(400,"Invalid route miles.");
   const rows=drops.length>1?[pickup,...drops]:[];
   try{
     const result=await supabaseRequest("rpc/dispatch_edit_job_route",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({p_quote_id:quoteId,p_expected_quote:quote,p_expected_stops:stops.map(s=>({id:s.id,status:s.status,updated_at:s.updated_at})),p_patch:patch,p_stops:rows,p_actor:user.id})});
