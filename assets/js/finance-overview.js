@@ -23,7 +23,7 @@ function periodStart(period,today){
 function summarize(jobs,payments,invoices,period,today){
  const start=periodStart(period,today),inPeriod=v=>{const d=dayKey(v);return !!d&&d>=start&&d<=today;};
  const eligible=jobs.filter(j=>!cancelled(j)&&done(j)&&inPeriod(j.completed_at));
- const costs=eligible.map(j=>cents(j.driver_pay)),charges=eligible.map(j=>cents(j.approved_price));
+ const costs=eligible.map(j=>cents(j.driver_pay)),charges=eligible.map(j=>cents(j.customer_charge)??cents(j.approved_price));
  const sum=a=>a.reduce((n,v)=>n+v,0);
  const cost=costs.includes(null)?null:sum(costs),billed=charges.includes(null)?null:sum(charges);
  const margin=cost===null||billed===null?null:billed-cost;
@@ -70,7 +70,7 @@ async function load(){
  const aal=await db.auth.mfa.getAuthenticatorAssuranceLevel();
  if(aal.error||!aal.data)throw Error("Unable to verify sign-in security.");
  if(aal.data.nextLevel==="aal2"&&aal.data.currentLevel!=="aal2"){location.replace("/index.html");return;}
- [jobs,payments,invoices]=await Promise.all([allRows("quotes","id,job_number,status,driver_workflow_status,payment_status,approved_price,driver_pay,completed_at"),allRows("payments","id,quote_id,amount,payment_status,created_at"),allRows("invoices","id,amount,payment_status")]);
+ [jobs,payments,invoices]=await Promise.all([allRows("quotes","id,job_number,status,driver_workflow_status,payment_status,customer_charge,approved_price,driver_pay,completed_at"),allRows("payments","id,quote_id,amount,payment_status,created_at"),allRows("invoices","id,amount,payment_status")]);
  render();el("status").hidden=true;el("finance").hidden=false;
  window.dispatchEvent(new CustomEvent("mg-dispatch-ready",{detail:{email:user.email}}));
  }catch(e){el("status").textContent="Unable to load financial figures. "+(e?.message||"Try signing in again.");console.error("Finance overview load failed",e);}
