@@ -1,3 +1,5 @@
+const { documentRecipients } = require("./_document-recipients");
+const { isProductionRequest } = require("./_payment-environment");
 const {
   getSiteUrl,
   loadQuoteById,
@@ -93,15 +95,16 @@ async function requireDispatchAccess(event) {
   }
 
   const user = await authResponse.json();
-  const profileRows = await supabaseRequest(`profiles?select=id,role&id=eq.${encodeURIComponent(user.id)}&limit=1`);
+  const profileRows = await supabaseRequest(`profiles?select=id,role,team_disabled_at&id=eq.${encodeURIComponent(user.id)}&limit=1`);
   const profile = Array.isArray(profileRows) ? profileRows[0] || null : null;
   const role = clean(profile?.role);
 
-  if (!DISPATCH_ROLES.has(role)) {
+  if (profile?.team_disabled_at || !DISPATCH_ROLES.has(role)) {
     const error = new Error("Not authorized to send invoice emails");
     error.statusCode = 403;
     throw error;
   }
+  return user;
 }
 
 function resolveInvoiceNumber(quote, invoice) {
@@ -328,7 +331,8 @@ exports.handler = async function handler(event) {
       return toJsonResponse(405, { error: "Method not allowed" });
     }
 
-    await requireDispatchAccess(event);
+    const user = await requireDispatchAccess(event);
+    if (!isProductionRequest(event)) return toJsonResponse(409, {error:"Preview deploy: customer emails are disabled."});
 
     const body = parseJsonBody(event.body);
     const quoteId = String(body.quote_id || body.quoteId || body.job_id || body.jobId || "").trim();
@@ -345,12 +349,9 @@ exports.handler = async function handler(event) {
       return toJsonResponse(404, { error: "Job not found" });
     }
 
-    const customerEmail = String(quote.customer_email || "").trim();
-    if (!customerEmail) {
-      return toJsonResponse(400, { error: "No customer email is stored for this job." });
-    }
-
     const invoice = await loadLatestInvoiceForJob(quote.id);
+    const {to,cc} = documentRecipients(body, quote.customer_email || invoice?.customer_email, user);
+    const customerEmail = to.join(", ");
     const invoiceNumber = resolveInvoiceNumber(quote, invoice);
     const invoiceTotal = money(resolveInvoiceTotal(quote, invoice));
     const serviceDate = formatDate(firstPresentValue([
@@ -382,7 +383,8 @@ exports.handler = async function handler(event) {
 
     const emailResult = await sendResendEmail({
       from: INVOICE_SENDER,
-      to: customerEmail,
+      to,
+      cc,
       subject: email.subject,
       html: email.html,
       text: email.text
@@ -407,7 +409,8 @@ exports.handler = async function handler(event) {
       invoice_id: invoice?.id || null,
       invoice_number: invoiceNumber,
       sent_at: sentAt,
-      customer_email: customerEmail
+      customer_email: customerEmail,
+      cc
     });
   } catch (error) {
     console.error("send-invoice-email failed", {
