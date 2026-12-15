@@ -4,6 +4,7 @@ const {
   supabaseRequest,
   toJsonResponse
 } = require("./_shared");
+const routeCore = require("../../assets/js/route-stops-core.js");
 
 const ALLOWED_ORIGINS = new Set([
   "https://migenteexpress.com",
@@ -38,13 +39,13 @@ const US_STATE_CODES = new Set("AL AK AZ AR CA CO CT DE FL GA HI ID IL IN IA KS 
 const STREET_SUFFIX = /\b(?:st(?:reet)?|rd|road|ave(?:nue)?|blvd|boulevard|ct|court|pl|place|dr|drive|ln|lane|way|cir(?:cle)?|ter(?:race)?|trl|trail|pkwy|parkway|hwy|highway|loop|pass|pike|plaza|sq|square|pt|point|run|path|aly|alley)\.?\b/i;
 const STREET_NUMBER = /^\d{1,6}[a-z]?(?:-\d{1,6}[a-z]?)?\s+/i;
 
-function addressFields(input, prefix) {
+function addressFields(input, prefix, labelOverride) {
   const street = clean(input[prefix + "_address"], 500).replace(/\s+/g, " ");
   const city = clean(input[prefix + "_city"], 120).replace(/\s+/g, " ");
   const stateInput = clean(input[prefix + "_state"], 40);
   const state = /^colorado$/i.test(stateInput) ? "CO" : stateInput.toUpperCase();
   const zip = clean(input[prefix + "_zip"], 20);
-  const label = prefix === "pickup" ? "Pickup" : "Delivery";
+  const label = labelOverride || (prefix === "pickup" ? "Pickup" : "Delivery");
   if (!STREET_NUMBER.test(street) || !STREET_SUFFIX.test(street)) {
     throw new Error(label + " street must contain a building number, street name and type (for example, 123 Main St or 45 Oak Blvd).");
   }
@@ -306,7 +307,7 @@ function calculatePackageFees(pieceCount, packageWeight) {
   return { additionalPieces, extraPieceFee, heavyWeightFee, total: extraPieceFee + heavyWeightFee };
 }
 
-function calculatePriceBreakdown({ vehicleType, deliverySpeed, serviceLevel, miles, packageFees }) {
+function calculatePriceBreakdown({ vehicleType, deliverySpeed, serviceLevel, miles, packageFees, additionalStops = 0 }) {
   const rate = PRICE_CHART[normalizeToken(vehicleType)];
   const speedMultiplier = SPEED_MULTIPLIERS[normalizeToken(deliverySpeed)];
   if (!rate || !speedMultiplier || !Number.isFinite(miles) || miles <= 0) return null;
@@ -317,7 +318,9 @@ function calculatePriceBreakdown({ vehicleType, deliverySpeed, serviceLevel, mil
   const deliveryBeforeDiscount = Math.max(rate.minimum, (rate.base + miles * rate.mileage) * multiplier);
   const discountedDelivery = round(deliveryBeforeDiscount * (1 - INTRODUCTORY_DISCOUNT));
   const discountAmount = round(deliveryBeforeDiscount - discountedDelivery);
-  return {
+  const extraStops = Number.isInteger(additionalStops) && additionalStops > 0 ? additionalStops : 0;
+  const additionalStopsFee = extraStops * ADDITIONAL_STOP_FEE;
+  const breakdown = {
     pickup_to_delivery_miles: miles,
     mileage_rate: rate.mileage,
     mileage_charge: mileageCharge,
@@ -332,9 +335,249 @@ function calculatePriceBreakdown({ vehicleType, deliverySpeed, serviceLevel, mil
     package_fees: packageFees.total,
     total: round(discountedDelivery + packageFees.total)
   };
+  if (extraStops) {
+    // Multi-stop only, so single-stop breakdowns keep their exact existing shape.
+    breakdown.route_miles = miles;
+    delete breakdown.pickup_to_delivery_miles;
+    breakdown.additional_stops = extraStops;
+    breakdown.additional_stop_fee = ADDITIONAL_STOP_FEE;
+    breakdown.additional_stops_fee = additionalStopsFee;
+    breakdown.total = round(discountedDelivery + additionalStopsFee + packageFees.total);
+  }
+  return breakdown;
 }
 function calculateCustomerPrice(args) {
   return calculatePriceBreakdown(args)?.total ?? null;
+}
+
+// ---------------------------------------------------------------------------
+// Multi-stop public quotes: one pickup and 2..25 ordered drops.
+// Route mileage, leg miles and price are always computed here; any client
+// estimated_miles / leg_miles / price is ignored.
+// ---------------------------------------------------------------------------
+// Same rule as dispatch Create Job pricing: $12 per drop after the first,
+// added after the introductory discount (dashboard "Additional Stops").
+const ADDITIONAL_STOP_FEE = 12;
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function httpError(statusCode, message, code) {
+  return Object.assign(new Error(message), { statusCode, code, expose: true });
+}
+
+function stableStringify(value) {
+  if (Array.isArray(value)) return "[" + value.map(stableStringify).join(",") + "]";
+  if (value && typeof value === "object") return "{" + Object.keys(value).sort().map(key => JSON.stringify(key) + ":" + stableStringify(value[key])).join(",") + "}";
+  return JSON.stringify(value === undefined ? null : value);
+}
+
+function stopIdentity(location, suite) {
+  return [normStreet(location.street), clean(suite, 120).toLowerCase().replace(/[^a-z0-9]/g, ""), location.zip.slice(0, 5)].join("|");
+}
+
+/**
+ * Returns null for a single-stop request (no drops, or only the first drop),
+ * otherwise the validated ordered drops. Drop 1 must be the delivery_* address.
+ */
+function parseMultiStopDrops(input, deliveryLocation, deliveryBusinessName, preferredDeliveryTime) {
+  if (input.drops === undefined || input.drops === null) return null;
+  if (!Array.isArray(input.drops)) throw httpError(400, "Delivery stops must be a list.");
+  if (input.drops.length <= 1) return null;
+  if (input.drops.length > routeCore.MAX_DROPS) {
+    throw httpError(400, `A route can have at most ${routeCore.MAX_DROPS} delivery stops.`);
+  }
+  const seen = new Map();
+  return input.drops.map((raw, index) => {
+    if (!raw || typeof raw !== "object" || Array.isArray(raw)) throw httpError(400, `Stop ${index + 1} is invalid.`);
+    const label = `Stop ${index + 1}`;
+    const location = addressFields({
+      stop_address: raw.address, stop_city: raw.city, stop_state: raw.state, stop_zip: raw.zip
+    }, "stop", label);
+    if (location.street.length > 300) throw httpError(400, `${label} street address must be 300 characters or fewer.`);
+    const { drop, errors } = routeCore.normalizeDrop({
+      address: location.street, suite_floor: raw.suite_floor, city: location.city, state: location.state, zip: location.zip,
+      business_name: raw.business_name, contact_name: raw.contact_name, contact_phone: raw.contact_phone,
+      instructions: raw.instructions, deliver_by: raw.deliver_by
+    }, index, { label });
+    if (errors.length) throw httpError(400, errors[0].message);
+    if (index === 0) {
+      if (normStreet(location.street) !== normStreet(deliveryLocation.street) ||
+          location.zip.slice(0, 5) !== deliveryLocation.zip.slice(0, 5) ||
+          location.state !== deliveryLocation.state) {
+        throw httpError(400, "Stop 1 must be the same as the delivery address.");
+      }
+      if (!drop.business_name && deliveryBusinessName) drop.business_name = deliveryBusinessName;
+      if (!drop.deliver_by && preferredDeliveryTime) drop.deliver_by = preferredDeliveryTime;
+    }
+    const identity = stopIdentity(location, drop.suite_floor);
+    if (seen.has(identity)) throw httpError(400, `${label} repeats Stop ${seen.get(identity) + 1}. Remove the duplicate stop.`);
+    seen.set(identity, index);
+    // Client leg miles are never trusted; the server route sets them below.
+    return { ...drop, leg_miles: null, location };
+  });
+}
+
+async function mapWithLimit(items, limit, worker) {
+  const results = new Array(items.length);
+  let next = 0;
+  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, async () => {
+    while (next < items.length) {
+      const index = next++;
+      try { results[index] = { status: "fulfilled", value: await worker(items[index], index) }; }
+      catch (reason) { results[index] = { status: "rejected", reason }; }
+    }
+  }));
+  return results;
+}
+
+/** One driving route through pickup and every drop in the entered order (no return leg). */
+async function calculateMultiStopRoute(points) {
+  if (!Array.isArray(points) || points.length < 3) throw new Error("A multi-stop route needs a pickup and at least two drops.");
+  const apiKey = String(process.env.GEOAPIFY_API_KEY || "34d895e9c6cd4d1faf0692f758aac8ac").trim();
+  const url = new URL("https://api.geoapify.com/v1/routing");
+  url.searchParams.set("waypoints", points.map(point => `${point.lat},${point.lon}`).join("|"));
+  url.searchParams.set("mode", "drive");
+  url.searchParams.set("units", "imperial");
+  url.searchParams.set("apiKey", apiKey);
+  async function route(format) {
+    url.searchParams.set("format", format);
+    let result;
+    try { result = await fetch(url, { signal: AbortSignal.timeout(6000) }); }
+    catch (_) { throw new Error("Routing request timed out or network unavailable."); }
+    if (!result.ok) throw new Error("Route calculation failed (HTTP " + result.status + ").");
+    const payload = await result.json();
+    const data = format === "json" ? payload?.results?.[0] : payload?.features?.[0]?.properties;
+    const units = String(data?.distance_units || "").toLowerCase();
+    const factor = ["m", "meter", "meters"].includes(units) ? 1 / 1609.344 : ["km", "kilometer", "kilometers"].includes(units) ? 1 / 1.609344 : 1;
+    const miles = Number(data?.distance) * factor;
+    if (!Number.isFinite(miles) || miles <= 0) throw new Error("Route mileage was unavailable.");
+    // Throws unless the router returned exactly one leg per drop, in order.
+    const legMiles = routeCore.legsToMiles(data?.legs, points.length - 1, units || "meters");
+    const legTotal = legMiles.reduce((sum, value) => sum + value, 0);
+    if (Math.abs(legTotal - miles) > Math.max(0.5, miles * 0.02)) throw new Error("Route legs did not match the total route distance.");
+    return { miles: Math.max(0.1, Math.round(miles * 10) / 10), legMiles };
+  }
+  try { return await route("json"); }
+  catch (_) { return await route("geojson"); }
+}
+
+function multiStopRouteHtml(stops, show, pickupTimeLabel) {
+  const [pickup, ...drops] = stops;
+  const line = stop => [stop.address, stop.suite_floor, stop.city, [stop.state, stop.zip].filter(Boolean).join(" ")].filter(Boolean).join(", ");
+  const detail = (text) => '<p style="font-size:13px;color:#6b6b70;margin:0">' + text + '</p>';
+  return `
+                    <p style="font-size:11px;font-weight:800;letter-spacing:.6px;color:#208047;margin:0 0 3px">PICKUP</p>
+                    ${pickup.business_name ? '<p style="font-size:14px;font-weight:700;margin:0 0 3px">' + show(pickup.business_name) + '</p>' : ''}
+                    <p style="font-size:15px;font-weight:600;margin:0 0 2px;overflow-wrap:anywhere">${show(line(pickup))}</p>
+                    ${detail('Pickup: ' + show(pickupTimeLabel))}
+                    ${drops.map(drop => `
+                    <div style="border-top:1px solid #ebebef;margin:16px 0"></div>
+                    <p style="font-size:11px;font-weight:800;letter-spacing:.6px;color:#bb6a12;margin:0 0 3px">DROP ${drop.sequence} OF ${drops.length}</p>
+                    ${drop.business_name ? '<p style="font-size:14px;font-weight:700;margin:0 0 3px">' + show(drop.business_name) + '</p>' : ''}
+                    <p style="font-size:15px;font-weight:600;margin:0 0 2px;overflow-wrap:anywhere">${show(line(drop))}</p>
+                    ${drop.contact_name || drop.contact_phone ? detail('Recipient: ' + show([drop.contact_name, drop.contact_phone].filter(Boolean).join(" · "))) : ''}
+                    ${detail('Deliver by: ' + show(drop.deliver_by ? routeCore.timeLabel(drop.deliver_by) : "Not provided") + (drop.leg_miles != null ? ' · ' + show(drop.leg_miles) + ' mi from previous stop' : ''))}
+                    ${drop.instructions ? '<p style="font-size:13px;color:#6b6b70;margin:0;white-space:pre-line">Instructions: ' + show(drop.instructions) + '</p>' : ''}`).join("")}`;
+}
+
+function multiStopCustomerRouteHtml(stops, show) {
+  const line = stop => [stop.business_name, stop.address, stop.suite_floor, stop.city, [stop.state, stop.zip].filter(Boolean).join(" ")].filter(Boolean).join(", ");
+  const [pickup, ...drops] = stops;
+  return '<p style="margin:18px 0 6px;font-weight:700">Your route (' + drops.length + ' delivery stops, in this order)</p>' +
+    '<ol style="margin:0 0 12px;padding-left:20px">' +
+    '<li style="margin:0 0 6px"><strong>Pickup:</strong> ' + show(line(pickup)) + '</li>' +
+    drops.map(drop => '<li style="margin:0 0 6px"><strong>Drop ' + drop.sequence + ':</strong> ' + show(line(drop)) +
+      (drop.deliver_by ? ' · Deliver by ' + show(routeCore.timeLabel(drop.deliver_by)) : '') + '</li>').join("") +
+    '</ol>';
+}
+
+/**
+ * Geocodes the pickup and every drop, then routes through all of them in order.
+ * Prices are withheld (manual review) when routing fails or any stop resolved
+ * only to a street, ZIP or city centre, so an inaccurate or first-leg-only
+ * quote is never presented.
+ */
+async function assessMultiStopRoute(pickupLocation, drops) {
+  const locations = [pickupLocation, ...drops.map(drop => drop.location)];
+  const lookups = await mapWithLimit(locations, 5, location => geocodeAddress(location.full, location));
+  const labels = ["Pickup", ...drops.map(drop => "Stop " + drop.sequence)];
+  const resolved = lookups.map(result => result.status === "fulfilled" ? result.value : null);
+  const verified = resolved.map((found, index) => !!found && !found.approximate && geocodeMatches(found, locations[index]));
+  const verificationIssues = verified.map((ok, index) => ok ? null : describeAddressIssue(resolved[index], locations[index], labels[index])).filter(Boolean);
+  const outsideStops = resolved.map((found, index) => found && distanceMiles(LOCAL_COVERAGE_CENTER, found) > LOCAL_COVERAGE_MILES ? labels[index] : null).filter(Boolean);
+  const unresolved = resolved.map((found, index) => found ? null : labels[index]).filter(Boolean);
+  const approximateStops = resolved.map((found, index) => found?.approximate ? labels[index] : null).filter(Boolean);
+  let routeMiles = null;
+  let legMiles = null;
+  let routeError = null;
+  if (!unresolved.length) {
+    try { ({ miles: routeMiles, legMiles } = await calculateMultiStopRoute(resolved)); }
+    catch (error) { routeError = error; }
+  } else {
+    const firstFailure = lookups.find(result => result.status === "rejected");
+    routeError = new Error("Could not map " + unresolved.join(", ") + (firstFailure?.reason?.message ? ": " + firstFailure.reason.message : "."));
+  }
+  return {
+    lookups,
+    routeMiles,
+    legMiles,
+    routeError,
+    verificationIssues,
+    outsideStops,
+    approximateStops,
+    addressNeedsVerification: verified.some(ok => !ok),
+    outsideServiceArea: outsideStops.length > 0,
+    priceWithheld: routeMiles == null || approximateStops.length > 0
+  };
+}
+
+function publicMultiStopRows(pickupLocation, pickup, drops, legMiles) {
+  const pickupStop = {
+    stop_type: "pickup",
+    sequence: 0,
+    address: pickupLocation.street.slice(0, 300),
+    suite_floor: nullable(pickup.suite_floor, 120),
+    city: pickupLocation.city,
+    state: pickupLocation.state,
+    zip: pickupLocation.zip,
+    business_name: nullable(pickup.business_name, 160),
+    contact_name: nullable(pickup.contact_name, 160),
+    contact_phone: nullable(pickup.contact_phone, 40),
+    instructions: nullable(pickup.instructions, 1000),
+    deliver_by: null,
+    leg_miles: null
+  };
+  return [pickupStop, ...drops.map((drop, index) => {
+    const { location: _location, ...row } = drop;
+    return { ...row, leg_miles: Array.isArray(legMiles) ? legMiles[index] : null };
+  })];
+}
+
+function isMissingMultiStopSchema(error) {
+  const code = String(error?.data?.code || "");
+  const message = String(error?.message || "");
+  if (["PGRST202", "PGRST205", "42P01", "42883"].includes(code)) return true;
+  return /(delivery_stops|dispatch_create_job_with_stops|job_create_requests)/.test(message) && /(does not exist|schema cache|could not find)/i.test(message);
+}
+
+/** One transaction: idempotency key, quote row and every stop commit together or not at all. */
+async function persistMultiStopQuote({ requestKey, payloadHash, quote, stops }) {
+  let result;
+  try {
+    result = await supabaseRequest("rpc/dispatch_create_job_with_stops", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ p_request_key: requestKey, p_payload_hash: payloadHash, p_quote: quote, p_stops: stops, p_created_by: null })
+    });
+  } catch (error) {
+    const message = String(error?.message || "");
+    if (isMissingMultiStopSchema(error)) throw httpError(503, "Multi-stop quotes are temporarily unavailable. Nothing was submitted. Please call dispatch or submit one delivery address.", "migration_required");
+    if (/REQUEST_KEY_REUSED/.test(message)) throw httpError(409, "This quote request was already submitted with different details. Refresh the page before submitting a new quote.", "request_key_reused");
+    if (/REQUEST_IN_PROGRESS/.test(message)) throw httpError(409, "This quote request is still being saved. Wait a moment before trying again.", "request_in_progress");
+    throw error;
+  }
+  const data = Array.isArray(result) ? result[0] : result;
+  if (!data?.quote?.id) throw httpError(502, "Your quote request could not be confirmed. Please try again.", "not_confirmed");
+  return { replayed: Boolean(data.replayed), quote: data.quote, stops: Array.isArray(data.stops) ? data.stops : [] };
 }
 
 exports.handler = async function handler(event) {
@@ -447,6 +690,19 @@ exports.handler = async function handler(event) {
     const preferredPickupTime = normalizePreferredTime(input.preferred_pickup_time);
     const preferredDeliveryTime = normalizePreferredTime(input.preferred_delivery_time);
     const deliverySpeed = normalizeToken(input.delivery_speed) || deliverySpeedFromWindow(preferredPickupTime, preferredDeliveryTime);
+    // Multi-stop: drops[] lists every delivery in order, including Stop 1 (= delivery_*).
+    let multiDrops = null;
+    try {
+      multiDrops = parseMultiStopDrops(input, deliveryLocation,
+        deliveryType?.endsWith("_to_business") ? deliveryBusinessName : "", preferredDeliveryTime);
+    } catch (error) {
+      return response(error.statusCode || 400, { error: error.message }, origin);
+    }
+    const multiStop = Array.isArray(multiDrops);
+    const requestKey = multiStop ? clean(input.request_key, 80) : "";
+    if (multiStop && !UUID_PATTERN.test(requestKey)) {
+      return response(400, { error: "A valid request_key is required for multi-stop quotes." }, origin);
+    }
     const instructionParts = [
       scheduledDate ? `Requested pickup date: ${scheduledDate}` : "",
       company ? `Company: ${company}` : "",
@@ -464,7 +720,7 @@ exports.handler = async function handler(event) {
       clean(input.pickup_instructions, 2000) ? `Pickup instructions: ${clean(input.pickup_instructions, 2000)}` : "",
       clean(input.delivery_contact_phone, 80) ? `Delivery contact phone: ${clean(input.delivery_contact_phone, 80)}` : "",
       clean(input.delivery_instructions, 2000) ? `Delivery instructions: ${clean(input.delivery_instructions, 2000)}` : "",
-      input.estimated_miles !== "" && input.estimated_miles != null
+      !multiStop && input.estimated_miles !== "" && input.estimated_miles != null
         ? `Estimated miles: ${clean(input.estimated_miles, 50)}`
         : "",
       legacyType ? `Website delivery type: ${legacyType}` : "",
@@ -478,13 +734,18 @@ exports.handler = async function handler(event) {
     let routeMiles = null;
     let routeData = null;
     let routeError = null;
-    const [pickupLookup, deliveryLookup] = await Promise.allSettled([
+    // Multi-stop: geocode every stop and route pickup -> Stop 1 -> ... -> Stop N in order.
+    const multi = multiStop ? await assessMultiStopRoute(pickupLocation, multiDrops) : null;
+    const [pickupLookup, deliveryLookup] = multi ? multi.lookups.slice(0, 2) : await Promise.allSettled([
       geocodeAddress(pickupRouteAddress, pickupLocation),
       geocodeAddress(deliveryRouteAddress, deliveryLocation)
     ]);
     const start = pickupLookup.status === "fulfilled" ? pickupLookup.value : null;
     const finish = deliveryLookup.status === "fulfilled" ? deliveryLookup.value : null;
-    if (start && finish) {
+    if (multi) {
+      routeMiles = multi.routeMiles;
+      routeError = multi.routeError;
+    } else if (start && finish) {
       try {
         routeData = await calculateRouteMiles(start, finish);
         routeMiles = routeData.miles;
@@ -498,16 +759,19 @@ exports.handler = async function handler(event) {
     // mileage is a preliminary estimate, not confirmation of the street address.
     const pickupAddressVerified = !!start && !start.approximate && geocodeMatches(start, pickupLocation);
     const deliveryAddressVerified = !!finish && !finish.approximate && geocodeMatches(finish, deliveryLocation);
-    const addressNeedsVerification = !pickupAddressVerified || !deliveryAddressVerified;
-    const verificationIssues = addressNeedsVerification ? [
+    const addressNeedsVerification = multi ? multi.addressNeedsVerification : (!pickupAddressVerified || !deliveryAddressVerified);
+    const verificationIssues = multi ? multi.verificationIssues : addressNeedsVerification ? [
       !pickupAddressVerified ? describeAddressIssue(start, pickupLocation, "Pickup") : null,
       !deliveryAddressVerified ? describeAddressIssue(finish, deliveryLocation, "Delivery") : null
     ].filter(Boolean) : [];
     const pickupOutside = !!start && distanceMiles(LOCAL_COVERAGE_CENTER, start) > LOCAL_COVERAGE_MILES;
     const deliveryOutside = !!finish && distanceMiles(LOCAL_COVERAGE_CENTER, finish) > LOCAL_COVERAGE_MILES;
-    const outsideServiceArea = pickupOutside || deliveryOutside;
-    const approximateRoute = !!(start?.approximate || finish?.approximate || addressNeedsVerification);
-    const needsCustomReview = outsideServiceArea || addressNeedsVerification || routeMiles == null;
+    const outsideServiceArea = multi ? multi.outsideServiceArea : (pickupOutside || deliveryOutside);
+    const approximateRoute = multi
+      ? multi.approximateStops.length > 0 || addressNeedsVerification
+      : !!(start?.approximate || finish?.approximate || addressNeedsVerification);
+    const needsCustomReview = outsideServiceArea || addressNeedsVerification || routeMiles == null || !!multi?.priceWithheld;
+    const additionalStops = multi ? multiDrops.length - 1 : 0;
     // A preliminary estimate is still helpful when the map returns driving miles
     // but address components or the service area require dispatch approval.
     // Never treat this estimated amount as payment approval.
@@ -515,10 +779,20 @@ exports.handler = async function handler(event) {
       vehicleType: input.vehicle_type,
       deliverySpeed,
       serviceLevel,
-      miles: routeMiles,
-      packageFees
+      miles: multi?.priceWithheld ? null : routeMiles,
+      packageFees,
+      additionalStops
     });
+    // Multi-stop: no price unless every stop was mapped and the full ordered route
+    // was calculated. A first-leg or area-centre estimate is never presented.
     const customerPrice = priceBreakdown?.total ?? null;
+    const multiStopRows = multi ? publicMultiStopRows(pickupLocation, {
+      suite_floor: input.pickup_suite_floor,
+      business_name: deliveryType?.startsWith("business_to_") ? pickupBusinessName : null,
+      contact_name: input.pickup_contact_name,
+      contact_phone: input.pickup_contact_phone,
+      instructions: input.pickup_instructions
+    }, multiDrops, multi.legMiles) : null;
     // Every public request still requires dispatch approval before any payment.
     const needsReview = true;
     // Route miles and pricing have dedicated quote fields; address/service-area
@@ -543,7 +817,7 @@ exports.handler = async function handler(event) {
       delivery_city: deliveryLocation.city,
       delivery_state: deliveryLocation.state,
       delivery_zip: deliveryLocation.zip,
-      delivery_recipient_name: nullable(input.delivery_recipient_name || input.delivery_contact_name, 160),
+      delivery_recipient_name: nullable(input.delivery_recipient_name || input.delivery_contact_name || multiDrops?.[0]?.contact_name, 160),
 
       vehicle_type: nullable(input.vehicle_type, 100),
       delivery_speed: nullable(deliverySpeed, 100),
@@ -552,8 +826,19 @@ exports.handler = async function handler(event) {
       service_level: serviceLevel,
       package_type: nullable(input.package_type, 160),
       weight: nullable(input.weight || packageWeight, 100),
-      special_instructions: instructionParts.length ? instructionParts.join("\n") : null,
-      internal_dispatch_notes: needsCustomReview ? [
+      special_instructions: multi
+        ? routeCore.withRouteSummary(instructionParts.join("\n"), multiStopRows.slice(1))
+        : instructionParts.length ? instructionParts.join("\n") : null,
+      internal_dispatch_notes: multi ? [
+        `MULTI-STOP ROUTE: ${multiDrops.length} drops, pickup then drops in entered order, no return leg.` +
+          (routeMiles != null ? ` ${routeMiles} driving miles (server route).` : " Driving miles unavailable."),
+        `Additional stops: ${additionalStops} x $${ADDITIONAL_STOP_FEE.toFixed(2)} = $${(additionalStops * ADDITIONAL_STOP_FEE).toFixed(2)}.`,
+        multi.priceWithheld ? "CUSTOM QUOTE REQUIRED: MULTI-STOP ROUTE MILEAGE " + (routeMiles == null ? "UNAVAILABLE" : "APPROXIMATE (" + multi.approximateStops.join(", ") + ")") + ". No price was shown to the customer." : "",
+        outsideServiceArea ? "CUSTOM QUOTE REQUIRED: OUTSIDE SERVICE AREA (" + multi.outsideStops.join(", ") + ")" : "",
+        addressNeedsVerification ? "ADDRESS VERIFICATION REQUIRED: CUSTOM QUOTE" : "",
+        routeError ? "MAP LOOKUP: " + (routeError.message || "Unavailable") : "",
+        ...verificationIssues
+      ].filter(Boolean).join("\n") : needsCustomReview ? [
         outsideServiceArea ? "CUSTOM QUOTE REQUIRED: OUTSIDE SERVICE AREA" : "",
         addressNeedsVerification ? "ADDRESS VERIFICATION REQUIRED: CUSTOM QUOTE" : "",
         routeMiles != null && approximateRoute ? "MILEAGE ESTIMATE: approximate street, ZIP or city route; confirm exact mileage before approval." : "",
@@ -579,15 +864,69 @@ exports.handler = async function handler(event) {
       status: "new"
     };
 
-    const created = await supabaseRequest("quotes", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload)
-    });
+    let quote;
+    let replayed = false;
+    let persistedStops = null;
+    if (multi) {
+      // payment_status is protected in the RPC; the column default applies, and
+      // approved_price stays null so dispatch approval is still required before payment.
+      const { payment_status: _paymentStatus, ...multiQuote } = payload;
+      const { website: _honeypot, ...hashInput } = input;
+      // Hash the submitted request (not the map result) so an identical retry replays
+      // the saved job, while reusing the key for different details is refused.
+      const payloadHash = crypto.createHash("sha256").update(stableStringify({ source: "public-quote", v: 1, input: hashInput })).digest("hex");
+      try {
+        const saved = await persistMultiStopQuote({ requestKey, payloadHash, quote: multiQuote, stops: multiStopRows });
+        quote = saved.quote;
+        replayed = saved.replayed;
+        persistedStops = saved.stops;
+      } catch (error) {
+        if (error.expose) {
+          console.error("public multi-stop quote not saved", { code: error.code, message: error.message });
+          return response(error.statusCode, { ok: false, error: error.message, code: error.code }, origin);
+        }
+        throw error;
+      }
+    } else {
+      const created = await supabaseRequest("quotes", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload)
+      });
+      quote = Array.isArray(created) ? created[0] : created;
+    }
 
-    const quote = Array.isArray(created) ? created[0] : created;
+    if (replayed) {
+      // Identical retry of a saved request: return the stored quote, never notify or email twice.
+      const storedDrops = (persistedStops || []).filter(stop => stop.stop_type === "drop");
+      const storedAmount = quote.preliminary_quote_amount == null ? null : Number(quote.preliminary_quote_amount);
+      const storedMiles = quote.quoted_route_miles == null ? null : Number(quote.quoted_route_miles);
+      const storedNotes = String(quote.internal_dispatch_notes || "");
+      const storedReview = /CUSTOM QUOTE REQUIRED|ADDRESS VERIFICATION REQUIRED/.test(storedNotes);
+      return response(200, {
+        ok: true,
+        replayed: true,
+        id: quote.id,
+        job_number: quote.job_number || null,
+        multi_stop: true,
+        drop_count: storedDrops.length,
+        request_key: requestKey,
+        quote_status: storedReview ? "custom_review" : "review",
+        amount: Number.isFinite(storedAmount) ? storedAmount : null,
+        amount_label: Number.isFinite(storedAmount) ? new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(storedAmount) : null,
+        provisional_estimate: storedReview,
+        route_miles: Number.isFinite(storedMiles) ? storedMiles : null,
+        leg_miles: storedDrops.map(stop => stop.leg_miles == null ? null : Number(stop.leg_miles)),
+        mileage_basis: "pickup_through_all_drops_driving",
+        checkout_url: null,
+        review_token: createReviewToken(quote.id),
+        customer_email_sent: false,
+        message: "This quote request was already received. Dispatch will review your route and price and send a secure payment link only after approval. No payment has been taken."
+      }, origin);
+    }
+
     if (requestSource === "website" && quote?.id) {
-      try { await notifyDispatch("quote-" + quote.id, {title:"New online quote",body:"A customer submitted a quote. Open dispatch to review.",url:"/pending-approval.html",tag:"quote-" + quote.id}); }
+      try { await notifyDispatch("quote-" + quote.id, {title:"New online quote",body:multi ? `A customer submitted a ${multiDrops.length}-drop quote. Open dispatch to review.` : "A customer submitted a quote. Open dispatch to review.",url:"/pending-approval.html",tag:"quote-" + quote.id}); }
       catch (_) { console.error("Online quote push could not be queued"); }
     }
 
@@ -619,7 +958,7 @@ exports.handler = async function handler(event) {
             from: "MG Express Quotes <quotes@notify.migenteexpress.com>",
             to: ["info@migenteexpress.com"],
             reply_to: payload.customer_email || undefined,
-            subject: `New MG Express Order • ${quoteNumber}`,
+            subject: `New MG Express Order • ${quoteNumber}${multi ? ` • ${multiDrops.length} drops` : ""}`,
             html: `
               <div style="margin:0;padding:20px 12px;background:#f2f2f7;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Arial,sans-serif;color:#1c1c1e;line-height:1.5">
                 <div style="max-width:560px;margin:0 auto">
@@ -635,6 +974,7 @@ exports.handler = async function handler(event) {
                   </div>
                   <div style="background:#fff;border:1px solid #e4e4e9;border-radius:18px;padding:18px 20px;margin-bottom:12px">
                     <h2 style="font-size:15px;margin:0 0 14px">Route</h2>
+                    ${multi ? multiStopRouteHtml(multiStopRows, show, displayPreferredTime(preferredPickupTime)) : `
                     <p style="font-size:11px;font-weight:800;letter-spacing:.6px;color:#208047;margin:0 0 3px">PICKUP</p>
                     ${payload.pickup_business_name ? '<p style="font-size:14px;font-weight:700;margin:0 0 3px">' + show(payload.pickup_business_name) + '</p>' : ''}
                     <p style="font-size:15px;font-weight:600;margin:0 0 2px;overflow-wrap:anywhere">${show(pickupLocation.full)}</p>
@@ -644,12 +984,14 @@ exports.handler = async function handler(event) {
                     ${payload.delivery_business_name ? '<p style="font-size:14px;font-weight:700;margin:0 0 3px">' + show(payload.delivery_business_name) + '</p>' : ''}
                     <p style="font-size:15px;font-weight:600;margin:0 0 2px;overflow-wrap:anywhere">${show(deliveryLocation.full)}</p>
                     <p style="font-size:13px;color:#6b6b70;margin:0">Deliver by: ${show(displayPreferredTime(preferredDeliveryTime))}</p>
+                    `}
                   </div>
                   <div style="background:#fff;border:1px solid #e4e4e9;border-radius:18px;padding:18px 20px;margin-bottom:12px">
                     <h2 style="font-size:15px;margin:0 0 8px">Order details</h2>
                     <p style="font-size:14px;color:#44444a;margin:0;line-height:1.7">
                       ${show(payload.vehicle_type)} · ${pieceCount} ${pieceCount === 1 ? 'piece' : 'pieces'} · ${show(packageWeight.replaceAll('_',' '))}
-                      ${routeMiles != null ? ' · ' + show(routeMiles) + ' mi' : ''}
+                      ${routeMiles != null ? ' · ' + show(routeMiles) + (multi ? ' route mi (pickup through all ' + multiDrops.length + ' drops)' : ' mi') : ''}
+                      ${multi ? ' · ' + multiDrops.length + ' drops (' + additionalStops + ' additional × $' + ADDITIONAL_STOP_FEE + ')' : ''}
                       ${returnRequired ? ' · Return requested' : ''}
                     </p>
                     ${scheduledDate ? '<p style="font-size:13px;color:#6b6b70;margin:8px 0 0">Date: ' + show(scheduledDate) + '</p>' : ''}
@@ -707,6 +1049,7 @@ exports.handler = async function handler(event) {
                   ${customerPrice != null
                     ? '<p style="margin:18px 0 4px;font-weight:700">Estimated Price</p><p style="margin:0 0 18px;font-size:32px;line-height:1.2;font-weight:800;color:#0f4f32">$' + customerPrice.toFixed(2) + '</p>'
                     : '<p style="margin:18px 0">Dispatch is preparing your estimate.</p>'}
+                  ${multi ? multiStopCustomerRouteHtml(multiStopRows, show) : ''}
                   <p>Dispatch will review your order and send you a secure payment link shortly if approved.</p>
                   <p style="font-size:13px;color:#5b655f;border-top:1px solid #e1e8e3;padding-top:12px;margin-top:20px">This is a quote only. The final price may change after review. No payment has been taken.</p>
                 </div>
@@ -740,7 +1083,22 @@ exports.handler = async function handler(event) {
       amount: customerPrice,
       provisional_estimate: needsCustomReview,
       pricing_breakdown: priceBreakdown,
-      mileage_basis: approximateRoute ? "approximate_area_driving" : "pickup_to_delivery_driving",
+      mileage_basis: multi
+        ? (multi.priceWithheld ? "manual_review" : "pickup_through_all_drops_driving")
+        : approximateRoute ? "approximate_area_driving" : "pickup_to_delivery_driving",
+      multi_stop: !!multi,
+      drop_count: multi ? multiDrops.length : 1,
+      ...(multi ? {
+        replayed: false,
+        request_key: requestKey,
+        route_miles: routeMiles,
+        leg_miles: multiStopRows.slice(1).map(stop => stop.leg_miles),
+        additional_stops: additionalStops,
+        additional_stops_fee: additionalStops * ADDITIONAL_STOP_FEE,
+        manual_review_reason: multi.priceWithheld
+          ? (routeMiles == null ? "route_unavailable" : "approximate_stop_location")
+          : null
+      } : {}),
       discount_percent: 14,
       amount_label: customerPrice != null
         ? new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(customerPrice)
@@ -748,7 +1106,11 @@ exports.handler = async function handler(event) {
       checkout_url: null,
       review_token: quote?.id ? createReviewToken(quote.id) : null,
       customer_email_sent: customerEmailSent,
-      message: needsCustomReview
+      message: multi
+        ? (customerPrice != null
+          ? `Your preliminary estimate uses ${routeMiles} driving miles from pickup through all ${multiDrops.length} delivery stops in the order entered, ${additionalStops} additional stop${additionalStops === 1 ? "" : "s"} at $${ADDITIONAL_STOP_FEE} each and the 14% introductory delivery discount. ${needsCustomReview ? verificationIssues.join(" ") + (outsideServiceArea ? " Part of this route is outside our standard Denver metro coverage. " : " ") : ""}Dispatch will confirm the final price and send a secure payment link only after approval. No payment has been taken.`
+          : `We could not calculate reliable driving miles for every stop on this route, so dispatch will prepare your estimate. ${verificationIssues.join(" ")} Dispatch will confirm the route and price before requesting payment. No payment has been taken.`)
+        : needsCustomReview
         ? `${customerPrice != null ? "This is a tentative estimate using mapped driving miles, which may use street, ZIP or city locations if an exact address is unavailable. " : "We could not calculate reliable driving miles, so dispatch will prepare your estimate. "}${verificationIssues.join(" ")}${outsideServiceArea ? " Route is outside our standard Denver metro coverage. " : " "}Dispatch must verify your route, availability and final price. No payment has been taken.`
         : customerPrice != null
         ? `Your preliminary estimate uses ${routeMiles} pickup-to-delivery driving miles and the 14% introductory delivery discount. Dispatch will confirm the final price and send a secure payment link only after approval. No payment has been taken.`
