@@ -1555,6 +1555,15 @@
     showToast("Serve PDF removed.","success"); await loadProcessServeDocuments(serve,delivery);
   }
 
+  function mountClosedProof(delivery) {
+    const photoHost=elements.deliveryDetailsBody.querySelector("[data-closed-proof]");
+    if(photoHost){
+      dispatchAccessToken().then(token=>window.MGProofPhotos.list(delivery.id,token)).then(photos=>{
+        if(photoHost.isConnected)window.MGProofPhotos.mount(photoHost,photos);
+      }).catch(error=>{if(photoHost.isConnected)photoHost.textContent=error.message||"Unable to load proof photos.";});
+    }
+  }
+
   function renderDeliveryDetailsModal(delivery, message = "") {
     if (!elements.deliveryDetailsBody) {
       return;
@@ -1599,6 +1608,10 @@
       }
       document.getElementById("autoPartsUploadBtn")?.addEventListener("click",async()=>{const input=document.getElementById("autoPartsFileInput");const file=input?.files?.[0];if(!file){showToast("Choose a PDF or photo first.","error");return;}if(file.size>26214400){showToast("File must be 25 MB or less.","error");return;}const type=document.getElementById("autoPartsAttachmentType")?.value||"document";const safe=String(file.name||"file").replace(/[^a-zA-Z0-9._-]+/g,"-");const path=delivery.id+"/"+Date.now()+"-"+safe;const up=await client.storage.from("auto-parts-files").upload(path,file,{contentType:file.type||"application/octet-stream",upsert:false});if(up.error){showToast(up.error.message,"error");return;}const row=await client.from("auto_parts_attachments").insert({job_id:delivery.id,file_name:file.name,storage_path:path,mime_type:file.type,attachment_type:type,uploaded_by:state.session?.user?.id});if(row.error){await client.storage.from("auto-parts-files").remove([path]);showToast(row.error.message,"error");return;}input.value="";showToast("File uploaded.","success");await loadAutoPartsAttachments();});
       loadAutoPartsAttachments();
+      if(isComplete(delivery)||isCancelled(delivery)){
+        elements.deliveryDetailsBody.insertAdjacentHTML("beforeend",'<section class="details-card mg-closed-proof"><h4>Proof of delivery photos</h4><div class="details-card-body" data-closed-proof>Loading photos...</div></section>');
+        mountClosedProof(delivery);
+      }
       document.getElementById("autoPartsSaveProofBtn")?.addEventListener("click", async () => {
         const pickupConfirmed=Boolean(document.getElementById("autoPartsPickupConfirmed")?.checked);
         const deliveredTo=String(document.getElementById("autoPartsDeliveredTo")?.value||"").trim()||null;
@@ -1810,7 +1823,7 @@
         </div>
       </section>
 
-      ${completeMode ? `<section class="details-card mg-closed-proof"><h4>Proof of delivery photos</h4><div class="details-card-body" data-closed-proof>Loading photos...</div></section>` : ""}
+      ${(completeMode || isCancelled(delivery)) ? `<section class="details-card mg-closed-proof"><h4>Proof of delivery photos</h4><div class="details-card-body" data-closed-proof>Loading photos...</div></section>` : ""}
 
       <section class="details-card mg-desktop-documents-card">
         <h4>Documents</h4>
@@ -1819,12 +1832,7 @@
         </div>
       </section>
     `;
-    const photoHost=elements.deliveryDetailsBody.querySelector("[data-closed-proof]");
-    if(photoHost){
-      dispatchAccessToken().then(token=>window.MGProofPhotos.list(delivery.id,token)).then(photos=>{
-        if(photoHost.isConnected)window.MGProofPhotos.mount(photoHost,photos);
-      }).catch(error=>{if(photoHost.isConnected)photoHost.textContent=error.message||"Unable to load proof photos.";});
-    }
+    mountClosedProof(delivery);
   }
 
 
