@@ -5,6 +5,8 @@
 // every time, so a resend never creates a second payable link for the same job.
 const crypto = require("crypto");
 
+const {loadQuoteById}=require("./_shared");
+async function ensureNoOffer(quoteId){const q=await loadQuoteById(quoteId,"id,status");if(!q||q.status==="awaiting_reschedule")throw Object.assign(new Error("Use the revised schedule offer instead of a normal payment link."),{statusCode:409});}
 const STRIPE_API = "https://api.stripe.com/v1";
 // Checkout sessions live at most 24h; look slightly further back.
 const LOOKBACK_SECONDS = 25 * 60 * 60;
@@ -140,6 +142,7 @@ async function resolveCheckoutSession({ quote, amountCents, dryRun = false, nowS
   if (!quote?.id) throw Object.assign(new Error("Job not found"), { statusCode: 404 });
   if (!Number.isSafeInteger(amountCents) || amountCents <= 0) throw Object.assign(new Error("Invalid amount"), { statusCode: 400 });
 
+  await ensureNoOffer(quote.id);
   const sessions = await listJobSessions(quote.id, nowSeconds);
   if (sessions.some(isPaidOrComplete)) {
     throw Object.assign(new Error("Stripe already shows a completed payment for this job. Wait for the payment confirmation instead of sending another link."), { statusCode: 409, code: "already_paid_in_stripe" });
@@ -161,6 +164,7 @@ async function resolveCheckoutSession({ quote, amountCents, dryRun = false, nowS
     expired.push(session.id);
   }
 
+  await ensureNoOffer(quote.id);
   if (keep) return { session: keep, reused: true, expired_session_ids: expired };
 
   const created = await stripeRequest("POST", "/checkout/sessions", checkoutParams(quote, amountCents), {
@@ -173,6 +177,7 @@ async function resolveCheckoutSession({ quote, amountCents, dryRun = false, nowS
     // Idempotent replay of a session that already closed: never send it.
     throw Object.assign(new Error("The previous Stripe link for this job just closed. Try again."), { statusCode: 409 });
   }
+  try{await ensureNoOffer(quote.id);}catch(e){await expireSession(created);throw e;}
   return { session: created, reused: false, expired_session_ids: expired };
 }
 
