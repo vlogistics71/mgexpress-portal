@@ -2855,5 +2855,28 @@ html body.mg-deliveries-page.mg-deliveries-page.mg-deliveries-page > main.contai
 html body.mg-deliveries-page.mg-deliveries-page.mg-deliveries-page > main.container #deliveryList > .card[role="button"][data-outline-stage="waiting-payment"] .mg-queue-payment-status {display:inline!important}
 }
 </style>
+<style id="mg-multistop-graphite-override">
+/* Keep new route controls consistent with the existing Graphite detail modal. */
+html body.mg-deliveries-page #deliveryDetailsModal#deliveryDetailsModal .mg-route-stops button {
+ background:rgba(56,189,248,.06)!important;background-image:none!important;
+ border:1px solid #345b7b!important;border-radius:8px!important;color:#38bdf8!important;
+ -webkit-text-fill-color:currentColor!important;box-shadow:none!important;text-shadow:none!important;
+ font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif!important;
+ font-size:13px!important;font-weight:650!important;min-height:34px!important;
+}
+html body.mg-deliveries-page #deliveryDetailsModal#deliveryDetailsModal .mg-route-stops button:not(:disabled):hover {
+ background:rgba(56,189,248,.12)!important;border-color:#38bdf8!important;
+}
+html body.mg-deliveries-page #deliveryDetailsModal#deliveryDetailsModal .mg-route-stops button:focus-visible {
+ outline:2px solid #38bdf8!important;outline-offset:2px!important;
+}
+html body.mg-deliveries-page #deliveryDetailsModal#deliveryDetailsModal .mg-route-stops button:disabled{opacity:.5!important;cursor:not-allowed!important}
+html body.mg-deliveries-page #deliveryDetailsModal#deliveryDetailsModal .mg-route-stops button[data-remove]{color:#ff9ba9!important;border-color:#76505a!important}
+html body.mg-deliveries-page #deliveryDetailsModal#deliveryDetailsModal .mg-route-stops button[data-move],
+html body.mg-deliveries-page #deliveryDetailsModal#deliveryDetailsModal .mg-route-stops button[data-remove]{min-width:30px!important;padding:4px 8px!important;width:auto!important}
+html body.mg-deliveries-page #deliveryDetailsModal#deliveryDetailsModal .mg-route-stops button[data-rs="edit"],
+html body.mg-deliveries-page #deliveryDetailsModal#deliveryDetailsModal .mg-route-stops button[data-rs="add"],
+html body.mg-deliveries-page #deliveryDetailsModal#deliveryDetailsModal .mg-route-stops button[data-rs="save"]{border-color:#38bdf8!important}
+</style>
 </body>
 </html>
