@@ -1,6 +1,7 @@
 (() => {
 "use strict";
 const db=window.mgSupabase;
+const livePortal=["portal.migenteexpress.com","mgexportal.netlify.app","main--mgexportal.netlify.app"].includes(location.hostname);
 window.mgDispatchClient=db;
 const el=id=>document.getElementById(id);
 const money=new Intl.NumberFormat("en-US",{style:"currency",currency:"USD"});
@@ -64,8 +65,8 @@ function render(){
  el("receiptStatus").textContent=st.gross===null?"Stripe ledger not populated":"Verified Stripe charges · transaction date";
  for(const [id,value] of Object.entries({stripeFees:st.fees,stripeRefunds:st.refunded,stripeNet:st.net}))el(id).textContent=fmt(value);
  el("stripeSync").disabled=syncing||!ledgerReady;
- el("stripeSync").textContent=syncing?"Reconciling…":syncCursor?"Continue Stripe sync":"Sync Stripe";
- el("stripeState").textContent=!ledgerReady?"Stripe ledger unavailable.":syncComplete?"Historical scan completed in this session.":stripeRows.length?"Verified Stripe entries saved. Sync to check for changes.":"No Stripe entries imported yet.";
+ el("stripeSync").textContent=syncing?"Reconciling…":syncCursor?"Continue Stripe scan":livePortal?"Sync Stripe":"Check Stripe (read-only)";
+ el("stripeState").textContent=!ledgerReady?"Stripe ledger unavailable.":syncComplete?(livePortal?"Historical scan completed in this session.":"Read-only Stripe scan complete.") :stripeRows.length?"Verified Stripe entries saved. Sync to check for changes.":"No Stripe entries imported yet.";
  el("outstandingNote").textContent=invoices.length?"All open recorded invoices":"Invoice ledger not populated";
  const ratio=n=>s.billed>0&&n!==null?Math.max(0,Math.min(100,n/s.billed*100)):0;
  el("costbar").style.width=ratio(s.cost)+"%";el("marginbar").style.width=ratio(s.margin)+"%";
@@ -115,14 +116,14 @@ async function syncStripe(){
   // Bound each interactive run; another click continues from the exact next cursor.
   for(let i=0;i<8;i++){
    message.textContent="Checking Stripe · "+syncVerified+" verified records so far…";
-   const response=await fetch("/.netlify/functions/stripe-finance-sync",{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+data.session.access_token},body:JSON.stringify({write:true,cursor:syncCursor})});
+   const response=await fetch("/.netlify/functions/stripe-finance-sync",{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+data.session.access_token},body:JSON.stringify({write:livePortal,cursor:syncCursor})});
    const result=await response.json();
    if(!response.ok||!result.ok)throw Error(result.error||"Stripe reconciliation failed.");
    syncVerified+=Number(result.verified||0);syncIgnored+=Number(result.ignored||0);syncCursor=result.next_cursor||null;
    if(!syncCursor){syncComplete=true;break;}
   }
   stripeRows=await readStripeRows();
-  message.textContent=syncComplete?"Scan complete · "+syncVerified+" verified record checks, "+syncIgnored+" unpaid or unlinked sessions skipped. No charges or refunds were made.":"Batch complete · "+syncVerified+" verified record checks. Select Continue Stripe sync to finish.";
+  message.textContent=syncComplete?(livePortal?"Scan complete · ":"Read-only scan complete · ")+syncVerified+" verified record checks, "+syncIgnored+" unpaid or unlinked sessions skipped. No charges or refunds were made.":"Batch complete · "+syncVerified+" verified record checks. Select Continue Stripe sync to finish.";
  }catch(e){message.textContent=e.message||"Sync failed. Try again.";try{stripeRows=await readStripeRows();}catch(_){}}
  finally{syncing=false;render();}
 }
