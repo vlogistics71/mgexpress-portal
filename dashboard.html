@@ -2682,6 +2682,19 @@
             </div>
 
             <div class="payment-panel-actions" id="paymentPanelActions"></div>
+            <div id="mgPaymentEmailReview" hidden>
+              <strong>Send Payment Link</strong>
+              <div class="mg-payment-email-fields">
+                <label for="mgPaymentEmailPrimary">Email address</label>
+                <input type="email" id="mgPaymentEmailPrimary" autocomplete="off" maxlength="254" disabled>
+                <label for="mgPaymentEmailSecond">Second email (optional)</label>
+                <input type="email" id="mgPaymentEmailSecond" autocomplete="off" maxlength="254" placeholder="Add another recipient" disabled>
+              </div>
+              <div class="mg-payment-email-actions">
+                <button type="button" id="mgPaymentEmailCancel" class="action-btn secondary">Cancel</button>
+                <button type="button" id="mgPaymentEmailSend" class="action-btn">Send Email</button>
+              </div>
+            </div>
             <div id="mgPaymentFeedback" role="status" aria-live="polite" hidden></div>
             <div class="mg-mobile-confirm-actions"><button type="button" id="mgConfirmHome" class="action-btn secondary">Back to Dashboard</button><button type="button" id="mgConfirmNew" class="action-btn">Create Another Job</button></div>
           </section>
@@ -2792,6 +2805,7 @@
     const CREATE_JOB_EXPANDED_KEY = "mgexpress.dashboard.createJobExpanded";
     const PAYMENT_PANEL_LAST_KEY = "mgexpress.dashboard.lastPaymentLink";
     let activePaymentContext = null;
+    let paymentEmailMode = "email";
     try { sessionStorage.removeItem(PAYMENT_PANEL_LAST_KEY); } catch (_) {}
     const GEOAPIFY_AUTOCOMPLETE_CONFIG = Object.freeze({
       apiKey: String(window.MG_CONFIG?.geoapifyApiKey || window.MG_GEOAPIFY_API_KEY || "").trim(),
@@ -3959,6 +3973,7 @@
       if (title) title.textContent = visible ? "Job Created" : "Create New Job";
       if (!visible) {
         activePaymentContext = null;
+        closePaymentEmailReview();
         elements.paymentPanel.classList.remove("mg-test-confirmation");
         elements.paymentPanelActions.replaceChildren();
         setPaymentFeedback("");
@@ -3982,9 +3997,7 @@
         methods.push({ key: "both", label: "Email + Text", primary: true });
       }
 
-      if (hasEmail) {
-        methods.push({ key: "email", label: "Email", primary: !hasPhone });
-      }
+      methods.push({ key: "email", label: "Email", primary: !hasPhone });
 
       if (hasPhone) {
         methods.push({ key: "text", label: "Text", primary: !hasEmail });
@@ -4002,6 +4015,7 @@
       const isAccount = context.payment_status_label === "Biweekly Account";
       const methods = isTestJob || isAccount ? [] : buildPaymentMethodList(context);
       activePaymentContext = context;
+      closePaymentEmailReview();
       setPaymentFeedback("");
       elements.paymentPanel.classList.toggle("mg-test-confirmation", isTestJob);
       elements.paymentPanelJobNumber.textContent = context.job_number || "-";
@@ -4031,7 +4045,9 @@
         button.className = method.primary ? "action-btn" : "action-btn secondary";
         button.textContent = method.label;
         button.addEventListener("click", () => {
-          sendPaymentLink(context, method.key, button);
+          if (context.paymentSending) return;
+          if (method.key === "email" || method.key === "both") openPaymentEmailReview(context, method.key);
+          else sendPaymentLink(context, method.key, button);
         });
         elements.paymentPanelActions.appendChild(button);
       });
@@ -4088,15 +4104,73 @@
       return data;
     }
 
-    async function sendPaymentLink(context, mode, button) {
+    function closePaymentEmailReview() {
+      const review = document.getElementById("mgPaymentEmailReview");
+      if (!review) return;
+      review.hidden = true;
+      for (const id of ["mgPaymentEmailPrimary","mgPaymentEmailSecond"]) {
+        const field = document.getElementById(id);
+        field.disabled = true;
+        field.value = "";
+      }
+    }
+
+    function openPaymentEmailReview(context, mode) {
+      if (activePaymentContext !== context || context.paymentSending) return;
+      paymentEmailMode = mode;
+      const primary = document.getElementById("mgPaymentEmailPrimary");
+      const secondary = document.getElementById("mgPaymentEmailSecond");
+      primary.disabled = secondary.disabled = false;
+      primary.value = context.customer_email || "";
+      secondary.value = "";
+      document.getElementById("mgPaymentEmailSend").textContent = mode === "both" ? "Send Email + Text" : "Send Email";
+      document.getElementById("mgPaymentEmailReview").hidden = false;
+      setPaymentFeedback("");
+      primary.focus({preventScroll:true});
+    }
+
+    document.getElementById("mgPaymentEmailCancel").addEventListener("click", () => {
+      if (!activePaymentContext?.paymentSending) closePaymentEmailReview();
+    });
+    document.getElementById("mgPaymentEmailSend").addEventListener("click", () => {
+      const context = activePaymentContext;
+      if (!context || context.paymentSending) return;
+      const primary = document.getElementById("mgPaymentEmailPrimary");
+      const secondary = document.getElementById("mgPaymentEmailSecond");
+      primary.value = primary.value.trim();
+      secondary.value = secondary.value.trim();
+      if (!primary.value || !primary.validity.valid) {
+        setPaymentFeedback("Enter a valid first email address.", "error");
+        primary.focus();
+        return;
+      }
+      if (!secondary.validity.valid) {
+        setPaymentFeedback("Enter a valid second email address.", "error");
+        secondary.focus();
+        return;
+      }
+      sendPaymentLink(context, paymentEmailMode, document.getElementById("mgPaymentEmailSend"), {
+        recipient_email: primary.value,
+        secondary_email: secondary.value
+      });
+    });
+    document.getElementById("mgPaymentEmailReview").addEventListener("keydown", event => {
+      if (event.key === "Enter" && event.target.matches("input")) {
+        event.preventDefault();
+        document.getElementById("mgPaymentEmailSend").click();
+      }
+    });
+
+    async function sendPaymentLink(context, mode, button, emailOptions = {}) {
       if (!context?.quote_id) {
         setPaymentFeedback("No job is available for payment sending.", "error");
         return;
       }
 
-      if (button) {
-        button.disabled = true;
-      }
+      if (context.paymentSending) return;
+      context.paymentSending = true;
+      if (button) button.disabled = true;
+      setPaymentFeedback("Sending payment link…");
 
       try {
         const sessionResult = await client.auth.getSession();
@@ -4111,7 +4185,8 @@
           body: JSON.stringify({
             quote_id: context.quote_id,
             checkout_url: context.checkout_url,
-            mode
+            mode,
+            ...emailOptions
           })
         });
 
@@ -4135,13 +4210,17 @@
           if (activePaymentContext === context) renderPaymentPanel(context);
         }
 
-        if (activePaymentContext === context) setPaymentFeedback(`Payment link sent via ${data.sent_via.join(", ")}.`);
+        if (activePaymentContext === context) {
+          const count = Number(data.email_sent_count || 0);
+          const summary = count ? `Payment link sent to ${count} email ${count === 1 ? "address" : "addresses"}${data.sent_via.includes("text") ? " and by text" : ""}.` : `Payment link sent via ${data.sent_via.join(", ")}.`;
+          const warnings = Array.isArray(data.errors) ? data.errors.filter(Boolean) : [];
+          setPaymentFeedback(summary + (warnings.length ? " " + warnings.join(" ") : ""), warnings.length ? "error" : "success");
+        }
       } catch (error) {
         if (activePaymentContext === context) setPaymentFeedback(error.message || "Unable to send payment link.", "error");
       } finally {
-        if (button) {
-          button.disabled = false;
-        }
+        context.paymentSending = false;
+        if (button) button.disabled = false;
       }
     }
 
@@ -6844,6 +6923,15 @@ html body.mg-main-dashboard.mg-main-dashboard #createJobSection.mg-job-confirmed
 html body.mg-main-dashboard.mg-main-dashboard #createJobSection.mg-job-confirmed #paymentPanel :is(.payment-panel-actions,.mg-mobile-confirm-actions) button.secondary{background:#111720!important;color:#dcebff!important;border-color:#345b7b!important}
 html body.mg-main-dashboard.mg-main-dashboard #createJobSection.mg-job-confirmed #paymentPanel #mgPaymentFeedback{color:#6ee7a2!important;font-size:13px!important;overflow-wrap:anywhere!important}
 html body.mg-main-dashboard.mg-main-dashboard #createJobSection.mg-job-confirmed #paymentPanel #mgPaymentFeedback[data-type="error"]{color:#ff9ba9!important}
+</style>
+<style id="mg-payment-email-review-graphite">
+html body.mg-main-dashboard #createJobSection #paymentPanel #mgPaymentEmailReview:not([hidden]){display:grid!important;gap:10px;padding:13px;border:1px solid #345b7b;border-radius:10px;background:#111720!important;background-image:none!important;color:#f5faff}
+html body.mg-main-dashboard #createJobSection #paymentPanel .mg-payment-email-fields{display:grid;gap:6px;min-width:0}
+html body.mg-main-dashboard #createJobSection #paymentPanel .mg-payment-email-fields label{font-size:12px;color:#b8c7d8!important}
+html body.mg-main-dashboard #createJobSection #paymentPanel .mg-payment-email-fields input{box-sizing:border-box;width:100%;min-width:0;min-height:42px;padding:9px 11px;background:#161b23!important;background-image:none!important;color:#f5faff!important;border:1px solid #345b7b!important;border-radius:7px!important;font-size:14px!important}
+html body.mg-main-dashboard #createJobSection #paymentPanel .mg-payment-email-fields input:focus{outline:2px solid #38bdf8!important;outline-offset:0}
+html body.mg-main-dashboard #createJobSection #paymentPanel .mg-payment-email-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+html body.mg-main-dashboard #createJobSection #paymentPanel .mg-payment-email-actions button{width:100%;min-width:0;min-height:42px;background:#142b39!important;background-image:none!important;color:#38bdf8!important;border:1px solid #345b7b!important;border-radius:8px!important}
 </style>
 </body>
 </html>
