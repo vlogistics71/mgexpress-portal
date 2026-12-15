@@ -2867,18 +2867,21 @@
   }
 
   async function emailDocumentPackage(delivery) {
-    const customerEmail = String(delivery.customer_email || "").trim();
-    if (!customerEmail) throw new Error("Add a customer email to this job before sending documents.");
-    if (!window.confirm(`Email the invoice, BOL, and printable delivery label to ${customerEmail}?`)) return;
+    const chosen = window.prompt("Edit or add email recipients for the invoice, BOL and delivery label (separate with commas). Your saved customer record will not change.", String(delivery.customer_email || "").trim());
+    if(chosen===null)return;
+    const customerEmail=chosen.trim();
+    if(!customerEmail)throw new Error("Enter at least one email address.");
+    const token=await dispatchAccessToken();
+    if(!await window.MGDocumentReview.review({quoteId:delivery.id,token,recipient:customerEmail,kind:"package"}))return;
 
     const response = await fetch("/api/send-document-package", {
       method: "POST",
-      headers: { "Content-Type": "application/json", Authorization: "Bearer " + await dispatchAccessToken() },
-      body: JSON.stringify({ quote_id: delivery.id })
+      headers: { "Content-Type": "application/json", Authorization: "Bearer " + token },
+      body: JSON.stringify({ quote_id: delivery.id, to_email: customerEmail })
     });
     const data = await response.json().catch(() => ({}));
     if (!response.ok) throw new Error(data.error || "Unable to email the document package.");
-    showToast(`Invoice, BOL, and delivery label emailed to ${data.sent_to || customerEmail}.`, "success");
+    showToast(`Documents accepted by email service for ${data.sent_to || customerEmail}.${data.cc?.length ? " CC: " + data.cc.join(", ") : ""}`, "success");
   }
 
   async function downloadBolPdf(delivery) {
