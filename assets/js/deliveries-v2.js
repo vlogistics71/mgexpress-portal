@@ -2871,11 +2871,12 @@
     if(chosen===null)return;
     const customerEmail=chosen.trim();
     if(!customerEmail)throw new Error("Enter at least one email address.");
-    if (!window.confirm(`Email documents to ${customerEmail} and CC the dispatch copy address?`)) return;
+    const token=await dispatchAccessToken();
+    if(!await window.MGDocumentReview.review({quoteId:delivery.id,token,recipient:customerEmail,kind:"package"}))return;
 
     const response = await fetch("/api/send-document-package", {
       method: "POST",
-      headers: { "Content-Type": "application/json", Authorization: "Bearer " + await dispatchAccessToken() },
+      headers: { "Content-Type": "application/json", Authorization: "Bearer " + token },
       body: JSON.stringify({ quote_id: delivery.id, to_email: customerEmail })
     });
     const data = await response.json().catch(() => ({}));
