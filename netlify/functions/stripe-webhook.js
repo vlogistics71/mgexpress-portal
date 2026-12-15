@@ -1,4 +1,4 @@
-const { reconcileSession } = require("./_stripe-financial-ledger");
+const { reconcileSession, reconcileRefundIntent, liveKey } = require("./_stripe-financial-ledger");
 const { isProductionRequest } = require("./_payment-environment");
 const {
   getStripeWebhookSecret,
@@ -86,6 +86,16 @@ exports.handler = async function handler(event) {
       return toJsonResponse(400, { error: "Invalid webhook payload" });
     }
 
+    // Refunds created outside the dispatch portal can be reconciled when Stripe
+    // delivers one of these signed events. No order update or customer email here.
+    if(["charge.refunded","refund.created","refund.updated","refund.failed"].includes(stripeEvent.type)){
+      if(!stripeEvent.livemode||!liveKey(getStripeSecretKey())||!isProductionRequest(event)||(process.env.CONTEXT&&process.env.CONTEXT!=="production"))return toJsonResponse(200,{received:true,ignored:true});
+      const obj=stripeEvent.data?.object;
+      if(obj?.livemode!==true)return toJsonResponse(200,{received:true,ignored:true});
+      const pi=typeof obj.payment_intent==="string"?obj.payment_intent:obj.payment_intent?.id;
+      const recorded=await reconcileRefundIntent(pi);
+      return toJsonResponse(200,{received:true,ledger_records:recorded});
+    }
     if (!["checkout.session.completed", "checkout.session.async_payment_succeeded"].includes(stripeEvent.type)) {
       return toJsonResponse(200, { received: true, ignored: true, type: stripeEvent.type });
     }
