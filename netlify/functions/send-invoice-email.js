@@ -348,6 +348,7 @@ exports.handler = async function handler(event) {
       return toJsonResponse(404, { error: "Job not found" });
     }
 
+    if(quote.status==="awaiting_reschedule"&&body.preview_email!==true)return toJsonResponse(409,{error:"Send the revised schedule offer instead of an invoice until the customer confirms."});
     const invoice = await loadLatestInvoiceForJob(quote.id);
     const {to,cc} = documentRecipients(body, quote.customer_email || invoice?.customer_email, user);
     const customerEmail = to.join(", ");
