@@ -38,7 +38,7 @@
   <title>Deliveries | MG Express Dispatch</title>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="assets/js/config.js"></script>
-  <script defer src="assets/js/deliveries-v2.js?v=20261215-view-photos"></script>
+  <script defer src="assets/js/deliveries-v2.js?v=20261215-compact-edit"></script>
   <link rel="stylesheet" href="/assets/css/mobile-delivery-details-steps.css?v=20261116-overview2">
   <style>
     * { box-sizing: border-box; }
@@ -919,7 +919,7 @@
     </section>
   </div>
 
-  <div class="modal-backdrop edit-modal-backdrop" id="editJobModal">
+  <div class="modal-backdrop edit-modal-backdrop" id="editJobModal" data-compact-edit="1">
     <section class="edit-panel" role="dialog" aria-modal="true" aria-labelledby="editJobTitle">
       <div class="edit-panel-head">
         <div>
@@ -1122,7 +1122,7 @@
   </div>
 
   <script src="/assets/js/mobile-delivery-details-steps.js?v=20261215-view-photos"></script>
-  <script src="/assets/js/mobile-delivery-workflows.js?v=20261212-edit-two-steps"></script>
+  <script src="/assets/js/mobile-delivery-workflows.js?v=20261215-compact-edit"></script>
   <script src="/dispatch-menu.js?v=20261201-mobile-more-v1"></script>
   <link rel="stylesheet" href="/assets/css/dispatch-multistop-payments.css?v=20261215-multistop">
   <script defer src="/assets/js/multi-stop-route.js?v=20261215-multistop"></script>
@@ -3017,5 +3017,8 @@ html body.mg-deliveries-page #mgJobPhotosDialog{box-sizing:border-box;width:min(
 #mgJobPhotosDialog :is(button,a):focus-visible{outline:2px solid #38bdf8;outline-offset:2px}
 @media(max-width:480px){html body.mg-deliveries-page #mgJobPhotosDialog{padding:14px;width:94vw;max-width:94vw}#mgJobPhotosDialog .mg-proof-gallery{grid-template-columns:1fr}#mgJobPhotosDialog .mg-proof-image-slot img{height:200px}}
 </style>
+<script src="/assets/js/route-stops-core.js?v=20261215-compact-edit"></script>
+<script src="/assets/js/edit-job-compact.js?v=20261215-compact-edit"></script>
+<link rel="stylesheet" href="/assets/css/edit-job-compact.css?v=20261215-compact-edit">
 </body>
 </html>
