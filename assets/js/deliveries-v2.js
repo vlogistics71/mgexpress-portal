@@ -518,6 +518,7 @@
   }
 
   function getStatusLabel(delivery) {
+    if(clean(delivery.status)==="awaiting_reschedule")return "Awaiting Customer Approval";
     if (isComplete(delivery)) {
       return "Completed";
     }
@@ -791,6 +792,7 @@
   }
 
   function canAssignDriver(delivery) {
+    if(clean(delivery.status)==="awaiting_reschedule")return false;
     return !isComplete(delivery) && !isCancelled(delivery) && (isReady(delivery) || isAssigned(delivery) || isRejected(delivery));
   }
 
@@ -806,6 +808,7 @@
   }
 
   function quotePaymentAction(delivery) {
+    if(clean(delivery.status)==="awaiting_reschedule")return "";
     if (isComplete(delivery) || isCancelled(delivery) || isRejected(delivery) || isAssigned(delivery) || isReady(delivery)) return "";
     const source = clean(delivery.request_source);
     const status = clean(delivery.status);
@@ -823,14 +826,17 @@
   }
 
   function canMarkReady(delivery) {
+    if(clean(delivery.status)==="awaiting_reschedule")return false;
     return !requiresUnpricedCustomReview(delivery) && !isReady(delivery) && !isAssigned(delivery) && !isComplete(delivery) && !isCancelled(delivery) && !isRejected(delivery);
   }
 
   function canMarkPaid(delivery) {
+    if(clean(delivery.status)==="awaiting_reschedule")return false;
     return !requiresUnpricedCustomReview(delivery) && clean(delivery.payment_status) !== "paid" && !isComplete(delivery) && !isCancelled(delivery);
   }
 
   function canCancelDelivery(delivery) {
+    if(clean(delivery.status)==="awaiting_reschedule")return false;
     return !isCancelled(delivery) && !isComplete(delivery);
   }
 
@@ -850,7 +856,7 @@
   function workflowActionButtons(delivery) {
     const id = escapeHtml(String(delivery.id || ""));
     const buttons = [];
-    if (isActiveJob(delivery) || isComplete(delivery)) {
+    if (clean(delivery.status)!=="awaiting_reschedule" && (isActiveJob(delivery) || isComplete(delivery))) {
       buttons.push(`<button class="action-btn secondary" type="button" data-details-action="edit" data-delivery-id="${id}">Edit Job</button>`);
     }
     if (canAssignDriver(delivery)) {
@@ -2407,6 +2413,7 @@
         <p class="mg-job-action-summary"><strong>${escapeHtml(delivery.job_number || "This job")}</strong> · ${assigned ? "Assigned to a driver" : "Not currently assigned"}</p>
         ${started ? '<p class="mg-job-action-warning">Unassigning removes this driver from the driver portal. The job and its route history stay in dispatch so you can review or edit it.</p>' : ""}
         <div class="mg-job-action-options">
+          ${(!assigned&&!started&&!completedOrCancelled&&!["paid","refunded","partially_refunded","account_billing","test","test_job"].includes(clean(delivery.payment_status))) ? '<button type="button" class="action-btn secondary" data-job-action="reschedule">Reschedule &amp; Send Offer</button>' : ""}
           ${assigned ? '<button type="button" class="action-btn secondary" data-job-action="unassign">Unassign Driver</button>' : ""}
           ${hasJobManagementOptions(delivery) ? '<button type="button" class="action-btn secondary" data-job-action="problem">Report a Problem</button>' : ""}
           ${canCancelDelivery(delivery) ? '<button type="button" class="action-btn danger-btn" data-job-action="cancel-notify">Cancel &amp; Notify Customer</button>' : ""}
@@ -2440,6 +2447,7 @@
     dialog.addEventListener("click", event => { if (event.target === dialog) close(); });
     dialog.querySelector('[data-job-action="back"]').addEventListener("click", close);
     const err = dialog.querySelector(".mg-job-action-error");
+    dialog.querySelector('[data-job-action="reschedule"]')?.addEventListener("click",()=>{if(!window.MGReschedule){err.textContent="Refresh to load the offer editor.";return;}close();window.MGReschedule.open(delivery);});
     dialog.querySelector('[data-job-action="cancel-notify"]')?.addEventListener("click", () => {
       // Open the existing reason-and-confirmation form, never cancel directly.
       if (!canCancelDelivery(delivery)) return;
