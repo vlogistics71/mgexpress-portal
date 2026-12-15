@@ -1,7 +1,9 @@
 const { PDFDocument, StandardFonts, rgb } = require("pdf-lib");
 const fs = require("fs");
 const path = require("path");
-const { loadQuoteById, requireDispatchAccess, sendResendEmail, toJsonResponse } = require("./_shared");
+const { loadQuoteById, requireDispatchAccess, sendResendEmail, supabaseRequest, toJsonResponse } = require("./_shared");
+const { appendEvidencePages, loadEvidence, makeStorageFetch } = require("./_bol-evidence");
+const { isProductionRequest } = require("./_payment-environment");
 
 const GREEN = rgb(0.02, 0.20, 0.16);
 const RED = rgb(0.72, 0.04, 0.08);
@@ -83,7 +85,7 @@ async function createDocument(title, subtitle, sections, options = {}) {
     y-=8;
   }
   page.drawText("MG Express | portal.migenteexpress.com", { x: margin, y: 22, size: 7, font: regular, color: rgb(0.35,0.35,0.35) });
-  page.drawText("Page 1 of 1", { x: width-margin-45, y: 22, size: 7, font: regular, color: rgb(0.35,0.35,0.35) });
+  page.drawText(options.extraPages ? "Page 1 (continued)" : "Page 1 of 1", { x: width-margin-(options.extraPages ? 70 : 45), y: 22, size: 7, font: regular, color: rgb(0.35,0.35,0.35) });
   return Buffer.from(await pdf.save());
 }
 
@@ -125,14 +127,40 @@ function weight(q) { return first(q.package_weight,q.estimated_weight,q.total_we
 function pickupTime(q) { return first(q.preferred_pickup_time,q.pickup_time,q.pickup_scheduled_at,q.pickup_at,packedValue(q,["Preferred pickup time","Pickup time"])); }
 function deliveryTime(q) { return first(q.preferred_delivery_time,q.delivery_time,q.delivery_scheduled_at,q.deliver_by,q.delivery_at,packedValue(q,["Deliver by time","Preferred delivery time","Delivery time"])); }
 
-async function buildBol(q) {
+async function buildBol(q, extras = {}) {
+  const stops = Array.isArray(extras.stops) ? extras.stops : [];
+  const evidence = Array.isArray(extras.evidence) ? extras.evidence : [];
+  const hasExtra = stops.filter(s => s.stop_type === "drop").length >= 2 || evidence.length > 0;
+  const first = await buildBolFirstPage(q, hasExtra);
+  return hasExtra ? appendEvidencePages(first, { quote: q, stops, evidence }) : first;
+}
+
+async function buildBolFirstPage(q, extraPages) {
   const pi=first(q.pickup_instructions,packedValue(q,["Pickup instructions"])); const di=first(q.delivery_instructions,packedValue(q,["Delivery instructions"]));
   return createDocument("BILL OF LADING", `Job ${jobNumber(q)}`, [
     {title:"Pickup / Shipper",rows:[["Company",businessName(q,"pickup")],["Address",q.pickup_address],["Suite / Floor",q.pickup_suite_floor],["City / State / ZIP",[q.pickup_city,q.pickup_state,q.pickup_zip].filter(Boolean).join(", ")],["Contact",contactLine(q,"pickup")],["Pickup Instructions",pi||"None"]]},
     {title:"Delivery / Consignee",rows:[["Company",businessName(q,"delivery")],["Address",q.delivery_address],["Suite / Floor",q.delivery_suite_floor],["City / State / ZIP",[q.delivery_city,q.delivery_state,q.delivery_zip].filter(Boolean).join(", ")],["Contact",contactLine(q,"delivery")],["Delivery Instructions",di||"None"]]},
     {title:"Service Information",rows:[["Job Number",jobNumber(q)],["Service Date",first(q.scheduled_date,q.service_date,formatDate(q.created_at))],["Pickup Time",pickupTime(q)],["Deliver By",deliveryTime(q)],["Estimated Miles",first(q.estimated_miles,q.miles)],["Vehicle",q.vehicle_type],["Category",q.job_category]]},
     {title:"Package / Shipment",rows:[["Description",first(q.package_description,q.package_type)],["Pieces",pieces(q)],["Approx. Weight",weight(q)],["Reference",first(q.reference_number,q.po_number)]]}
-  ]);
+  ], { extraPages });
+}
+
+async function loadBolExtras(q) {
+  const extras = { stops: [], evidence: [] };
+  try {
+    const rows = await supabaseRequest(`delivery_stops?select=*&quote_id=eq.${encodeURIComponent(q.id)}&order=sequence.asc`);
+    extras.stops = Array.isArray(rows) ? rows.filter(row => String(row.quote_id) === String(q.id)) : [];
+  } catch (_error) {
+    // Table not migrated yet: single-stop BOL.
+  }
+  try {
+    const url = String(process.env.SUPABASE_URL || "").trim();
+    const key = String(process.env.SUPABASE_SERVICE_ROLE_KEY || "").trim();
+    if (url && key) extras.evidence = await loadEvidence(q, { supabaseRequest, storageFetch: makeStorageFetch(url, key) });
+  } catch (error) {
+    console.warn("BOL evidence skipped", error.message);
+  }
+  return extras;
 }
 async function buildLabel(q) {
   const pi=first(q.pickup_instructions,packedValue(q,["Pickup instructions"])); const di=first(q.delivery_instructions,packedValue(q,["Delivery instructions"]));
@@ -153,10 +181,19 @@ exports.handler = async event => {
     if (!quoteId) return toJsonResponse(400, { error: "Missing quote_id" });
     const quote = await loadQuoteById(quoteId, "*");
     if (!quote) return toJsonResponse(404, { error: "Delivery not found" });
+    const extras = await loadBolExtras(quote);
+    if (body.preview_bol === true) {
+      // Download-only review of the BOL; nothing is emailed.
+      const bolOnly = await buildBol(quote, extras);
+      return toJsonResponse(200, { ok: true, preview: true, filename: `MG-Express-BOL-${jobNumber(quote)}.pdf`, pdf_base64: bolOnly.toString("base64"), photos: extras.evidence.filter(e => e.bytes).length, stops: extras.stops.length });
+    }
     const email = String(quote.customer_email || "").trim();
     if (!email) return toJsonResponse(409, { error: "This job does not have a customer email." });
+    if (!isProductionRequest(event) && String(process.env.PAYMENT_MESSAGES_ENABLED || "") !== "true") {
+      return toJsonResponse(409, { error: "Preview deploy: customer emails are disabled. Use the BOL preview download instead." });
+    }
 
-    const [invoice, bol, label] = await Promise.all([buildInvoice(quote), buildBol(quote), buildLabel(quote)]);
+    const [invoice, bol, label] = await Promise.all([buildInvoice(quote), buildBol(quote, extras), buildLabel(quote)]);
     const job = jobNumber(quote);
     const result = await sendResendEmail({
       from: "MG Express Documents <documents@notify.migenteexpress.com>",

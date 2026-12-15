@@ -886,6 +886,7 @@
       <button class="action-btn secondary${bolDisabled}" type="button" data-details-action="bol" data-delivery-id="${id}">View BOL</button>
       <button class="action-btn secondary${invoiceDisabled}" type="button" data-details-action="invoice" data-delivery-id="${id}">View Invoice</button>
       <button class="action-btn secondary${invoiceDisabled}" type="button" data-details-action="email-documents" data-delivery-id="${id}">Email PDF Package</button>
+      <button class="action-btn secondary${bolDisabled}" type="button" data-details-action="bol-pdf" data-delivery-id="${id}">BOL PDF + Photos</button>
       ${isComplete(delivery) && !isCancelled(delivery) && delivery.customer_email ? `<button class="action-btn secondary mg-desktop-review-button" type="button" data-details-action="google-review" data-delivery-id="${id}">Send Google Review Email</button>` : ""}
     `;
   }
@@ -1715,9 +1716,9 @@
         <div class="ios-payment-line">${paymentBadgeMarkup(delivery.payment_status)} <span>${paymentCopy}${!hasApprovedPrice ? " · Quote not yet approved" : ""}</span></div>
         ${needsReview && reviewCopy ? `<div class="ios-review-alert">${escapeHtml(reviewCopy)}</div>` : ""}
         ${!readOnlyMode && quotePaymentAction(delivery) ? `<div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:12px;">
-          <button class="action-btn secondary" type="button" style="flex:1;min-height:42px;" data-details-action="approve-send-payment" data-delivery-id="${escapeHtml(String(delivery.id))}" ${customerEmail ? "" : "disabled"}>${quotePaymentAction(delivery)==="resend" ? "Resend Payment Link" : quotePaymentAction(delivery)==="send" ? "Send Payment Link" : "Approve &amp; Send Payment Link"}</button>
-          ${customerEmail ? "" : '<span class="sheet-note">Add a customer email in Edit Job first.</span>'}
-        </div>` : ""}
+          <button class="action-btn secondary" type="button" style="flex:1;min-height:42px;" data-details-action="approve-send-payment" data-delivery-id="${escapeHtml(String(delivery.id))}">${quotePaymentAction(delivery)==="resend" ? "Resend Payment Link" : quotePaymentAction(delivery)==="send" ? "Send Payment Link" : "Approve &amp; Send Payment Link"}</button>
+        </div>
+        <div class="mg-pay-resend" data-pay-panel="${escapeHtml(String(delivery.id))}" hidden></div>` : ""}
       </section>
 
       <section class="details-card ios-route-card">
@@ -1744,6 +1745,7 @@
           </div>
         </div>
         ${showReturnService ? `<div class="ios-return-route"><strong>Return service requested</strong><div>${escapeHtml(delivery.return_address || "Return address not provided")}</div></div>` : ""}
+        <div class="mg-route-stops" data-mg-route-stops="${escapeHtml(String(delivery.id))}" data-readonly="${readOnlyMode ? "1" : "0"}" hidden></div>
       </section>
 
       <section class="details-card ios-customer-card">
@@ -2702,41 +2704,122 @@
     return token;
   }
 
+  function validStripeCheckoutUrl(value) {
+    try { const url = new URL(String(value || "")); return url.protocol === "https:" && url.hostname === "checkout.stripe.com" ? url.toString() : ""; } catch (_error) { return ""; }
+  }
+
+  async function postPaymentLink(payload) {
+    const response = await fetch("/api/send-payment-link", {
+      method:"POST",
+      headers:{"Content-Type":"application/json",Authorization:"Bearer "+await dispatchAccessToken()},
+      body:JSON.stringify(payload)
+    });
+    const data = await response.json().catch(()=>({}));
+    if (!response.ok || !data.ok) throw new Error(data.error || "Unable to prepare the payment link.");
+    return data;
+  }
+
   async function approveSendPayment(delivery, button) {
     const action = quotePaymentAction(delivery);
     if (!action || state.readOnlyDetails) return;
+    if (action === "approve") {
+      const proposed = Number(delivery.preliminary_quote_amount);
+      const value = window.prompt(
+        "Review the pickup and delivery addresses, mileage and availability. Enter the FINAL approved customer price (USD):",
+        Number.isFinite(proposed) && proposed > 0 ? proposed.toFixed(2) : ""
+      );
+      if (value === null) return;
+      const amount = Number(String(value).trim().replace(/[$,]/g,""));
+      if (!Number.isFinite(amount) || amount < 0.01 || amount > 100000 || Math.abs(amount*100-Math.round(amount*100))>0.00001) throw new Error("Enter a valid price from $0.01 to $100,000, with no more than two decimal places.");
+      if (!window.confirm("Confirm route and approve " + formatMoney(amount) + " for " + (delivery.job_number || "this job") + "? Nothing is sent yet; choose how to deliver the Stripe link next.")) return;
+      const original = button?.textContent;
+      if (button) { button.disabled=true; button.textContent="Approving…"; }
+      try {
+        // Approve the price and prepare the Stripe Checkout without messaging anyone.
+        await postPaymentLink({ quote_id: delivery.id, mode:"link", final_amount: amount });
+        showToast("Price approved. Choose how to send the Stripe link.", "success");
+        await refreshDeliveries({keepSelection:delivery.id});
+      } catch (error) {
+        await refreshDeliveries({keepSelection:delivery.id});
+        throw error;
+      } finally {
+        if (button) { button.disabled=false; button.textContent=original; }
+      }
+      const fresh = (state.deliveries || []).find(row => String(row.id) === String(delivery.id)) || { ...delivery, approved_price: amount, customer_charge: amount, payment_status: "waiting_payment", status: "waiting_payment" };
+      openPaymentPanel(fresh);
+      return;
+    }
+    openPaymentPanel(delivery);
+  }
+
+  function openPaymentPanel(delivery) {
+    const panel = elements.deliveryDetailsBody?.querySelector('[data-pay-panel="' + CSS.escape(String(delivery.id)) + '"]');
+    if (!panel) return;
+    if (!panel.hidden) { panel.hidden = true; return; }
     const email = String(delivery.customer_email || "").trim();
-    if (!email) throw new Error("Add a customer email in Edit Job first.");
-    const proposed = Number(delivery.approved_price) > 0 ? Number(delivery.approved_price) : Number(delivery.preliminary_quote_amount);
-    const value = action !== "approve" ? Number(delivery.approved_price).toFixed(2) : window.prompt(
-      "Review the pickup and delivery addresses, mileage and availability. Enter the FINAL approved customer price (USD):",
-      Number.isFinite(proposed) && proposed > 0 ? proposed.toFixed(2) : ""
-    );
-    if (value === null) return;
-    const amount = Number(String(value).trim().replace(/[$,]/g,""));
-    if (!Number.isFinite(amount) || amount < 0.01 || amount > 100000 || Math.abs(amount*100-Math.round(amount*100))>0.00001) throw new Error("Enter a valid price from $0.01 to $100,000, with no more than two decimal places.");
-    if (!window.confirm((action === "resend" ? "Resend" : action === "send" ? "Send" : "Confirm route and approve") + " the " + formatMoney(amount) + " payment request for " + (delivery.job_number || "this job") + "? A real Stripe payment link will be emailed to " + email + ". No payment is collected until the customer pays.")) return;
-    const original = button?.textContent;
-    if (button) { button.disabled=true; button.textContent="Sending…"; }
+    const phone = String(delivery.customer_phone || "").trim();
+    const amount = Number(delivery.approved_price);
+    panel.innerHTML = `
+      <div class="mg-pay-resend-head"><strong>Stripe payment link</strong><span>${escapeHtml(formatMoney(amount))} · ${escapeHtml(delivery.job_number || "")}</span></div>
+      <p class="mg-pay-resend-note">One secure Stripe Checkout per job. Resending reuses the open link, and an old link for a different amount is expired first.</p>
+      <div class="mg-pay-resend-row">
+        <button class="action-btn" type="button" data-pay-send="email" ${email ? "" : "disabled"}>Email customer</button>
+        <button class="action-btn secondary" type="button" data-pay-send="text" ${phone ? "" : "disabled"}>Text customer</button>
+      </div>
+      <div class="mg-pay-resend-target">${email ? escapeHtml(email) : "No customer email"} · ${phone ? escapeHtml(phone) : "No customer mobile"}</div>
+      <label class="mg-pay-resend-label" for="mgPayAltEmail">Alternate email</label>
+      <div class="mg-pay-resend-row"><input id="mgPayAltEmail" type="email" inputmode="email" autocomplete="off" placeholder="billing@company.com"><button class="action-btn secondary" type="button" data-pay-send="alt-email">Send</button></div>
+      <label class="mg-pay-resend-label" for="mgPayAltPhone">Alternate mobile (SMS)</label>
+      <div class="mg-pay-resend-row"><input id="mgPayAltPhone" type="tel" inputmode="tel" autocomplete="off" placeholder="(303) 555-0100"><button class="action-btn secondary" type="button" data-pay-send="alt-text">Text</button></div>
+      <div class="mg-pay-resend-row"><button class="action-btn secondary" type="button" data-pay-send="copy">Copy Stripe link</button></div>
+      <div class="mg-pay-resend-url" hidden></div>`;
+    panel.hidden = false;
+    panel.querySelectorAll("[data-pay-send]").forEach(btn => btn.addEventListener("click", () => {
+      runPaymentPanelAction(delivery, btn.getAttribute("data-pay-send"), btn, panel).catch(error => showToast(error.message || "Unable to send payment link.", "error"));
+    }));
+  }
+
+  async function runPaymentPanelAction(delivery, kind, button, panel) {
+    const amount = Number(delivery.approved_price);
+    if (!(amount > 0)) throw new Error("Approve a final price first.");
+    const payload = { quote_id: delivery.id, final_amount: amount.toFixed(2), expected_approved_amount: amount.toFixed(2) };
+    let target = "";
+    if (kind === "email") { payload.mode = "email"; target = delivery.customer_email; }
+    else if (kind === "text") { payload.mode = "text"; target = delivery.customer_phone; }
+    else if (kind === "alt-email") {
+      const value = String(panel.querySelector("#mgPayAltEmail")?.value || "").trim();
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)) throw new Error("Enter a valid alternate email.");
+      payload.mode = "email"; payload.recipient_email = value; target = value;
+    } else if (kind === "alt-text") {
+      const value = String(panel.querySelector("#mgPayAltPhone")?.value || "").trim();
+      if (value.replace(/\D/g,"").length < 10) throw new Error("Enter a valid alternate mobile number.");
+      payload.mode = "text"; payload.recipient_phone = value; target = value;
+    } else if (kind === "copy") { payload.mode = "link"; }
+    else return;
+    if (payload.mode !== "link" && !window.confirm("Send the " + formatMoney(amount) + " Stripe payment link for " + (delivery.job_number || "this job") + " by " + (payload.mode === "text" ? "text" : "email") + " to " + target + "?")) return;
+    const buttons = panel.querySelectorAll("[data-pay-send]");
+    buttons.forEach(btn => { btn.disabled = true; });
+    const original = button.textContent;
+    button.textContent = payload.mode === "link" ? "Preparing…" : "Sending…";
     try {
-      const payload = { quote_id: delivery.id, mode:"email" };
-      payload.final_amount = amount;
-      if (action !== "approve") payload.expected_approved_amount = amount;
-      const response = await fetch("/api/send-payment-link", {
-        method:"POST",
-        headers:{"Content-Type":"application/json",Authorization:"Bearer "+await dispatchAccessToken()},
-        body:JSON.stringify(payload)
-      });
-      const data = await response.json().catch(()=>({}));
-      if (!response.ok || !data.ok) throw new Error(data.error || "Unable to send the payment link.");
-      showToast(data.sent ? "Payment link emailed. Waiting for customer payment." : "Payment link created but email was not confirmed: "+(data.errors||[]).join("; "), data.sent?"success":"error");
-      await refreshDeliveries({keepSelection:delivery.id});
-    } catch (error) {
-      // The server may have saved the approval before checkout or mail failed.
-      await refreshDeliveries({keepSelection:delivery.id});
-      throw error;
+      const data = await postPaymentLink(payload);
+      const url = validStripeCheckoutUrl(data.checkout_url);
+      if (payload.mode === "link") {
+        if (!url) throw new Error(data.dry_run ? "Preview mode: no live Stripe link exists to copy." : "Stripe did not return a checkout link.");
+        const urlBox = panel.querySelector(".mg-pay-resend-url");
+        if (urlBox) { urlBox.textContent = url; urlBox.hidden = false; }
+        try { await navigator.clipboard.writeText(url); showToast("Stripe checkout link copied" + (data.reused ? " (existing open link)." : "."), "success"); }
+        catch (_error) { showToast("Copy blocked on this device. Select the Stripe link shown below.", "error"); }
+        return;
+      }
+      if (data.sent) showToast("Stripe link sent by " + data.sent_via.join(" + ") + (data.reused ? " (same open link)." : ".") + " Waiting for customer payment.", "success");
+      else showToast((data.errors || []).join(" ") || "Nothing was sent.", "error");
     } finally {
-      if (button) { button.disabled=false; button.textContent=original; }
+      buttons.forEach(btn => { btn.disabled = false; });
+      button.textContent = original;
+      // Restore missing-contact disabled states.
+      if (!String(delivery.customer_email || "").trim()) panel.querySelector('[data-pay-send="email"]')?.setAttribute("disabled", "");
+      if (!String(delivery.customer_phone || "").trim()) panel.querySelector('[data-pay-send="text"]')?.setAttribute("disabled", "");
     }
   }
 
@@ -2796,6 +2879,24 @@
     const data = await response.json().catch(() => ({}));
     if (!response.ok) throw new Error(data.error || "Unable to email the document package.");
     showToast(`Invoice, BOL, and delivery label emailed to ${data.sent_to || customerEmail}.`, "success");
+  }
+
+  async function downloadBolPdf(delivery) {
+    // Builds the same BOL PDF the package email attaches (stops + private proof photos); nothing is sent.
+    const response = await fetch("/api/send-document-package", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: "Bearer " + await dispatchAccessToken() },
+      body: JSON.stringify({ quote_id: delivery.id, preview_bol: true })
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok || !data.pdf_base64) throw new Error(data.error || "Unable to build the BOL PDF.");
+    const bytes = Uint8Array.from(atob(data.pdf_base64), ch => ch.charCodeAt(0));
+    const url = URL.createObjectURL(new Blob([bytes], { type: "application/pdf" }));
+    const link = document.createElement("a");
+    link.href = url; link.download = data.filename || "MG-Express-BOL.pdf";
+    document.body.appendChild(link); link.click(); link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+    showToast("BOL PDF ready" + (data.photos ? " with " + data.photos + " proof photo" + (data.photos === 1 ? "" : "s") : " (no embeddable proof photos on file)") + ".", "success");
   }
 
   async function copyDeliveryLink(delivery) {
@@ -2886,6 +2987,11 @@
 
     if (action === "invoice") {
       openInvoice(delivery.id);
+      return;
+    }
+
+    if (action === "bol-pdf") {
+      downloadBolPdf(delivery).catch(error => showToast(error.message || "Unable to build the BOL PDF.", "error"));
       return;
     }
 
@@ -3148,6 +3254,15 @@
       }
     });
   }
+
+  // Narrow bridge used by multi-stop-route.js (no direct access to internal state).
+  window.mgDeliveryBridge = Object.freeze({
+    getDelivery: id => (state.deliveries || []).find(item => String(item.id) === String(id)) || null,
+    accessToken: () => dispatchAccessToken(),
+    refresh: id => refreshDeliveries({ keepSelection: id }),
+    toast: (message, type) => showToast(message, type),
+    geoapifyKey: () => String(window.MG_CONFIG?.geoapifyApiKey || window.MG_GEOAPIFY_API_KEY || "").trim()
+  });
 
   async function boot() {
     const session = await requireDispatchAccess();

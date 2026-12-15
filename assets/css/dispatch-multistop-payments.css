@@ -1,0 +1,33 @@
+/* Multi-stop route + Stripe link resend panel — compact Midnight Graphite. */
+html body.mg-deliveries-page #deliveryDetailsModal .mg-route-stops{margin-top:10px;padding-top:10px;border-top:1px solid #293c50;display:grid;gap:8px;min-width:0}
+html body.mg-deliveries-page #deliveryDetailsModal .mg-route-stops[hidden],html body.mg-deliveries-page #deliveryDetailsModal .mg-pay-resend[hidden]{display:none!important}
+html body.mg-deliveries-page #deliveryDetailsModal .mg-rs-head,html body.mg-deliveries-page #deliveryDetailsModal .mg-pay-resend-head{display:flex;justify-content:space-between;gap:8px;font-size:11px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:#b8c7d8}
+html body.mg-deliveries-page #deliveryDetailsModal .mg-rs-list{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+html body.mg-deliveries-page #deliveryDetailsModal .mg-rs-stop{display:grid;grid-template-columns:22px minmax(0,1fr) auto;gap:8px;align-items:start;padding:8px;border:1px solid #293c50;border-radius:8px;background:#111720}
+html body.mg-deliveries-page #deliveryDetailsModal .mg-rs-num{width:22px;height:22px;border-radius:50%;display:grid;place-items:center;font-size:11px;font-weight:900;background:#142b39;color:#38bdf8;border:1px solid #38bdf8}
+html body.mg-deliveries-page #deliveryDetailsModal .mg-rs-stop[data-status="completed"] .mg-rs-num{background:#10291f;color:#6ee7a2;border-color:#6ee7a2}
+html body.mg-deliveries-page #deliveryDetailsModal .mg-rs-stop[data-status="failed"] .mg-rs-num{background:#2b1418;color:#ff9ba9;border-color:#ff9ba9}
+html body.mg-deliveries-page #deliveryDetailsModal .mg-rs-stop[data-status="arrived"] .mg-rs-num,html body.mg-deliveries-page #deliveryDetailsModal .mg-rs-stop[data-status="en_route"] .mg-rs-num{color:#ffb35c;border-color:#ffb35c}
+html body.mg-deliveries-page #deliveryDetailsModal .mg-rs-info{min-width:0}
+html body.mg-deliveries-page #deliveryDetailsModal .mg-rs-biz{font-size:12px;font-weight:800;color:#dcebff}
+html body.mg-deliveries-page #deliveryDetailsModal .mg-rs-addr{font-size:13px;font-weight:700;line-height:1.3;color:#f5faff;overflow-wrap:anywhere}
+html body.mg-deliveries-page #deliveryDetailsModal .mg-rs-meta,html body.mg-deliveries-page #deliveryDetailsModal .mg-rs-note,html body.mg-deliveries-page #deliveryDetailsModal .mg-pay-resend-note,html body.mg-deliveries-page #deliveryDetailsModal .mg-pay-resend-target{font-size:11px;line-height:1.35;color:#b8c7d8;overflow-wrap:anywhere;margin:0}
+html body.mg-deliveries-page #deliveryDetailsModal .mg-rs-chip{font-size:10px;font-weight:800;padding:3px 6px;border:1px solid #345b7b;border-radius:6px;color:#dcebff}
+html body.mg-deliveries-page #deliveryDetailsModal .mg-rs-status,html body.mg-deliveries-page #deliveryDetailsModal .mg-route-stops input,html body.mg-deliveries-page #deliveryDetailsModal .mg-pay-resend input{min-height:32px;padding:5px 7px;font-size:12px;border-radius:7px;border:1px solid #345b7b;background:#101113;color:#f5faff;min-width:0;width:100%;box-sizing:border-box}
+html body.mg-deliveries-page #deliveryDetailsModal .mg-rs-status{width:auto;max-width:112px}
+html body.mg-deliveries-page #deliveryDetailsModal .mg-rs-actions,html body.mg-deliveries-page #deliveryDetailsModal .mg-pay-resend-row{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+html body.mg-deliveries-page #deliveryDetailsModal .mg-pay-resend-row input{flex:1 1 160px;width:auto}
+html body.mg-deliveries-page #deliveryDetailsModal .mg-rs-actions .action-btn,html body.mg-deliveries-page #deliveryDetailsModal .mg-pay-resend-row .action-btn{flex:1 1 auto;min-height:36px;font-size:12px;padding:6px 10px}
+html body.mg-deliveries-page #deliveryDetailsModal .mg-rs-link{background:transparent;border:1px dashed #345b7b;border-radius:7px;color:#38bdf8;font-size:12px;font-weight:800;padding:6px 10px;cursor:pointer}
+html body.mg-deliveries-page #deliveryDetailsModal .mg-rs-link:disabled{opacity:.5;cursor:not-allowed}
+html body.mg-deliveries-page #deliveryDetailsModal .mg-rs-muted{color:#b8c7d8}
+html body.mg-deliveries-page #deliveryDetailsModal .mg-rs-edit-row{display:grid;gap:5px;padding:8px;border:1px solid #293c50;border-radius:8px;background:#111720}
+html body.mg-deliveries-page #deliveryDetailsModal .mg-rs-edit-top{display:flex;justify-content:space-between;align-items:center;font-size:12px;color:#dcebff}
+html body.mg-deliveries-page #deliveryDetailsModal .mg-rs-edit-top button{background:#161b23;border:1px solid #345b7b;color:#dcebff;border-radius:6px;min-width:26px;min-height:26px;margin-left:3px;cursor:pointer}
+html body.mg-deliveries-page #deliveryDetailsModal .mg-rs-edit-top button:disabled{opacity:.35}
+html body.mg-deliveries-page #deliveryDetailsModal .mg-rs-grid3{display:grid;grid-template-columns:1fr 1.3fr .8fr;gap:5px}
+html body.mg-deliveries-page #deliveryDetailsModal .mg-rs-grid2{display:grid;grid-template-columns:1fr 74px;gap:5px}
+html body.mg-deliveries-page #deliveryDetailsModal .ios-order-hero > .mg-pay-resend{grid-column:1/-1;display:grid;gap:7px;margin-top:8px;padding:10px;border:1px solid #293c50;border-radius:8px;background:#111720;min-width:0}
+html body.mg-deliveries-page #deliveryDetailsModal .mg-pay-resend-label{font-size:10px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:#b8c7d8}
+html body.mg-deliveries-page #deliveryDetailsModal .mg-pay-resend-url{font:11px/1.35 ui-monospace,Menlo,monospace;color:#38bdf8;word-break:break-all;user-select:all;padding:6px;border:1px solid #293c50;border-radius:6px}
+@media (max-width:720px){html body.mg-deliveries-page #deliveryDetailsModal .mg-rs-grid3{grid-template-columns:1fr 1fr}html body.mg-deliveries-page #deliveryDetailsModal .mg-rs-grid3 input:first-child{grid-column:1/-1}}

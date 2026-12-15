@@ -16,6 +16,32 @@
     Permissions-Policy = "camera=(self), geolocation=(self), microphone=(), payment=(self)"
     Content-Security-Policy-Report-Only = "default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; connect-src 'self' https://dczlucwfjayymlwbzzdi.supabase.co wss://dczlucwfjayymlwbzzdi.supabase.co https://api.geoapify.com https://api.stripe.com; frame-src https://js.stripe.com https://hooks.stripe.com; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self' https://checkout.stripe.com"
 
+# Keep internal source, migrations, docs and tests off the public site.
+[[redirects]]
+  from = "/supabase/*"
+  to = "/404"
+  status = 404
+  force = true
+
+[[redirects]]
+  from = "/docs/*"
+  to = "/404"
+  status = 404
+  force = true
+
+[[redirects]]
+  from = "/tests/*"
+  to = "/404"
+  status = 404
+  force = true
+
+[[redirects]]
+  from = "/netlify/*"
+  to = "/404"
+  status = 404
+  force = true
+
+
 [[redirects]]
   from = "/request.html"
   to = "/dashboard.html"
@@ -157,6 +183,11 @@
 [[redirects]]
   from = "/api/refund-payment"
   to = "/.netlify/functions/refund-payment"
+  status = 200
+
+[[redirects]]
+  from = "/api/delivery-stops"
+  to = "/.netlify/functions/delivery-stops"
   status = 200
 
 [[redirects]]

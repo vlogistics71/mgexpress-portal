@@ -1,0 +1,170 @@
+"use strict";
+// Private pickup / delivery photo evidence for the BOL PDF.
+// Photos are read with the service role from the private "auto-parts-files"
+// bucket, and only when the attachment row belongs to the job AND its storage
+// path sits inside that job's own folder. Nothing is ever exposed by URL.
+const { PDFDocument, StandardFonts, rgb } = require("pdf-lib");
+
+const BUCKET = "auto-parts-files";
+const PHOTO_TYPES = ["pickup_photo", "delivery_photo"];
+const MAX_PER_TYPE = 2;
+const MAX_BYTES = 8 * 1024 * 1024;
+const SAFE_NAME = /^[A-Za-z0-9][A-Za-z0-9._-]{0,180}$/;
+
+function validJobPath(path, quoteId) {
+  const value = String(path || "");
+  const prefix = `${quoteId}/`;
+  if (!quoteId || !value.startsWith(prefix)) return false;
+  const name = value.slice(prefix.length);
+  return SAFE_NAME.test(name) && !name.includes("..");
+}
+
+function uploadedAt(row) {
+  const created = row?.created_at ? new Date(row.created_at) : null;
+  if (created && !Number.isNaN(created.getTime())) return { at: created, source: "recorded" };
+  // job.html names files "<jobId>/<Date.now()>-<name>" at upload time.
+  const ms = Number(/^\d{13}(?=-)/.exec(String(row?.storage_path || "").split("/").pop() || "")?.[0]);
+  if (Number.isFinite(ms) && ms > 1.5e12 && ms < Date.now() + 864e5) return { at: new Date(ms), source: "upload" };
+  return { at: null, source: "unknown" };
+}
+
+function imageKind(bytes) {
+  if (bytes.length > 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) return "jpg";
+  if (bytes.length > 8 && bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e && bytes[3] === 0x47) return "png";
+  return "";
+}
+
+/** Selects the newest valid rows per type. Pure, for tests. */
+function selectEvidenceRows(rows, quoteId) {
+  const result = [];
+  for (const type of PHOTO_TYPES) {
+    const matching = (Array.isArray(rows) ? rows : [])
+      .filter(row => String(row?.job_id) === String(quoteId) && row.attachment_type === type && validJobPath(row.storage_path, quoteId))
+      .sort((a, b) => (uploadedAt(b).at?.getTime() || 0) - (uploadedAt(a).at?.getTime() || 0))
+      .slice(0, MAX_PER_TYPE);
+    result.push(...matching);
+  }
+  return result;
+}
+
+async function loadEvidence(quote, { supabaseRequest, storageFetch }) {
+  let rows = [];
+  try {
+    rows = await supabaseRequest(`auto_parts_attachments?select=*&job_id=eq.${encodeURIComponent(quote.id)}&attachment_type=in.(pickup_photo,delivery_photo)`);
+  } catch (error) {
+    console.warn("BOL photo evidence unavailable", error.message);
+    return [];
+  }
+  const selected = selectEvidenceRows(rows, quote.id);
+  const evidence = [];
+  for (const row of selected) {
+    const item = { type: row.attachment_type, ...uploadedAt(row), bytes: null, kind: "", note: "" };
+    try {
+      const bytes = await storageFetch(BUCKET, row.storage_path, MAX_BYTES);
+      item.kind = imageKind(bytes);
+      if (item.kind) item.bytes = bytes;
+      else item.note = "Photo on file (format cannot be embedded in PDF)";
+    } catch (error) {
+      item.note = "Photo on file but could not be loaded";
+      console.warn("BOL photo fetch failed", { quote_id: quote.id, message: error.message });
+    }
+    evidence.push(item);
+  }
+  return evidence;
+}
+
+function makeStorageFetch(url, serviceRoleKey) {
+  return async (bucket, path, maxBytes) => {
+    const encoded = path.split("/").map(encodeURIComponent).join("/");
+    const response = await fetch(`${url.replace(/\/$/, "")}/storage/v1/object/authenticated/${bucket}/${encoded}`, {
+      headers: { apikey: serviceRoleKey, Authorization: `Bearer ${serviceRoleKey}` }
+    });
+    if (!response.ok) throw new Error(`Storage returned ${response.status}`);
+    const length = Number(response.headers.get("content-length") || 0);
+    if (length > maxBytes) throw new Error("Photo too large");
+    const bytes = Buffer.from(await response.arrayBuffer());
+    if (bytes.length > maxBytes) throw new Error("Photo too large");
+    return bytes;
+  };
+}
+
+function fmt(date) {
+  return date ? date.toLocaleString("en-US", { timeZone: "America/Denver", dateStyle: "medium", timeStyle: "short" }) + " MT" : "Time not recorded";
+}
+
+const ascii = value => String(value ?? "").replace(/[‐-―]/g, "-").replace(/[^\x20-\x7e]/g, "").trim();
+
+/**
+ * Appends "Route stops" and "Proof photos" pages to an existing BOL PDF.
+ * Returns the original bytes untouched when there is nothing to add.
+ */
+async function appendEvidencePages(pdfBytes, { quote, stops = [], evidence = [] }) {
+  const drops = stops.filter(stop => stop.stop_type === "drop");
+  if (drops.length < 2 && !evidence.length) return pdfBytes;
+  const pdf = await PDFDocument.load(pdfBytes);
+  const regular = await pdf.embedFont(StandardFonts.Helvetica);
+  const bold = await pdf.embedFont(StandardFonts.HelveticaBold);
+  const margin = 34;
+  const job = ascii(quote.job_number || quote.id);
+  let page;
+  let y;
+  const newPage = title => {
+    page = pdf.addPage([612, 792]);
+    page.drawText(ascii(title), { x: margin, y: 750, size: 16, font: bold, color: rgb(0.05, 0.05, 0.05) });
+    page.drawText(`Job ${job}`, { x: 612 - margin - regular.widthOfTextAtSize(`Job ${job}`, 9), y: 754, size: 9, font: regular });
+    page.drawLine({ start: { x: margin, y: 740 }, end: { x: 612 - margin, y: 740 }, thickness: 1, color: rgb(0.12, 0.12, 0.12) });
+    y = 722;
+  };
+  const textLine = (value, options = {}) => {
+    const size = options.size || 9;
+    const maxWidth = 612 - margin * 2 - (options.indent || 0);
+    let text = ascii(value) || "-";
+    while (regular.widthOfTextAtSize(text, size) > maxWidth && text.length > 4) text = text.slice(0, -4) + "...";
+    page.drawText(text, { x: margin + (options.indent || 0), y, size, font: options.bold ? bold : regular, color: rgb(0.08, 0.08, 0.08) });
+    y -= size + 5;
+  };
+
+  if (drops.length >= 2) {
+    newPage("ROUTE STOPS");
+    const total = drops.every(d => d.leg_miles != null) ? drops.reduce((s, d) => s + Number(d.leg_miles), 0) : null;
+    textLine(`${drops.length} drops in delivery order${total != null ? ` - ${total.toFixed(1)} total route miles` : ""}`, { bold: true });
+    y -= 4;
+    for (const stop of drops) {
+      if (y < 90) newPage("ROUTE STOPS (CONTINUED)");
+      textLine(`Drop ${stop.sequence}: ${[stop.business_name, stop.address, stop.suite_floor, stop.city, stop.zip].filter(Boolean).join(", ")}`, { bold: true });
+      textLine(`Recipient: ${stop.contact_name || "-"}${stop.contact_phone ? " - " + stop.contact_phone : ""}${stop.leg_miles != null ? ` | Leg: ${Number(stop.leg_miles).toFixed(1)} mi` : ""}`, { indent: 12 });
+      textLine(`Status: ${stop.status}${stop.completed_at ? " at " + fmt(new Date(stop.completed_at)) : stop.failed_at ? " at " + fmt(new Date(stop.failed_at)) : ""}${stop.recipient_name ? " | Received by: " + stop.recipient_name : ""}${stop.dispatch_resolved_at ? " | Resolved by dispatch" : ""}`, { indent: 12 });
+      if (stop.instructions) textLine(`Instructions: ${stop.instructions}`, { indent: 12 });
+      y -= 6;
+    }
+  }
+
+  if (evidence.length) {
+    newPage("PROOF PHOTOS");
+    textLine(`Received by: ${quote.pod_recipient_name || quote.delivery_recipient_name || "Not recorded"}`, { bold: true });
+    y -= 4;
+    const slotHeight = 300;
+    for (const item of evidence) {
+      if (y - slotHeight < 40) newPage("PROOF PHOTOS (CONTINUED)");
+      const label = item.type === "pickup_photo" ? "Pickup photo" : "Delivery photo";
+      textLine(`${label} - ${fmt(item.at)}${item.source === "upload" ? " (device upload time)" : ""}`, { bold: true });
+      if (item.bytes) {
+        try {
+          const image = item.kind === "png" ? await pdf.embedPng(item.bytes) : await pdf.embedJpg(item.bytes);
+          const scaled = image.scaleToFit(612 - margin * 2, slotHeight - 30);
+          page.drawImage(image, { x: margin, y: y - scaled.height, width: scaled.width, height: scaled.height });
+          y -= scaled.height + 16;
+          continue;
+        } catch (_error) {
+          item.note = "Photo on file (could not be embedded)";
+        }
+      }
+      textLine(item.note || "Photo unavailable", { indent: 12 });
+      y -= 8;
+    }
+  }
+
+  return Buffer.from(await pdf.save());
+}
+
+module.exports = { appendEvidencePages, imageKind, loadEvidence, makeStorageFetch, selectEvidenceRows, uploadedAt, validJobPath };
