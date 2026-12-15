@@ -191,3 +191,41 @@ completed or resolved by dispatch**. Exact changes needed:
   visually in a phone browser with a signed-in dispatch session, and Geoapify
   multi-waypoint routing was not called live.
 - Financial ledger work is out of scope.
+
+## Public website multi-stop quotes (`POST /api/public-quote`)
+
+- **Request:** existing `pickup_*` / `delivery_*` fields (delivery = Stop 1) plus
+  `drops[]`, the ordered delivery list *including* Stop 1 (`address`,
+  `suite_floor`, `city`, `state`, `zip`, `business_name`, `contact_name`,
+  `contact_phone`, `instructions`, `deliver_by`), and a UUID `request_key`.
+  Two or more drops make the request multi-stop. No `drops`, or a single drop,
+  keeps the existing single-stop path unchanged.
+- **Validation:** every stop needs a street number, street name and type, city,
+  two-letter state and ZIP (the same rules as pickup/delivery). Stop 1 must match
+  `delivery_*`. An exact repeat (same street, suite and ZIP) is refused. At most
+  25 drops. Errors return 400 before any lookup or write.
+- **Never trusted:** client `estimated_miles`, `leg_miles` and any price field.
+- **Route:** the server geocodes every stop and makes one Geoapify driving route
+  through pickup → Stop 1 → … → Stop N in the entered order (no return leg),
+  requiring exactly one leg per drop.
+- **Price:** the dispatch Create Job formula, i.e. the vehicle base + mileage
+  with speed multiplier and minimum, 14% introductory discount, then
+  **$12 × (drops − 1)** and the usual piece/weight fees.
+- **Manual review:** if any stop maps only to a street, ZIP or city centre, or
+  routing fails, the job is still saved but `amount` is null,
+  `quote_status: "custom_review"` and the internal notes say
+  `CUSTOM QUOTE REQUIRED: MULTI-STOP ROUTE MILEAGE …`. A first-leg or partial
+  price is never shown.
+- **Persistence:** one call to `dispatch_create_job_with_stops` (quote row and
+  every stop in one transaction). `payment_status` is not sent (the column
+  default applies), and `approved_price` stays null, so approval is still
+  required before payment. The payload hash covers the submitted request, so an
+  identical retry returns the saved job (HTTP 200, `replayed: true`) with no
+  second email or push. Reusing a key with different details returns 409. If
+  the migration is missing, the response is 503 `migration_required` and
+  nothing is saved (no single-leg fallback).
+- **Response additions:** `multi_stop`, `drop_count` (also on single-stop: 1).
+  Multi-stop only: `request_key`, `route_miles`, `leg_miles[]`,
+  `additional_stops`, `additional_stops_fee`, `manual_review_reason`.
+- Tests: `tests/public-quote-multistop.test.js` (all I/O mocked; the last test
+  runs the real migration SQL in PGlite).
