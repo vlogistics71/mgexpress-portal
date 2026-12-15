@@ -858,9 +858,6 @@
     if (canMarkPaid(delivery)) {
       buttons.push(`<button class="action-btn secondary" type="button" data-details-action="paid" data-delivery-id="${id}">Mark Paid</button>`);
     }
-    if (canCancelDelivery(delivery)) {
-      buttons.push(`<button class="action-btn danger-btn" type="button" data-details-action="cancel" data-delivery-id="${id}">Cancel & Notify Customer</button>`);
-    }
     if (isCancelled(delivery) && delivery.exception_type === "service_cancellation" &&
         String(delivery.exception_notes || "").includes("Email pending retry")) {
       buttons.push(`<button class="action-btn danger-btn" type="button" data-details-action="retry-cancellation-email" data-delivery-id="${id}">Retry Cancellation Email</button>`);
@@ -2421,6 +2418,7 @@
         <div class="mg-job-action-options">
           ${assigned ? '<button type="button" class="action-btn secondary" data-job-action="unassign">Unassign Driver</button>' : ""}
           <button type="button" class="action-btn secondary" data-job-action="problem">Report a Problem</button>
+          ${canCancelDelivery(delivery) ? '<button type="button" class="action-btn danger-btn" data-job-action="cancel-notify">Cancel &amp; Notify Customer</button>' : ""}
           <button type="button" class="action-btn danger-btn" data-job-action="delete-test">Delete Test Job</button>
           <button type="button" class="action-btn secondary" data-job-action="back">Go Back</button>
         </div>
@@ -2449,6 +2447,16 @@
     dialog.addEventListener("click", event => { if (event.target === dialog) close(); });
     dialog.querySelector('[data-job-action="back"]').addEventListener("click", close);
     const err = dialog.querySelector(".mg-job-action-error");
+    dialog.querySelector('[data-job-action="cancel-notify"]')?.addEventListener("click", () => {
+      // Open the existing reason-and-confirmation form, never cancel directly.
+      if (!canCancelDelivery(delivery)) return;
+      if (!String(delivery.customer_email || "").trim()) {
+        err.textContent = "Add the verified customer email to the job before cancelling and notifying.";
+        return;
+      }
+      close();
+      openCancelNotificationModal(delivery);
+    });
     const problemButton = dialog.querySelector('[data-job-action="problem"]');
     problemButton.addEventListener("click", () => {
       const form = document.createElement("form");
