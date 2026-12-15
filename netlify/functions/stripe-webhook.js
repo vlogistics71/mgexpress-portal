@@ -1,3 +1,4 @@
+const {handleOfferPayment}=require("./_reschedule");
 const { reconcileSession, reconcileRefundIntent, liveKey } = require("./_stripe-financial-ledger");
 const { isProductionRequest } = require("./_payment-environment");
 const {
@@ -122,6 +123,12 @@ exports.handler = async function handler(event) {
       if (!stripeEvent.livemode || !isProductionRequest(event) || (process.env.CONTEXT && process.env.CONTEXT !== "production")) return;
       try { await reconcileSession(session); }
       catch (error) { console.warn("Stripe ledger sync pending", { event_id: stripeEvent.id, code: error?.statusCode || 500 }); }
+    }
+    if (session?.metadata?.reschedule_offer_id || quote.status==="awaiting_reschedule") {
+      if(!stripeEvent.livemode||!liveKey(getStripeSecretKey())||!isProductionRequest(event)||(process.env.CONTEXT&&process.env.CONTEXT!=="production"))return toJsonResponse(200,{received:true,ignored:true});
+      const outcome=await handleOfferPayment(stripeEvent,quote,getStripeSecretKey());
+      await recordLedger();
+      return toJsonResponse(200,{received:true,...outcome});
     }
     if (decision !== "accept") {
       if(decision==="already_processed") await recordLedger();
