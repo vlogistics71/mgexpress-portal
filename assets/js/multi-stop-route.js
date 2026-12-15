@@ -1,0 +1,309 @@
+/* MG Express multi-stop routes for Delivery Details.
+ * One pickup, ordered drops, per-stop progress and total route mileage.
+ * Jobs without stops render exactly as before (single pickup / delivery). */
+(function () {
+  "use strict";
+
+  const ENDPOINT = "/api/delivery-stops";
+  const STATUS_LABELS = { pending: "Pending", en_route: "En route", arrived: "Arrived", completed: "Delivered", failed: "Failed", skipped: "Skipped" };
+  const CLOSED_JOB = ["cancelled", "canceled", "completed", "delivered", "closed"];
+  const GEO_FILTER = "rect:-109.06,36.99,-102.04,41.00|countrycode:us";
+
+  const esc = value => String(value ?? "").replace(/[&<>"']/g, ch => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[ch]);
+  const bridge = () => window.mgDeliveryBridge || null;
+  const toast = (message, type) => (bridge()?.toast ? bridge().toast(message, type) : window.alert(message));
+  const mi = value => (value === null || value === undefined || value === "" ? "" : Number(value).toFixed(1) + " mi");
+  const timeOf = value => { if (!value) return ""; const d = new Date(value); return Number.isNaN(d.getTime()) ? "" : d.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" }); };
+  const setLegacyHidden = (card, hide) => {
+    const node = card?.querySelector(".ios-stop-delivery");
+    if (!node) return;
+    // Inline !important beats the page's high-specificity display rules.
+    if (hide) node.style.setProperty("display", "none", "important"); else node.style.removeProperty("display");
+  };
+  const line = stop => [stop.address, stop.suite_floor, stop.city, [stop.state && stop.state !== "CO" ? stop.state : "", stop.zip].filter(Boolean).join(" ")].filter(Boolean).join(", ");
+  const MAX_DROPS = 25;
+  const byTime = value => { const m = /^(\d{2}):(\d{2})/.exec(String(value || "")); if (!m) return ""; const h = Number(m[1]); return (h % 12 || 12) + ":" + m[2] + " " + (h >= 12 ? "PM" : "AM"); };
+
+  async function api(method, payload, quoteId) {
+    const token = await bridge().accessToken();
+    const url = method === "GET" ? ENDPOINT + "?quote_id=" + encodeURIComponent(quoteId) : ENDPOINT;
+    const response = await fetch(url, {
+      method,
+      headers: { Authorization: "Bearer " + token, ...(method === "GET" ? {} : { "Content-Type": "application/json" }) },
+      ...(method === "GET" ? {} : { body: JSON.stringify(payload) })
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok || data.ok === false) throw Object.assign(new Error(data.error || "Route request failed."), { code: data.code, status: response.status });
+    return data;
+  }
+
+  function jobClosed(delivery) {
+    return CLOSED_JOB.includes(String(delivery?.status || "").toLowerCase());
+  }
+
+  function renderView(host, delivery, data) {
+    const readOnly = host.dataset.readonly === "1" || jobClosed(delivery);
+    const card = host.closest(".ios-route-card");
+    const drops = (data.stops || []).filter(stop => stop.stop_type === "drop");
+    setLegacyHidden(card, drops.length > 0);
+    host.hidden = false;
+
+    if (!drops.length) {
+      host.innerHTML = readOnly ? "" : '<button type="button" class="mg-rs-link" data-rs="edit">+ Add drops (multi-stop)</button>';
+      host.hidden = readOnly;
+      return;
+    }
+
+    const total = data.total_route_miles;
+    host.innerHTML = `
+      <div class="mg-rs-head">
+        <span>${drops.length} drop${drops.length === 1 ? "" : "s"} · ${total != null ? esc(mi(total)) + " total" : "miles pending"}</span>
+        <span>${data.completed_drops}/${drops.length} delivered</span>
+      </div>
+      <ol class="mg-rs-list">
+        ${drops.map(stop => `
+          <li class="mg-rs-stop" data-status="${esc(stop.status)}">
+            <span class="mg-rs-num">${stop.sequence}</span>
+            <div class="mg-rs-info">
+              ${stop.business_name ? `<div class="mg-rs-biz">${esc(stop.business_name)}</div>` : ""}
+              <div class="mg-rs-addr">${esc(line(stop))}</div>
+              <div class="mg-rs-meta">${[stop.contact_name ? "Recipient: " + esc(stop.contact_name) : "", stop.deliver_by ? "By " + esc(byTime(stop.deliver_by)) : "", stop.dispatch_resolved_at ? "Resolved by dispatch" : "", stop.leg_miles != null ? esc(mi(stop.leg_miles)) + " leg" : "", stop.status === "completed" && stop.recipient_name ? "Signed: " + esc(stop.recipient_name) : "", stop.completed_at ? esc(timeOf(stop.completed_at)) : stop.arrived_at ? "Arrived " + esc(timeOf(stop.arrived_at)) : ""].filter(Boolean).join(" · ")}</div>
+              ${stop.instructions ? `<div class="mg-rs-meta">${esc(stop.instructions)}</div>` : ""}
+            </div>
+            ${readOnly ? `<span class="mg-rs-chip">${esc(STATUS_LABELS[stop.status] || stop.status)}</span>` : `
+              <select class="mg-rs-status" data-stop-id="${esc(stop.id)}" aria-label="Drop ${stop.sequence} progress">
+                ${Object.entries(STATUS_LABELS).map(([key, label]) => `<option value="${key}" ${key === stop.status ? "selected" : ""}>${label}</option>`).join("")}
+              </select>`}
+          </li>`).join("")}
+      </ol>
+      ${!readOnly && !data.locked_reason ? '<div class="mg-rs-actions"><button type="button" class="mg-rs-link" data-rs="edit">Edit route</button><button type="button" class="mg-rs-link mg-rs-muted" data-rs="clear">Back to single stop</button></div>' : ""}
+      ${!readOnly && data.locked_reason ? `<div class="mg-rs-note">${esc(data.locked_reason)}</div>` : ""}`;
+  }
+
+  function dropRow(drop, index, count) {
+    return `
+      <div class="mg-rs-edit-row" data-index="${index}">
+        <div class="mg-rs-edit-top"><strong>Drop ${index + 1}</strong>
+          <span>
+            <button type="button" data-move="-1" ${index === 0 ? "disabled" : ""} aria-label="Move up">↑</button>
+            <button type="button" data-move="1" ${index === count - 1 ? "disabled" : ""} aria-label="Move down">↓</button>
+            <button type="button" data-remove ${count === 1 ? "disabled" : ""} aria-label="Remove drop">✕</button>
+          </span>
+        </div>
+        <input data-f="address" placeholder="Street address *" value="${esc(drop.address)}" maxlength="300">
+        <div class="mg-rs-grid3">
+          <input data-f="suite_floor" placeholder="Suite" value="${esc(drop.suite_floor)}" maxlength="120">
+          <input data-f="city" placeholder="City" value="${esc(drop.city)}" maxlength="120">
+          <input data-f="zip" placeholder="ZIP" value="${esc(drop.zip)}" maxlength="10" inputmode="numeric">
+        </div>
+        <div class="mg-rs-grid3">
+          <input data-f="business_name" placeholder="Business" value="${esc(drop.business_name)}" maxlength="160">
+          <input data-f="contact_name" placeholder="Recipient" value="${esc(drop.contact_name)}" maxlength="160">
+          <input data-f="contact_phone" placeholder="Phone" value="${esc(drop.contact_phone)}" maxlength="40" inputmode="tel">
+        </div>
+        <input data-f="instructions" placeholder="Drop instructions" value="${esc(drop.instructions)}" maxlength="1000">
+        <div class="mg-rs-grid3">
+          <input data-f="deliver_by" type="time" step="900" aria-label="Deliver by" value="${esc(String(drop.deliver_by || "").slice(0, 5))}">
+          <input data-f="state" placeholder="State" aria-label="State" value="${esc(drop.state || "CO")}" maxlength="2">
+          <input data-f="leg_miles" placeholder="Leg mi" aria-label="Leg miles" value="${esc(drop.leg_miles ?? "")}" inputmode="decimal">
+        </div>
+      </div>`;
+  }
+
+  function readDrops(host) {
+    return Array.from(host.querySelectorAll(".mg-rs-edit-row")).map(row => {
+      const drop = {};
+      row.querySelectorAll("[data-f]").forEach(input => { drop[input.dataset.f] = input.value.trim(); });
+      drop.leg_miles = drop.leg_miles === "" ? null : Number(drop.leg_miles);
+      return drop;
+    });
+  }
+
+  function renderEditor(host, delivery, drops) {
+    setLegacyHidden(host.closest(".ios-route-card"), true);
+    const total = drops.reduce((sum, d) => sum + (Number.isFinite(d.leg_miles) ? d.leg_miles : NaN), 0);
+    host.hidden = false;
+    host.innerHTML = `
+      <div class="mg-rs-head"><span>Ordered drops from pickup</span><span>${Number.isFinite(total) ? esc(mi(total)) + " total" : "miles pending"}</span></div>
+      ${drops.map((drop, index) => dropRow(drop, index, drops.length)).join("")}
+      <div class="mg-rs-actions">
+        <button type="button" class="mg-rs-link" data-rs="add" ${drops.length >= MAX_DROPS ? "disabled" : ""}>+ Add drop</button>
+        <button type="button" class="mg-rs-link" data-rs="miles">Calculate miles</button>
+      </div>
+      <div class="mg-rs-note">Pickup stays as shown above. Leg miles are driving miles from the previous stop; the route total replaces the job's estimated miles. Price is not changed automatically.</div>
+      <div class="mg-rs-actions">
+        <button type="button" class="action-btn" data-rs="save">Save route</button>
+        <button type="button" class="action-btn secondary" data-rs="cancel">Cancel</button>
+      </div>`;
+    host._drops = drops;
+  }
+
+  async function geocode(text, key, signal) {
+    const params = new URLSearchParams({ text, format: "json", limit: "1", lang: "en", filter: GEO_FILTER, apiKey: key });
+    const response = await fetch("https://api.geoapify.com/v1/geocode/search?" + params, { signal });
+    if (!response.ok) throw new Error("Address lookup unavailable. Enter leg miles manually.");
+    const first = (await response.json()).results?.[0];
+    if (!first || !Number.isFinite(first.lat) || !Number.isFinite(first.lon)) throw new Error("Could not locate: " + text);
+    return first;
+  }
+
+  async function calculateMiles(host, delivery) {
+    const key = bridge().geoapifyKey();
+    if (!key) throw new Error("Mileage service unavailable. Enter leg miles manually.");
+    const drops = readDrops(host);
+    if (drops.some(d => !d.address)) throw new Error("Every drop needs an address.");
+    const pickupText = [delivery.pickup_address, delivery.pickup_city, "CO", delivery.pickup_zip].filter(Boolean).join(", ");
+    const texts = [pickupText].concat(drops.map(d => [d.address, d.city, d.state || "CO", d.zip].filter(Boolean).join(", ")));
+    const points = await Promise.all(texts.map(text => geocode(text, key)));
+    const params = new URLSearchParams({ waypoints: points.map(p => p.lat + "," + p.lon).join("|"), mode: "drive", units: "metric", format: "json", apiKey: key });
+    const response = await fetch("https://api.geoapify.com/v1/routing?" + params);
+    if (!response.ok) throw new Error("Routing unavailable. Enter leg miles manually.");
+    const legs = (await response.json()).results?.[0]?.legs || [];
+    if (legs.length !== drops.length) throw new Error("Routing returned an incomplete route. Enter leg miles manually.");
+    drops.forEach((drop, index) => { drop.leg_miles = Math.round((Number(legs[index].distance) / 1609.344) * 10) / 10; });
+    renderEditor(host, delivery, drops);
+    toast("Route miles calculated. Review before saving.", "success");
+  }
+
+  async function load(host) {
+    const id = host.dataset.mgRouteStops;
+    const delivery = bridge()?.getDelivery(id);
+    if (!delivery) return;
+    try {
+      const data = await api("GET", null, id);
+      host._data = data;
+      renderView(host, delivery, data);
+    } catch (error) {
+      host._data = null;
+      if (error.code === "migration_required") {
+        const readOnly = host.dataset.readonly === "1" || jobClosed(delivery);
+        host.hidden = readOnly;
+        host.innerHTML = readOnly ? "" : '<button type="button" class="mg-rs-link" disabled title="Apply the delivery_stops migration to enable">+ Add drops (multi-stop)</button><div class="mg-rs-note">Multi-stop routes turn on after the database update is applied.</div>';
+        return;
+      }
+      host.hidden = false;
+      host.innerHTML = `<div class="mg-rs-note">Route stops unavailable: ${esc(error.message)}</div>`;
+    }
+  }
+
+  async function onClick(event) {
+    const host = event.target.closest("[data-mg-route-stops]");
+    if (!host) return;
+    const id = host.dataset.mgRouteStops;
+    const delivery = bridge()?.getDelivery(id);
+    if (!delivery) return;
+    const button = event.target.closest("button");
+    if (!button || button.disabled) return;
+    const action = button.dataset.rs;
+    const row = button.closest(".mg-rs-edit-row");
+
+    try {
+      if (row && (button.hasAttribute("data-move") || button.hasAttribute("data-remove"))) {
+        const drops = readDrops(host);
+        const index = Number(row.dataset.index);
+        if (button.hasAttribute("data-remove")) drops.splice(index, 1);
+        else {
+          const target = index + Number(button.dataset.move);
+          [drops[index], drops[target]] = [drops[target], drops[index]];
+          // Reordering invalidates leg distances.
+          drops.forEach(drop => { drop.leg_miles = null; });
+        }
+        renderEditor(host, delivery, drops);
+        return;
+      }
+      if (action === "edit") {
+        const existing = (host._data?.stops || []).filter(stop => stop.stop_type === "drop");
+        const drops = existing.length ? existing.map(stop => ({ ...stop })) : [
+          { address: delivery.delivery_address || "", suite_floor: delivery.delivery_suite_floor || "", city: delivery.delivery_city || "", zip: delivery.delivery_zip || "", business_name: delivery.delivery_business_name || "", contact_name: delivery.delivery_contact_name || delivery.delivery_recipient_name || "", contact_phone: delivery.delivery_contact_phone || "", instructions: delivery.delivery_instructions || "", leg_miles: Number(delivery.estimated_miles) > 0 ? Number(delivery.estimated_miles) : null },
+          { address: "", leg_miles: null }
+        ];
+        renderEditor(host, delivery, drops);
+        return;
+      }
+      if (action === "add") {
+        const drops = readDrops(host);
+        drops.push({ address: "", leg_miles: null });
+        renderEditor(host, delivery, drops);
+        host.querySelector(".mg-rs-edit-row:last-of-type [data-f=address]")?.focus();
+        return;
+      }
+      if (action === "cancel") { await load(host); return; }
+      if (action === "miles") {
+        button.disabled = true; button.textContent = "Calculating…";
+        try { await calculateMiles(host, delivery); } finally { button.disabled = false; button.textContent = "Calculate miles"; }
+        return;
+      }
+      if (action === "save") {
+        const drops = readDrops(host);
+        if (drops.some(d => !d.address)) throw new Error("Every drop needs an address.");
+        if (drops.some(d => d.leg_miles !== null && !(Number.isFinite(d.leg_miles) && d.leg_miles >= 0))) throw new Error("Leg miles must be a positive number.");
+        if (drops.some(d => d.leg_miles === null) && !window.confirm("Some leg miles are empty, so the total route mileage will not be updated. Save anyway?")) return;
+        button.disabled = true; button.textContent = "Saving…";
+        const data = await api("POST", { action: "save", quote_id: id, drops }, id);
+        toast("Route saved: " + data.drop_count + " drop" + (data.drop_count === 1 ? "" : "s") + (data.total_route_miles != null ? ", " + mi(data.total_route_miles) + " total." : "."), "success");
+        (data.warnings || []).forEach(message => toast(message, "info"));
+        await bridge().refresh(id);
+        return;
+      }
+      if (action === "clear") {
+        if (!window.confirm("Remove the extra drops and return this job to a single delivery (drop 1)?")) return;
+        await api("POST", { action: "clear", quote_id: id }, id);
+        toast("Returned to a single-stop delivery.", "success");
+        await bridge().refresh(id);
+      }
+    } catch (error) {
+      toast(error.message || "Unable to update the route.", "error");
+      if (action === "save") { button.disabled = false; button.textContent = "Save route"; }
+    }
+  }
+
+  async function onChange(event) {
+    const select = event.target.closest(".mg-rs-status");
+    if (!select) return;
+    const host = select.closest("[data-mg-route-stops]");
+    const id = host.dataset.mgRouteStops;
+    const status = select.value;
+    const previous = (host._data?.stops || []).find(stop => stop.id === select.dataset.stopId)?.status || "pending";
+    let recipient = "";
+    let note = "";
+    let resolve = false;
+    if (status === "completed") {
+      recipient = (window.prompt("Name of the person who received this drop (required):", "") || "").trim();
+      if (!recipient) { select.value = previous; toast("A recipient name is required to mark a drop delivered.", "error"); return; }
+    }
+    if (status === "skipped" || status === "failed") {
+      note = (window.prompt(status === "skipped" ? "Why is this drop skipped? (required)" : "What happened at this drop?", "") || "").trim();
+      if (status === "skipped" && !note) { select.value = previous; toast("A note is required to skip a drop.", "error"); return; }
+      if (status === "failed" && note) resolve = window.confirm("Mark this failed drop as resolved by dispatch so the job can be closed?");
+    }
+    select.disabled = true;
+    try {
+      const data = await api("POST", { action: "progress", quote_id: id, stop_id: select.dataset.stopId, status, recipient_name: recipient, note, resolve }, id);
+      host._data = data;
+      renderView(host, bridge().getDelivery(id), data);
+      toast("Drop progress updated.", "success");
+    } catch (error) {
+      select.value = previous;
+      select.disabled = false;
+      toast(error.message || "Unable to update stop progress.", "error");
+    }
+  }
+
+  function scan(root) {
+    root.querySelectorAll?.("[data-mg-route-stops]:not([data-rs-ready])").forEach(host => {
+      host.setAttribute("data-rs-ready", "1");
+      load(host);
+    });
+  }
+
+  function start() {
+    const body = document.getElementById("deliveryDetailsBody") || document.body;
+    body.addEventListener("click", onClick);
+    body.addEventListener("change", onChange);
+    new MutationObserver(() => scan(body)).observe(body, { childList: true, subtree: true });
+    scan(body);
+  }
+
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start);
+  else start();
+})();

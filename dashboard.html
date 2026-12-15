@@ -1294,6 +1294,7 @@
 
   </style>
   <link rel="stylesheet" href="/assets/css/mobile-job-wizard.css?v=20261120-desktop-form-v2" />
+  <link rel="stylesheet" href="/assets/css/create-job-stops.css?v=20261215-multistop-v1" />
   <link rel="stylesheet" href="/assets/css/vice-city-theme.css?v=20261121-dashboard-exact-v4">
   <style id="mg-main-dashboard-sunset-design">
     /* Dashboard-only presentation layer. Other dispatch pages keep their existing styles. */
@@ -3049,7 +3050,10 @@
         additionalPieces ? `${additionalPieces} extra piece${additionalPieces === 1 ? "" : "s"}: ${money(extraPieceFee)}` : "",
         heavyWeightFee ? `over 75 lbs: ${money(heavyWeightFee)}` : ""
       ].filter(Boolean).join(" · ");
-      setPricingStatus(`${miles.toFixed(1)} route miles · 14% introductory discount applied${packageFeeSummary ? " · " + packageFeeSummary : ""} · dispatch approval required${options.automatic && (desktopManualPrice || desktopManualPay) ? " · manual amounts preserved" : ""}`);
+      const routeDrops = (window.mgCreateJobStops?.count?.() || 0) + 1;
+      const approvedNow = parseCurrencyAmount(form.approved_price.value);
+      const priceDiffers = routeDrops > 1 && Number.isFinite(approvedNow) && Math.abs(approvedNow - recommended) >= 0.01;
+      setPricingStatus(`${miles.toFixed(1)} route miles${routeDrops > 1 ? ` · ${routeDrops}-drop route (${extraStops} additional stop${extraStops === 1 ? "" : "s"} × $12)` : ""} · 14% introductory discount applied${packageFeeSummary ? " · " + packageFeeSummary : ""} · dispatch approval required${options.automatic && (desktopManualPrice || desktopManualPay) ? " · manual amounts preserved" : ""}${priceDiffers ? ` · approved price ${money(approvedNow)} differs from recommended ${money(recommended)}, review before creating` : ""}`, priceDiffers ? "error" : "");
       notifyJobPriceUpdated();
     }
 
@@ -3512,9 +3516,12 @@
     }
 
     async function fetchGeoapifyDrivingRoute(pickupCoordinates, deliveryCoordinates, signal) {
+      // Accepts (pickup, delivery, signal) or ([pickup, drop1, ...dropN], signal) for multi-stop routes in order.
+      const points = Array.isArray(pickupCoordinates) ? pickupCoordinates : [pickupCoordinates, deliveryCoordinates];
+      if (Array.isArray(pickupCoordinates)) signal = deliveryCoordinates;
       const endpoint = "https://api.geoapify.com/v1/routing";
       const params = new URLSearchParams({
-        waypoints: `${pickupCoordinates.lat},${pickupCoordinates.lon}|${deliveryCoordinates.lat},${deliveryCoordinates.lon}`,
+        waypoints: points.map(point => `${point.lat},${point.lon}`).join("|"),
         mode: GEOAPIFY_ROUTING_CONFIG.mode,
         units: GEOAPIFY_ROUTING_CONFIG.units,
         format: GEOAPIFY_ROUTING_CONFIG.format,
@@ -3550,8 +3557,13 @@
       const unitsToken = distanceUnits.toLowerCase();
       const miles = ["meters","meter","m"].includes(unitsToken) ? distance / 1609.344 : ["kilometers","kilometer","km"].includes(unitsToken) ? distance / 1.609344 : distance;
       if (unitsToken && !["mile","miles","mi","meters","meter","m","kilometers","kilometer","km"].includes(unitsToken)) throw new Error("Unexpected mileage units. Enter miles manually.");
+      let legMiles = null;
+      if (points.length > 2) {
+        legMiles = window.mgRouteStopsCore.legsToMiles(route.legs, points.length - 1, distanceUnits || "meters");
+      }
       return {
         miles: Math.round(miles * 10) / 10,
+        legMiles,
         distanceUnits,
         timeSeconds: Number.isFinite(timeSeconds) && timeSeconds >= 0 ? timeSeconds : null
       };
@@ -3600,6 +3612,14 @@
       return first;
     }
 
+    function currentCreateRouteKey() {
+      const pickup = typedRouteAddress("pickup"), delivery = typedRouteAddress("delivery");
+      if (!pickup || !delivery) return "";
+      const extraStops = window.mgCreateJobStops?.count?.() ? window.mgCreateJobStops.routeStops() : [];
+      if (extraStops.some(stop => !stop)) return "";
+      return [pickup.signature, delivery.signature].concat(extraStops.map(stop => stop.signature)).join("||");
+    }
+
     function queueTypedMileage() {
       window.clearTimeout(state.mileageRouting.timer);
       if (state.creatingTestJob || state.submitting || !document.body.classList.contains("mobile-create-expanded")) return;
@@ -3615,11 +3635,16 @@
         if (options.explicit) setMileageStatus("Enter both street addresses and their city or ZIP.", "error");
         return;
       }
+      const extraStops = window.mgCreateJobStops?.count?.() ? window.mgCreateJobStops.routeStops() : [];
+      if (extraStops.some(stop => !stop)) {
+        setMileageStatus("Enter every delivery stop's street address and city or ZIP to calculate route miles.", options.explicit ? "error" : "");
+        return;
+      }
       if (!GEOAPIFY_AUTOCOMPLETE_CONFIG.apiKey) {
         setMileageStatus("Mileage service unavailable. Enter miles manually.", "error");
         return;
       }
-      const key = pickup.signature + "||" + delivery.signature;
+      const key = [pickup.signature, delivery.signature].concat(extraStops.map(stop => stop.signature)).join("||");
       if (routeState.completedKey === key && Number(elements.estimatedMiles.value)>0) return;
       if (routeState.pendingKey === key && routeState.pending) return routeState.pending;
       clearMileageRoutingController();
@@ -3629,23 +3654,30 @@
       routeState.pendingKey = key;
       setMileageStatus("Calculating mileage...");
       const isCurrent = ()=>token === routeState.requestToken && !controller.signal.aborted &&
-        typedRouteAddress("pickup")?.signature === pickup.signature &&
-        typedRouteAddress("delivery")?.signature === delivery.signature && !routeState.userOverridden;
+        currentCreateRouteKey() === key && !routeState.userOverridden;
       const work = (async ()=>{
         try {
+          const stopCache = routeState.stopCoordinates || (routeState.stopCoordinates = new Map());
           const coords = await Promise.all([pickup,delivery].map(address=>
-            getMileageCoordinatesByKey(address.key) || resolveTypedRouteAddress(address,controller.signal)));
+            getMileageCoordinatesByKey(address.key) || resolveTypedRouteAddress(address,controller.signal))
+            .concat(extraStops.map(stop => stopCache.get(stop.signature) || resolveTypedRouteAddress(stop,controller.signal))));
           if (!isCurrent()) return;
           setMileageCoordinatesByKey("pickup",coords[0]);
           setMileageCoordinatesByKey("delivery",coords[1]);
-          const route = await fetchGeoapifyDrivingRoute(coords[0],coords[1],controller.signal);
+          extraStops.forEach((stop, index) => stopCache.set(stop.signature, coords[index + 2]));
+          // Multi-stop: one routing request through pickup and every drop in the listed order.
+          const route = extraStops.length
+            ? await fetchGeoapifyDrivingRoute(coords, controller.signal)
+            : await fetchGeoapifyDrivingRoute(coords[0],coords[1],controller.signal);
           if (!isCurrent()) return;
           if (!(route.miles > 0)) throw new Error("No positive driving distance found. Verify the addresses or enter miles.");
+          if (extraStops.length) window.mgCreateJobStops?.setLegMiles(key, route.legMiles);
+          else window.mgCreateJobStops?.clearLegMiles?.();
           routeState.lastCalculatedMiles = route.miles;
           routeState.lastCalculatedTimeSeconds = route.timeSeconds;
           routeState.completedKey = key;
           applyAutoMileageValue(route.miles);
-          setMileageStatus("");
+          setMileageStatus(extraStops.length ? `${extraStops.length + 1} deliveries · ${route.miles.toFixed(1)} route miles from pickup through every drop in order` : "");
         } catch (error) {
           if (isCurrent() && error?.name !== "AbortError") setMileageStatus(error.message || "Unable to calculate mileage. Enter miles manually.", "error");
         } finally {
@@ -5212,6 +5244,32 @@
       payload.request_source = "dispatch";
     }
 
+    async function createMultiStopJob(payload, drops) {
+      const sessionResult = await client.auth.getSession();
+      const accessToken = sessionResult?.data?.session?.access_token;
+      if (!accessToken) throw new Error("Please sign in again to create a multi-stop job.");
+      let response;
+      try {
+        response = await fetch("/api/delivery-stops", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", Authorization: "Bearer " + accessToken },
+          body: JSON.stringify({ action: "create_job", request_key: window.mgCreateJobStops.requestKey(), quote: payload, drops })
+        });
+      } catch (_networkError) {
+        throw new Error("Connection lost while creating the job. Press Create Job again: the same submission is reused, so it cannot create a duplicate job.");
+      }
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok || data.ok === false) {
+        if (data.code === "migration_required") {
+          throw new Error("Multi-stop jobs need the delivery stops database update before they can be saved. Nothing was created and your stops are still in the form. Remove the added stops to create a single-stop job now.");
+        }
+        throw new Error((data.error || "Unable to create the multi-stop job.") + (response.status >= 500 ? " Press Create Job again to retry safely." : ""));
+      }
+      if (!data.job?.id) throw new Error("The job could not be confirmed. Refresh the dashboard before trying again.");
+      if (data.replayed) console.info("Multi-stop job already created for this submission; reusing", data.job.job_number);
+      return data.job;
+    }
+
     async function createJob(event) {
       event.preventDefault();
 
@@ -5256,17 +5314,25 @@
         });
         console.log("CREATE JOB PAYLOAD", payload);
 
-        const insertResult = await client
-          .from("quotes")
-          .insert(payload)
-          .select("*")
-          .maybeSingle();
+        let savedJob = null;
+        if (!isTestJob && window.mgCreateJobStops?.count?.() > 0) {
+          // Multi-stop: the job and every ordered stop are created in one database transaction.
+          if (!window.mgCreateJobStops.validate({ focus: true })) throw new Error("Complete every delivery stop before creating the job.");
+          const drops = window.mgCreateJobStops.buildDrops(state.mileageRouting.userOverridden ? "" : currentCreateRouteKey());
+          savedJob = await createMultiStopJob(payload, drops);
+        } else {
+          const insertResult = await client
+            .from("quotes")
+            .insert(payload)
+            .select("*")
+            .maybeSingle();
 
-        if (insertResult.error) {
-          throw insertResult.error;
+          if (insertResult.error) {
+            throw insertResult.error;
+          }
+
+          savedJob = insertResult.data || null;
         }
-
-        const savedJob = insertResult.data || null;
 
         let approvedBiweeklyAccount = false;
         if (savedJob?.customer_account_id) {
@@ -5542,6 +5608,41 @@
     populateRequestedJobTimes();
     syncRequestedJobWindow();
 
+    // Multi-stop Create Job: keep route miles and the recommended price in step with the ordered stops.
+    let autoExtraStops = 0;
+    function syncExtraStopPricing() {
+      const input = document.getElementById("pricingExtraStops");
+      const count = window.mgCreateJobStops?.count?.() || 0;
+      if (input) {
+        const current = Math.max(0, Number(input.value) || 0);
+        if (current === autoExtraStops || current < count) input.value = String(count);
+      }
+      autoExtraStops = count;
+    }
+    elements.createJobForm.addEventListener("mg-route-stops-changed", () => {
+      const routeState = state.mileageRouting;
+      syncExtraStopPricing();
+      if (state.creatingTestJob || state.submitting) return;
+      if (routeState.userOverridden) {
+        setMileageStatus("Delivery stops changed. Manual miles were kept; clear Miles to recalculate the full route.", "error");
+        updateDesktopAutomaticPricing();
+        return;
+      }
+      routeState.completedKey = "";
+      ++routeState.requestToken;
+      clearMileageRoutingController();
+      routeState.pending = null;
+      routeState.pendingKey = "";
+      if (elements.estimatedMiles && elements.estimatedMiles.value !== "") {
+        routeState.applyingAutoValue = true;
+        elements.estimatedMiles.value = "";
+        routeState.applyingAutoValue = false;
+      }
+      setMileageStatus("");
+      if (desktopAutoPricingActive()) clearDesktopGeneratedPricing();
+      queueTypedMileage();
+    });
+
     const automaticPricingFields = new Set(["vehicle_type","preferred_pickup_time","preferred_delivery_time","piece_count","package_weight","estimated_miles","service_level","return_required","pricingExtraStops","pricingWaitBlocks","pricingSpecialHandling","pricingTolls","pricingAfterHours","pricingWeekend","pickup_address","delivery_address","pickup_city","pickup_zip","delivery_city","delivery_zip"]);
     function handleDesktopPriceInput(event) {
       if (!desktopAutoPricingActive() || !event.isTrusted) return;
@@ -5657,6 +5758,8 @@
     })();
   </script>
   <script src="/assets/js/dashboard-single-job-wizard.js?v=20261212-mobile-two-step-v1"></script>
+  <script src="/assets/js/route-stops-core.js?v=20261215-multistop-v1"></script>
+  <script src="/assets/js/create-job-stops.js?v=20261215-multistop-v1"></script>
   <script src="/assets/js/dashboard-pickup-map.js?v=20261212-mobile-graphite-v1"></script>
   <script>
     (() => {

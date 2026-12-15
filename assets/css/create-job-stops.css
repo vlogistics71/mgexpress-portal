@@ -1,0 +1,38 @@
+/* Create Job: additional delivery stops (Step 1 · Customer & Route). Midnight Graphite, outline-only. */
+#createJobForm .mg-cj-stops{display:grid;gap:8px;margin-top:10px;min-width:0}
+#createJobForm .mg-cj-stop-list{display:grid;gap:8px;min-width:0}
+#createJobForm .mg-cj-stop-list:empty{display:none}
+#createJobForm .mg-cj-stop{border:1px solid #345b7b;border-radius:10px;background:transparent;min-width:0;overflow:hidden}
+#createJobForm .mg-cj-stop-head{display:flex;align-items:center;gap:6px;padding:6px 6px 6px 8px;border-bottom:1px solid #293c50}
+#createJobForm .mg-cj-stop.mg-cj-collapsed .mg-cj-stop-head{border-bottom:0}
+#createJobForm .mg-cj-stop-toggle{flex:1 1 auto;min-width:0;display:flex;align-items:center;gap:8px;background:transparent!important;border:0!important;box-shadow:none!important;color:#f5faff;padding:2px 0!important;min-height:32px;text-align:left;cursor:pointer;font:inherit}
+#createJobForm .mg-cj-stop-num{flex:0 0 22px;width:22px;height:22px;border-radius:50%;display:grid;place-items:center;font-size:11px;font-weight:900;color:#38bdf8;border:1px solid #38bdf8;background:transparent}
+#createJobForm .mg-cj-stop-text{display:grid;min-width:0;gap:1px}
+#createJobForm .mg-cj-stop-title{font-size:13px;font-weight:800;color:#dcebff;line-height:1.25}
+#createJobForm .mg-cj-stop-summary{font-size:11px;line-height:1.3;color:#b8c7d8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#createJobForm .mg-cj-stop-summary:empty{display:none}
+#createJobForm .mg-cj-stop-chev{margin-left:auto;color:#8cbad4;font-size:14px;transition:transform .15s ease}
+#createJobForm .mg-cj-stop.mg-cj-collapsed .mg-cj-stop-chev{transform:rotate(-90deg)}
+#createJobForm .mg-cj-stop-tools{display:flex;gap:4px;flex:0 0 auto}
+#createJobForm .mg-cj-stop-tools button{min-width:30px!important;width:30px;height:30px;min-height:30px!important;padding:0!important;border-radius:7px!important;border:1px solid #345b7b!important;background:transparent!important;color:#dcebff!important;font-size:13px!important;line-height:1!important;box-shadow:none!important;cursor:pointer}
+#createJobForm .mg-cj-stop-tools button[data-remove]{color:#ff9ba9!important;border-color:#5a2b35!important}
+#createJobForm .mg-cj-stop-tools button:disabled{opacity:.35;cursor:not-allowed}
+#createJobForm .mg-cj-stop-body{padding:8px;min-width:0}
+#createJobForm .mg-cj-stop-body[hidden]{display:none!important}
+#createJobForm .mg-cj-add-stop{justify-self:start;display:inline-flex;align-items:center;gap:6px;min-height:34px!important;height:auto!important;padding:6px 14px!important;border-radius:8px!important;border:1px solid #38bdf8!important;background:transparent!important;box-shadow:none!important;color:#38bdf8!important;font-size:13px!important;font-weight:800!important;letter-spacing:.01em;cursor:pointer;width:auto!important}
+#createJobForm .mg-cj-add-stop:hover:not(:disabled),#createJobForm .mg-cj-add-stop:focus-visible{background:rgba(56,189,248,.08)!important;outline:none}
+#createJobForm .mg-cj-add-stop:disabled{opacity:.5;cursor:not-allowed}
+#createJobForm .mg-cj-stops-msg{font-size:12px;line-height:1.35;color:#b8c7d8;min-height:0}
+#createJobForm .mg-cj-stops-msg:empty{display:none}
+#createJobForm .mg-cj-stops-msg.error{color:#ff9ba9}
+#createJobForm .mg-cj-stops-msg.info{color:#8cbad4}
+/* Desktop workstation: keep stop cards compact in the Delivery column. */
+html body.mg-main-dashboard.mg-desktop-workstation #createJobSection #createJobForm.mg-desktop-single-job .mg-cj-stop-body.form-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+/* Mobile: full-width, thumb-sized controls, single column fields except paired short ones. */
+@media (max-width:720px){
+  #createJobForm .mg-cj-add-stop{justify-self:stretch;justify-content:center;width:100%!important;min-height:40px!important}
+  #createJobForm .mg-cj-stop-tools button{width:34px;height:34px;min-height:34px!important;min-width:34px!important}
+  #createJobForm .mg-cj-stop-body.form-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:8px!important}
+  #createJobForm .mg-cj-stop-body .field.full{grid-column:1/-1}
+  #createJobForm .mg-cj-stop-body .field:has([data-f="contact_name"]),#createJobForm .mg-cj-stop-body .field:has([data-f="contact_phone"]),#createJobForm .mg-cj-stop-body .field:has([data-f="deliver_by"]){grid-column:1/-1}
+}

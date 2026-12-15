@@ -1,6 +1,6 @@
+const { resolveCheckoutSession } = require("./_checkout-sessions");
+const { paymentEnvironment } = require("./_payment-environment");
 const {
-  createStripeCheckoutSession,
-  getSiteUrl,
   loadQuoteById,
   parseAmountToCents,
   requireDispatchAccess,
@@ -48,15 +48,15 @@ exports.handler = async function handler(event) {
     if (["cancelled", "canceled", "completed", "delivered"].includes(jobStatus)) {
       return toJsonResponse(409, { error: "Cancelled or completed jobs cannot receive a new checkout link." });
     }
-    if (paymentState === "paid" || jobStatus === "ready_to_dispatch") {
-      return toJsonResponse(409, { error: "This job is already marked paid." });
+    if (["paid", "refunded", "partially_refunded", "account_billing", "test", "test_job"].includes(paymentState) || ["ready_to_dispatch", "ready"].includes(jobStatus) || String(quote.customer_name || "").startsWith("TEST JOB")) {
+      return toJsonResponse(409, { error: "This job is already paid, billed to account, or ready for dispatch." });
     }
 
-    const session = await createStripeCheckoutSession({
-      quote,
-      amountCents,
-      siteUrl: getSiteUrl()
-    });
+    // Reuses the job's open Stripe session for this amount instead of creating a
+    // second payable link; stale links for other amounts are expired first.
+    const env = paymentEnvironment(event);
+    const resolved = await resolveCheckoutSession({ quote, amountCents, dryRun: env.stripeDryRun });
+    const session = resolved.session || { id: "", url: "" };
 
     const amountLabel = new Intl.NumberFormat("en-US", {
       style: "currency",
@@ -74,7 +74,9 @@ exports.handler = async function handler(event) {
       payment_status: quote.payment_status || "waiting_payment",
       job_status: quote.status || "waiting_payment",
       checkout_session_id: session.id,
-      checkout_url: session.url
+      checkout_url: session.url,
+      reused: Boolean(resolved.reused),
+      dry_run: Boolean(resolved.dry_run)
     });
   } catch (error) {
     console.error("create-checkout failed", error);

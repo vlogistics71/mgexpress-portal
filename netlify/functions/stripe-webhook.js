@@ -10,6 +10,7 @@ const {
 } = require("./_shared");
 
 const { paymentDecision } = require("./_payment-verification");
+const { expireOtherOpenSessions } = require("./_checkout-sessions");
 
 function parseEvent(rawBody) {
   try {
@@ -132,6 +133,13 @@ exports.handler = async function handler(event) {
       }
       console.warn("Stripe payment order changed before confirmation", { quote_id: quote.id, event_id: stripeEvent.id });
       return toJsonResponse(409, { error: "Order changed during payment verification; retry required." });
+    }
+
+    try {
+      // Close any other still-open link for this job so it cannot be paid twice.
+      await expireOtherOpenSessions(quote.id, session.id);
+    } catch (error) {
+      console.error("Payment recorded but other checkout links could not be expired", { quote_id: quote.id, message: error?.message });
     }
 
     let confirmations = [];
