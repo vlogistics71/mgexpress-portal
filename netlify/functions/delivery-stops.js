@@ -278,6 +278,58 @@ async function createJob(body, userId) {
   return { replayed: Boolean(data.replayed), job: data.quote, ...summarize(data.quote, stops) };
 }
 
+
+const EDIT_FIELDS = new Set("customer_name customer_email customer_phone company company_name pickup_address pickup_business_name pickup_suite_floor pickup_zip pickup_city pickup_state pickup_contact_name pickup_contact_phone pickup_instructions delivery_address delivery_business_name delivery_suite_floor delivery_zip delivery_city delivery_state delivery_recipient_name delivery_contact_name delivery_contact_phone delivery_instructions job_category vehicle_type delivery_speed delivery_type service_level package_type package_weight piece_count weight special_instructions return_required return_location_type return_timing return_address return_suite_floor return_zip approved_price estimated_miles quoted_route_miles preferred_pickup_time preferred_delivery_time".split(" "));
+function editRevision(quote, stops) {
+  return crypto.createHash("sha256").update(stableStringify({quote,stops})).digest("hex");
+}
+function editLocked(quote,stops){
+  return routeIsLocked(quote,stops) || (quote.picked_up_at || ["in_transit","picked_up"].includes(String(quote.status||"").toLowerCase()) ? "The driver already picked up this job." : "");
+}
+async function editContext(quoteId,user){
+  const quote=await loadQuoteById(quoteId,"*");
+  if(!quote)throw httpError(404,"Job not found.");
+  const stops=await loadStops(quoteId);
+  return {quote,stops,locked_reason:editLocked(quote,stops),revision:editRevision(quote,stops)};
+}
+async function editJobRoute(quoteId,body,user){
+  const context=await editContext(quoteId,user),{quote,stops}=context;
+  if(context.locked_reason)throw httpError(409,context.locked_reason);
+  if(body.revision!==context.revision)throw httpError(409,"This job changed since you opened it. Close Edit Job and reopen it before saving.");
+  const patch=body.patch;
+  if(!patch||typeof patch!=="object"||Array.isArray(patch)||Object.keys(patch).some(k=>!EDIT_FIELDS.has(k)||!Object.hasOwn(quote,k)))throw httpError(400,"Unsupported edit fields.");
+  const pickup={...normalizeDropList([body.pickup],{requireCityOrZip:true})[0],stop_type:"pickup",sequence:0,leg_miles:null,deliver_by:null};
+  for(const [key,field] of Object.entries({address:"pickup_address",city:"pickup_city",state:"pickup_state",zip:"pickup_zip",suite_floor:"pickup_suite_floor",business_name:"pickup_business_name",contact_name:"pickup_contact_name",contact_phone:"pickup_contact_phone",instructions:"pickup_instructions"}))if(Object.hasOwn(quote,field))patch[field]=pickup[key];
+  const drops=normalizeDropList(body.drops,{requireCityOrZip:true});
+  if(!pickup.city||!pickup.zip||!/^[A-Z]{2}$/.test(pickup.state))throw httpError(400,"Pickup city, state and ZIP are required.");
+  if(!text(patch.customer_name??quote.customer_name,200))throw httpError(400,"Customer name is required.");
+  if("approved_price" in patch && patch.approved_price!==null && (!Number.isFinite(Number(patch.approved_price))||Number(patch.approved_price)<0))throw httpError(400,"Invalid approved price.");
+  if(["paid","refunded","partially_refunded"].includes(String(quote.payment_status||"").toLowerCase())&&"approved_price" in patch&&Number(patch.approved_price)!==Number(quote.approved_price))throw httpError(409,"A paid or refunded job's approved price cannot be changed here.");
+  const first=drops[0];
+  const map={delivery_address:first.address,delivery_suite_floor:first.suite_floor,delivery_city:first.city,delivery_state:first.state,delivery_zip:first.zip,delivery_business_name:first.business_name,delivery_recipient_name:first.contact_name,delivery_contact_name:first.contact_name,delivery_contact_phone:first.contact_phone,delivery_instructions:first.instructions,preferred_delivery_time:first.deliver_by};
+  for(const [k,v] of Object.entries(map))if(Object.hasOwn(quote,k))patch[k]=v;
+  // Keep legacy notes in sync with the ordered route and never overwrite price from mileage.
+  const miles=totalMiles(drops);
+  patch.special_instructions=withRouteSummary(patch.special_instructions??quote.special_instructions,drops.length>1?drops:[]);
+  if(drops.length>1||stops.length){
+    if(Object.hasOwn(quote,"estimated_miles")&&miles!==null)patch.estimated_miles=miles;
+    if(Object.hasOwn(quote,"quoted_route_miles")&&miles!==null)patch.quoted_route_miles=miles;
+  }
+  if("quoted_route_miles" in patch && patch.quoted_route_miles!==null && (!Number.isFinite(Number(patch.quoted_route_miles))||Number(patch.quoted_route_miles)<=0))throw httpError(400,"Invalid route miles.");
+  const rows=drops.length>1?[pickup,...drops]:[];
+  try{
+    const result=await supabaseRequest("rpc/dispatch_edit_job_route",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({p_quote_id:quoteId,p_expected_quote:quote,p_expected_stops:stops.map(s=>({id:s.id,status:s.status,updated_at:s.updated_at})),p_patch:patch,p_stops:rows,p_actor:user.id})});
+    const saved=Array.isArray(result)?result[0]:result;
+    if(!saved?.quote?.id)throw httpError(502,"Save could not be confirmed. Reopen the job before retrying.");
+    return saved;
+  }catch(error){
+    if(/JOB_CHANGED/.test(error.message))throw httpError(409,"This job changed. Reopen it before saving.");
+    if(/ROUTE_LOCKED/.test(error.message))throw httpError(409,"Route progress has started. Changes were not saved.");
+    if(/PRICE_LOCKED/.test(error.message))throw httpError(409,"A paid or refunded job's price cannot be changed.");
+    throw error;
+  }
+}
+
 exports.handler = async function handler(event) {
   try {
     if (!["GET", "POST"].includes(event.httpMethod)) return toJsonResponse(405, { error: "Method not allowed" });
@@ -293,6 +345,12 @@ exports.handler = async function handler(event) {
     const quoteId = String((event.httpMethod === "GET" ? event.queryStringParameters?.quote_id : body.quote_id) || "").trim();
     if (!UUID.test(quoteId)) return toJsonResponse(400, { error: "quote_id is required" });
 
+    const editRequest = event.httpMethod === "GET" ? event.queryStringParameters?.edit_context === "1" : body.action === "edit_job";
+    if(editRequest){
+      const profiles=await supabaseRequest("profiles?select=team_disabled_at&id=eq."+encodeURIComponent(user.id)+"&limit=1");
+      if(!profiles?.length||profiles[0].team_disabled_at)throw httpError(403,"Dispatch access required.");
+      return toJsonResponse(200,{ok:true,...(event.httpMethod==="GET"?await editContext(quoteId,user):await editJobRoute(quoteId,body,user))});
+    }
     const quote = await loadQuoteById(quoteId, QUOTE_FIELDS).catch(async error => {
       // Older schemas may lack optional pickup_* detail columns.
       if (error.statusCode === 400) return loadQuoteById(quoteId, "id,job_number,status,payment_status,approved_price,driver_workflow_status,completed_at,pickup_address,pickup_suite_floor,pickup_zip,special_instructions");
