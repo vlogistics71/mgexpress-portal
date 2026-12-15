@@ -38,7 +38,7 @@
   <title>Deliveries | MG Express Dispatch</title>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="assets/js/config.js"></script>
-  <script defer src="assets/js/deliveries-v2.js?v=20261215-reschedule"></script>
+  <script defer src="assets/js/deliveries-v2.js?v=20261215-route-preview"></script>
   <link rel="stylesheet" href="/assets/css/mobile-delivery-details-steps.css?v=20261116-overview2">
   <style>
     * { box-sizing: border-box; }
@@ -3041,5 +3041,9 @@ html body.mg-deliveries-page #mgRescheduleDialog#mgRescheduleDialog form>button{
 html body.mg-deliveries-page #mgRescheduleDialog#mgRescheduleDialog :is(button,input,textarea):focus-visible{outline:2px solid #38bdf8!important;outline-offset:2px!important}
 html body.mg-deliveries-page #mgRescheduleDialog#mgRescheduleDialog [data-offer-error]{color:#ff9ba9!important}
 @media(max-width:480px){html body.mg-deliveries-page #mgRescheduleDialog#mgRescheduleDialog{padding:12px!important}html body.mg-deliveries-page #mgRescheduleDialog#mgRescheduleDialog :is(input,textarea){font-size:16px!important}html body.mg-deliveries-page #mgRescheduleDialog#mgRescheduleDialog .mg-offer-grid{gap:8px}}
-</style><script src="/assets/js/reschedule-dispatch.js?v=20261215-graphite"></script></body>
+</style><script src="/assets/js/reschedule-dispatch.js?v=20261215-graphite"></script>
+<link rel="stylesheet" href="/assets/css/delivery-route-preview.css?v=20261215-route-preview">
+<script defer src="/assets/js/delivery-route-preview-core.js?v=20261215-route-preview"></script>
+<script defer src="/assets/js/delivery-route-preview.js?v=20261215-route-preview"></script>
+</body>
 </html>

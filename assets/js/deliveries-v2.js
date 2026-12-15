@@ -3332,6 +3332,8 @@
   // Narrow bridge used by multi-stop-route.js (no direct access to internal state).
   window.mgDeliveryBridge = Object.freeze({
     getDelivery: id => (state.deliveries || []).find(item => String(item.id) === String(id)) || null,
+    // Read-only: the freshly loaded job shown in Delivery Details (used by delivery-route-preview.js).
+    getDetailsDelivery: id => (state.selectedDelivery && String(state.selectedDelivery.id) === String(id)) ? state.selectedDelivery : null,
     accessToken: () => dispatchAccessToken(),
     refresh: id => refreshDeliveries({ keepSelection: id }),
     toast: (message, type) => showToast(message, type),
