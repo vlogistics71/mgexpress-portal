@@ -47,16 +47,56 @@ function selectEvidenceRows(rows, quoteId) {
   return result;
 }
 
+// Job references are storage paths, never external URLs fetched by the server.
+function driverPhotoPath(value, quote, type) {
+  let path = String(value || "").trim();
+  if (/^https?:\/\//i.test(path)) {
+    try {
+      const u = new URL(path);
+      const base = new URL(process.env.SUPABASE_URL || "https://dczlucwfjayymlwbzzdi.supabase.co");
+      if (u.origin !== base.origin) return "";
+      const marker = "/storage/v1/object/public/delivery-photos/";
+      if (!u.pathname.startsWith(marker)) return "";
+      path = decodeURIComponent(u.pathname.slice(marker.length));
+    } catch (_) { return ""; }
+  }
+  const parts = path.split("/");
+  if (parts.length !== 3 || !quote.assigned_driver_id || parts[0] !== String(quote.assigned_driver_id) || parts[1] !== String(quote.id)) return "";
+  if (!["pickup","delivery"].includes(type) || !new RegExp("^"+type+"-\\d{13}\\.jpg$").test(parts[2])) return "";
+  return path;
+}
+async function loadDriverEvidence(quote, storageFetch) {
+  const evidence = [];
+  for (const stage of ["pickup", "delivery"]) {
+    const reference = quote[stage + "_photo_url"];
+    if (!reference) continue;
+    const path = driverPhotoPath(reference, quote, stage);
+    const at = uploadedAt({created_at:quote[stage+"_photo_uploaded_at"],storage_path:path.split("/").pop().replace(/^(pickup|delivery)-(\d{13})\.jpg$/, "$2-photo.jpg")});
+    const item={type:stage+"_photo", ...at, bytes:null, kind:"", note:""};
+    if (!path) item.note="Photo reference could not be verified for this job.";
+    else {
+      try {
+        const bytes=await storageFetch("delivery-photos",path,10*1024*1024);
+        item.kind=imageKind(bytes);
+        if(item.kind)item.bytes=bytes;
+        else item.note="Photo format could not be embedded.";
+      } catch (_) {item.note="Photo on file but could not be loaded.";}
+    }
+    evidence.push(item);
+  }
+  return evidence;
+}
+
 async function loadEvidence(quote, { supabaseRequest, storageFetch }) {
   let rows = [];
   try {
     rows = await supabaseRequest(`auto_parts_attachments?select=*&job_id=eq.${encodeURIComponent(quote.id)}&attachment_type=in.(pickup_photo,delivery_photo)`);
   } catch (error) {
     console.warn("BOL photo evidence unavailable", error.message);
-    return [];
+    rows = [];
   }
   const selected = selectEvidenceRows(rows, quote.id);
-  const evidence = [];
+  const evidence = await loadDriverEvidence(quote, storageFetch);
   for (const row of selected) {
     const item = { type: row.attachment_type, ...uploadedAt(row), bytes: null, kind: "", note: "" };
     try {
@@ -140,10 +180,11 @@ async function appendEvidencePages(pdfBytes, { quote, stops = [], evidence = [] 
   }
 
   if (evidence.length) {
-    newPage("PROOF PHOTOS");
-    textLine(`Received by: ${quote.pod_recipient_name || quote.delivery_recipient_name || "Not recorded"}`, { bold: true });
+    newPage("PROOF OF DELIVERY");
+    textLine(`Received by: ${quote.pod_recipient_name || "Not recorded"}`, { bold: true });
+    textLine("Completed: " + fmt(quote.completed_at ? new Date(quote.completed_at) : null));
     y -= 4;
-    const slotHeight = 300;
+    const slotHeight = 285;
     for (const item of evidence) {
       if (y - slotHeight < 40) newPage("PROOF PHOTOS (CONTINUED)");
       const label = item.type === "pickup_photo" ? "Pickup photo" : "Delivery photo";
@@ -167,4 +208,4 @@ async function appendEvidencePages(pdfBytes, { quote, stops = [], evidence = [] 
   return Buffer.from(await pdf.save());
 }
 
-module.exports = { appendEvidencePages, imageKind, loadEvidence, makeStorageFetch, selectEvidenceRows, uploadedAt, validJobPath };
+module.exports = { driverPhotoPath, loadDriverEvidence, appendEvidencePages, imageKind, loadEvidence, makeStorageFetch, selectEvidenceRows, uploadedAt, validJobPath };
