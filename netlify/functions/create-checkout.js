@@ -27,6 +27,7 @@ exports.handler = async function handler(event) {
       "id,job_number,customer_name,customer_email,customer_phone,approved_price,customer_charge,payment_status,status"
     );
 
+    if(quote?.status==="awaiting_reschedule")return toJsonResponse(409,{error:"Use Reschedule & Send Offer for this job."});
     if (!quote) {
       return toJsonResponse(404, { error: "Job not found" });
     }
