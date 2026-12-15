@@ -114,6 +114,7 @@ exports.handler = async function handler(event) {
     if (alternatePhone === null) return toJsonResponse(400, { error: "Enter a valid mobile number (10-digit US number or +country code)." });
 
     const quote = await loadQuoteById(quoteId, QUOTE_FIELDS);
+    if(quote?.status==="awaiting_reschedule")return toJsonResponse(409,{error:"Use Reschedule & Send Offer for this job."});
     if (!quote) return toJsonResponse(404, { error: "Job not found" });
 
     const requestedAmount = body.final_amount ?? body.approved_amount ?? body.amount;
