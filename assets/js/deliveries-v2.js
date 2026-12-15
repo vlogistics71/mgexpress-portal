@@ -1810,6 +1810,8 @@
         </div>
       </section>
 
+      ${completeMode ? `<section class="details-card mg-closed-proof"><h4>Proof of delivery photos</h4><div class="details-card-body" data-closed-proof>Loading photos...</div></section>` : ""}
+
       <section class="details-card mg-desktop-documents-card">
         <h4>Documents</h4>
         <div class="details-actions-section">
@@ -1817,6 +1819,12 @@
         </div>
       </section>
     `;
+    const photoHost=elements.deliveryDetailsBody.querySelector("[data-closed-proof]");
+    if(photoHost){
+      dispatchAccessToken().then(token=>window.MGProofPhotos.list(delivery.id,token)).then(photos=>{
+        if(photoHost.isConnected)window.MGProofPhotos.mount(photoHost,photos);
+      }).catch(error=>{if(photoHost.isConnected)photoHost.textContent=error.message||"Unable to load proof photos.";});
+    }
   }
 
 
@@ -2872,12 +2880,13 @@
     const customerEmail=chosen.trim();
     if(!customerEmail)throw new Error("Enter at least one email address.");
     const token=await dispatchAccessToken();
-    if(!await window.MGDocumentReview.review({quoteId:delivery.id,token,recipient:customerEmail,kind:"package"}))return;
+    const review=await window.MGDocumentReview.review({quoteId:delivery.id,token,recipient:customerEmail,kind:"package"});
+    if(!review)return;
 
     const response = await fetch("/api/send-document-package", {
       method: "POST",
       headers: { "Content-Type": "application/json", Authorization: "Bearer " + token },
-      body: JSON.stringify({ quote_id: delivery.id, to_email: customerEmail })
+      body: JSON.stringify({ quote_id: delivery.id, to_email: customerEmail, photo_ids:review.photoIds })
     });
     const data = await response.json().catch(() => ({}));
     if (!response.ok) throw new Error(data.error || "Unable to email the document package.");
