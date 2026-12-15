@@ -38,7 +38,7 @@ async function collectSession(session,{get=stripeGet,load=loadQuoteById}={}){
  charge.currency!=="usd"||charge.amount_captured!==pi.amount_received)fail("Stripe payment and charge do not match.");
  if(pi.metadata?.quote_id&&pi.metadata.quote_id!==qid)fail("Payment intent job mismatch.");
  const rows=[row(quote,piId,charge,"charge")];
- if(charge.amount_refunded>0||charge.refunded||charge.refunds?.data?.length){
+ { // Always check the refund list, including pending or failed refunds.
   // List individual refunds, not a cumulative amount on the charge.
   let cursor;
   for(let page=0;page<10;page++){
