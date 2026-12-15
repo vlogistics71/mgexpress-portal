@@ -12,7 +12,7 @@ const escape=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">"
 const time=t=>{const [h,m]=String(t).split(":").map(Number);return (h%12||12)+":"+String(m).padStart(2,"0")+(h<12?" AM":" PM");};
 const schedule=o=>new Intl.DateTimeFormat("en-US",{dateStyle:"full",timeZone:"UTC"}).format(new Date(o.pickup_date+"T12:00:00Z"))+" | Pickup "+time(o.pickup_time)+" | Deliver by "+time(o.deliver_by)+" (Mountain time)";
 const deadline=o=>new Intl.DateTimeFormat("en-US",{dateStyle:"medium",timeStyle:"short",timeZone:"America/Denver"}).format(new Date(o.expires_at))+" MT";
-const publicOffer=o=>({state:o.state,pickup_date:o.pickup_date,pickup_time:o.pickup_time,deliver_by:o.deliver_by,expires_at:o.expires_at,amount_cents:o.amount_cents,schedule:schedule(o),deadline:deadline(o),message:o.message,can_accept:["pending","accepted"].includes(o.state)&&Date.parse(o.expires_at)>Date.now()+31*60000,can_decline:o.state==="pending"&&Date.parse(o.expires_at)>Date.now()});
+const publicOffer=o=>({state:o.state,pickup_date:o.pickup_date,pickup_time:o.pickup_time,deliver_by:o.deliver_by,expires_at:o.expires_at,amount_cents:o.amount_cents,schedule:schedule(o),deadline:deadline(o),message:o.message,can_accept:["pending","accepted"].includes(o.state)&&Date.parse(o.expires_at)>Date.now()+(o.stripe_session_id?0:31*60000),can_decline:o.state==="pending"&&Date.parse(o.expires_at)>Date.now()});
 async function latest(id){const r=await supabaseRequest("delivery_reschedule_offers?quote_id=eq."+encodeURIComponent(id)+"&order=created_at.desc&limit=1");return r?.[0]||null;}
 async function byId(id){if(!uuid(id))return null;const r=await supabaseRequest("delivery_reschedule_offers?id=eq."+id+"&limit=1");return r?.[0]||null;}
 async function byToken(t){if(!/^[a-f0-9]{64}$/.test(String(t||"")))throw fail("Invalid offer link.",404);const r=await supabaseRequest("delivery_reschedule_offers?token_hash=eq."+hash(t)+"&limit=1");if(!r?.[0])throw fail("Offer not found.",404);return r[0];}
@@ -40,7 +40,8 @@ function validate(b,q){
  const reason=String(b.reason||"").trim(),message=String(b.message||"").trim();
  if(!/^\d{4}-\d{2}-\d{2}$/.test(date)||!/^([01]\d|2[0-3]):[0-5]\d$/.test(pickup)||!/^([01]\d|2[0-3]):[0-5]\d$/.test(deliver)||pickup>=deliver||!Number.isFinite(Date.parse(expires)))throw fail("Enter a valid revised date, pickup time, delivery time and expiration.",400);
  if(!/^\d+(?:\.\d{1,2})?$/.test(amount)||!Number.isSafeInteger(cents)||cents<1||cents>10000000)throw fail("Enter the reviewed final price.",400);
- if(!/^[^\s@<>",;]+@[^\s@<>",;]+\.[^\s@<>",;]+$/.test(email)||email.length>254)throw fail("Enter a valid customer email.",400);
+ if(!/^[^\s@<>"\x27,;]+@[^\s@<>",;]+\.[^\s@<>",;]+$/.test(email)||email.length>254)throw fail("Enter a valid customer email.",400);
+ if(Date.parse(expires)>Date.now()+24*3600000||Date.parse(expires)<Date.now()+35*60000)throw fail("Choose an expiration between 35 minutes and 24 hours from now.",400);
  if(!reason||reason.length>120||!message||message.length>2000)throw fail("Enter a reason and customer message.",400);
  return {pickup_date:date,pickup_time:pickup,deliver_by:deliver,expires_at:new Date(expires).toISOString(),amount_cents:cents,recipient_email:email,reason,message};
 }
@@ -67,11 +68,13 @@ async function createOffer(b,q,user){
 }
 async function acceptOffer(o,approved){
  if(approved!==true)throw fail("Please explicitly approve the revised schedule.",400);
+ if(!["pending","accepted"].includes(o.state)||Date.parse(o.expires_at)<=Date.now())throw fail("Offer is no longer available.");
  if(o.stripe_session_id){
   const old=await stripe("GET","/checkout/sessions/"+encodeURIComponent(o.stripe_session_id));
   if(old.status==="open"&&isStripeCheckoutUrl(old.url)&&old.metadata?.reschedule_offer_id===o.id&&o.state==="accepted"&&Date.parse(o.expires_at)>Date.now())return {checkout_url:old.url};
   throw fail("Checkout is no longer open. Review the offer status.");
  }
+ if(Date.parse(o.expires_at)<Date.now()+31*60000)throw fail("The payment window has closed.");
  await closeOld(o.quote_id,o.id);
  const r=await action("accept",o.quote_id,o.id);o=r.offer;
  const q=await loadQuoteById(o.quote_id,"id,job_number,customer_email,status");
