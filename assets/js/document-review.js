@@ -17,7 +17,7 @@
   style.textContent=".mg-doc-review{width:min(92vw,600px);max-height:86vh;overflow:auto;box-sizing:border-box;border:1px solid #345b7b;border-radius:12px;background:#161b23!important;color:#f5faff!important;padding:20px;font:15px system-ui,sans-serif!important}.mg-doc-review::backdrop{background:rgba(0,0,0,.7)}.mg-doc-review h2{margin:0 0 12px;color:#f5faff!important;font:700 20px system-ui,sans-serif!important}.mg-doc-review p{font:14px/1.5 system-ui,sans-serif;color:#b8c7d8!important;overflow-wrap:anywhere}.mg-doc-review .mg-review-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}.mg-doc-review button,.mg-doc-review a{display:inline-flex!important;align-items:center;justify-content:center;min-height:40px;padding:8px 12px!important;border:1px solid #345b7b!important;border-radius:8px!important;background:#142b39!important;background-image:none!important;box-shadow:none!important;color:#38bdf8!important;text-decoration:none!important;cursor:pointer;font:650 14px system-ui,sans-serif!important}.mg-doc-review button:disabled{opacity:.5!important;cursor:not-allowed}.mg-doc-review iframe{width:100%;height:340px;border:1px solid #345b7b;background:white;border-radius:6px}.mg-doc-review pre{white-space:pre-wrap;font:13px/1.5 system-ui,sans-serif;overflow-wrap:anywhere}.mg-doc-review .mg-review-file{display:flex;gap:8px;flex-wrap:wrap;align-items:center;justify-content:space-between;border:1px solid #34434c;border-radius:8px;padding:10px;margin:8px 0}.mg-doc-review .mg-review-file span{font:600 14px system-ui,sans-serif;color:#f5faff!important}";
   const title=node("h2","Preview & Send");
   const to=node("p","To: "+recipient);
-  const cc=node("p","Automatic CC: Andre@migenteexpress.com");
+  const cc=node("p","Checking automatic CC…");
   const notice=node("p","Nothing has been sent. Review the email or open each PDF before confirming.");
   const content=node("div");
   const message=node("p");message.setAttribute("role","status");
@@ -42,7 +42,7 @@
     to.textContent="To: "+data.to.join(", ");cc.textContent="CC: "+(data.cc?.join(", ")||"Copy address already included");
     content.append(node("p","Subject: "+data.subject));
     // Sandbox the exact email body; no script, network, forms or navigation.
-    const frame=node("iframe");frame.setAttribute("sandbox","");frame.title="Outgoing invoice email preview";
+    const frame=node("iframe");frame.setAttribute("sandbox","");frame.title="Outgoing invoice email preview";frame.tabIndex=-1;frame.style.pointerEvents="none";
     frame.srcdoc='<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; style-src \'unsafe-inline\'; img-src data:; form-action \'none\'; base-uri \'none\'">'+data.html;
     content.append(frame);
     const details=node("details");details.append(node("summary","Plain-text email"),node("pre",data.text));content.append(details);
@@ -51,6 +51,14 @@
    }catch(e){if(!settled)message.textContent=e.message;}
   }else{
    const types=kind==="bol"?[["bol","BOL + proof photos"]]:[["invoice","Invoice PDF"],["bol","BOL + proof photos"],["label","Delivery label PDF"]];
+   message.textContent="Checking email recipients…";
+   try {
+    const envelope=await request("/api/send-document-package",token,{quote_id:quoteId,to_email:recipient,preview_email:true,bol_only:kind==="bol"});
+    if(settled)return result;
+    to.textContent="To: "+envelope.to.join(", ");cc.textContent="CC: "+(envelope.cc?.join(", ")||"Copy address already included");
+    content.append(node("p","Subject: "+envelope.subject));
+    ready=true;send.disabled=false;message.textContent="Open any PDF to review it before sending.";
+   } catch(e){if(!settled)message.textContent=e.message;return result;}
    const opened=new Set();
    for(const [type,label] of types){
     const row=node("div","","mg-review-file");row.append(node("span",label));const btn=node("button","Open PDF");btn.type="button";row.append(btn);content.append(row);
@@ -63,7 +71,7 @@
       const bytes=Uint8Array.from(atob(data.pdf_base64),c=>c.charCodeAt(0));
       const url=URL.createObjectURL(new Blob([bytes],{type:"application/pdf"}));urls.push(url);
       const link=node("a","View / save PDF");link.href=url;link.target="_blank";link.rel="noopener";link.download=data.filename;row.replaceChild(link,btn);
-      link.onclick=()=>{opened.add(type);ready=opened.size===types.length;send.disabled=!ready||loading>0;message.textContent=ready?"Review the PDFs, then confirm Send Email when ready.":"Open the remaining documents before sending.";};
+      link.onclick=()=>{opened.add(type);message.textContent=opened.size===types.length?"All PDF links opened. Confirm Send Email when ready.":"You can open any remaining documents before sending.";};
       if(type==="bol")row.append(node("span",data.photos+" photo references loaded"));
       message.textContent="Tap View / save PDF to inspect the generated document.";
      }catch(e){if(!settled)message.textContent=e.message;}
