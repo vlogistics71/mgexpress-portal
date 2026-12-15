@@ -24,7 +24,8 @@ exports.handler = async () => {
     const views = Array.isArray(rows) ? rows : [];
     const visitors = new Set(views.map(row => row.session_hash)).size;
     const pages = ranked(views.map(row => row.path), "No page views");
-    const devices = ranked(views.map(row => row.device_type), "Unknown");\n    const referrers = ranked(
+    const devices = ranked(views.map(row => row.device_type), "Unknown");
+    const referrers = ranked(
       views.map(row => row.referrer_host).filter(host => host && !/^(www\.)?migenteexpress\.com$/i.test(host)),
       "Direct / none"
     );
@@ -36,7 +37,8 @@ exports.handler = async () => {
     }).format(new Date());
 
     const pageHtml = pages.map(([name, count]) => `<li>${escapeHtml(name)} — ${count}</li>`).join("");
-    const referrerHtml = referrers.map(([name, count]) => `<li>${escapeHtml(name)} — ${count}</li>`).join("");\n    const deviceHtml = devices.map(([name, count]) => `<li>${escapeHtml(name)} — ${count}</li>`).join("");
+    const referrerHtml = referrers.map(([name, count]) => `<li>${escapeHtml(name)} — ${count}</li>`).join("");
+    const deviceHtml = devices.map(([name, count]) => `<li>${escapeHtml(name)} — ${count}</li>`).join("");
     const text = [
       `MG Express website activity for ${reportDate}`,
       `Visitors: ${visitors}`,
@@ -45,13 +47,17 @@ exports.handler = async () => {
       "Top pages:",
       ...pages.map(([name, count]) => `- ${name}: ${count}`),
       "",
-      "Devices:",\n      ...devices.map(([name, count]) => `- ${name}: ${count}`),\n      "",\n      "Referrals:",
+      "Devices:",
+      ...devices.map(([name, count]) => `- ${name}: ${count}`),
+      "",
+      "Referrals:",
       ...referrers.map(([name, count]) => `- ${name}: ${count}`),
       "",
       "Counts are privacy-conscious estimates. Raw IP addresses are not stored."
     ].join("\n");
 
     const email = await sendResendEmail({
+      from: "MG Express Reports <reports@notify.migenteexpress.com>",
       to: process.env.SECURITY_ALERT_EMAIL || "vlogistics71@gmail.com",
       subject: `MG Express Website Activity — ${reportDate}`,
       html: `<div style="font-family:Arial,sans-serif;line-height:1.5;color:#17221e">
@@ -59,7 +65,8 @@ exports.handler = async () => {
         <p>${escapeHtml(reportDate)}</p>
         <p><strong>Visitors:</strong> ${visitors}<br><strong>Page views:</strong> ${views.length}</p>
         <h3>Top pages</h3><ul>${pageHtml}</ul>
-        <h3>Devices</h3><ul>${deviceHtml}</ul>\n        <h3>Referrals</h3><ul>${referrerHtml}</ul>
+        <h3>Devices</h3><ul>${deviceHtml}</ul>
+        <h3>Referrals</h3><ul>${referrerHtml}</ul>
         <p style="color:#666">Privacy note: raw IP addresses are not stored.</p>
       </div>`,
       text
