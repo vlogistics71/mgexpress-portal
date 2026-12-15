@@ -420,18 +420,18 @@
     .invoice-document .value a {color:#174e91;text-decoration:underline}
     .invoice-document .value strong {color:#17212f;font-size:12px}
     @media screen {
-      html,body {background:#17051f;color:#fff8ff}
-      body {background:linear-gradient(180deg,rgba(24,4,39,.16),rgba(24,4,39,.60) 250px,#17051f 470px),url("/assets/images/vice-city-dashboard-banner.png") center top / 100% 340px no-repeat,#17051f;background-attachment:fixed}
+      html,body {background:#111419;color:#f5faff}
+      body {background:#111419!important;background-image:none!important}
       .screen-shell {padding:18px 14px 30px;gap:15px}
-      .controls {width:min(100%,980px);border:1px solid rgba(192,75,255,.66);background:rgba(35,8,56,.55);border-radius:12px;backdrop-filter:blur(7px);padding:10px 12px}
-      .btn {background:rgba(44,11,65,.46);color:#fff8ff;border:1px solid rgba(255,100,190,.72);border-radius:9px;min-height:36px;padding:8px 12px}
-      .btn:hover {background:rgba(192,75,255,.20)}
-      .btn:focus-visible {outline:2px solid #ff963f;outline-offset:2px}
-      .status-text {color:#f3e5f5;font-size:12px}
-      .error-box {background:rgba(35,8,56,.82);border:1px solid #ff7389;border-radius:10px;color:#fff8ff}
+      .controls {width:min(100%,980px);border:1px solid #34434c;background:#161b23;border-radius:12px;backdrop-filter:none;padding:10px 12px}
+      .btn {background:rgba(56,189,248,.06);background-image:none;color:#38bdf8;border:1px solid #345b7b;border-radius:9px;min-height:36px;padding:8px 12px}
+      .btn:hover {background:rgba(56,189,248,.12);border-color:#38bdf8}
+      .btn:focus-visible {outline:2px solid #38bdf8;outline-offset:2px}
+      .status-text {color:#b8c7d8;font-size:12px}
+      .error-box {background:#29191e;border:1px solid #a85c69;border-radius:10px;color:#ff9ba9}
       #bolDocument,#invoiceDocument {width:7.9in;min-width:7.9in;max-width:none;padding:0.25in;border:1px solid #dce1e7;box-shadow:0 12px 40px rgba(5,0,16,.32)}
       .route-grid,.service-grid,.package-lines,.return-lines,.footer-grid,.bill-grid,.summary-grid,.totals-grid {grid-template-columns:repeat(2,minmax(0,1fr))}
-      .invoice-modal {background:#210b35;color:#fff8ff;border:1px solid rgba(192,75,255,.72);border-radius:14px;padding:16px}
+      .invoice-modal {background:#161b23;color:#f5faff;border:1px solid #345b7b;border-radius:14px;padding:16px}
     }
     @media screen and (max-width:720px) {
       .screen-shell {padding:10px 8px 20px}
@@ -915,7 +915,7 @@
           + sectionHtml("Service Classification", "<div class=\"line\"><div class=\"label\">Service</div><div class=\"value\">Courier / Delivery Service</div></div><div class=\"line\"><div class=\"label\">Tax Notice</div><div class=\"value\">Transportation services only. MG Express did not sell the transported property.</div></div>")
           + sectionHtml("Footer", "<div class=\"footer-grid\">" + footerRows + "</div>");
 
-        statusText.textContent = "Invoice ready. Print / Save PDF is available. Automatic PDF attachments require server-side generation/send support.";
+        statusText.textContent = "Invoice ready. Print / Save PDF or select Send Invoice to preview the email.";
       }
 
       function showError() {
