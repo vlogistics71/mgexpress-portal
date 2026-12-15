@@ -28,6 +28,8 @@ function summarize(jobs,payments,invoices,period,today){
  const sum=a=>a.reduce((n,v)=>n+v,0);
  const cost=costs.includes(null)?null:sum(costs),billed=charges.includes(null)?null:sum(charges);
  const margin=cost===null||billed===null?null:billed-cost;
+ const paidJobCharges=eligible.filter(j=>paid(j.payment_status)).map(j=>cents(j.customer_charge)??cents(j.approved_price));
+ const markedPaid=paidJobCharges.includes(null)?null:sum(paidJobCharges);
  const recorded=payments.filter(p=>paid(p.payment_status)&&inPeriod(p.created_at));
  const amounts=recorded.map(p=>cents(p.amount));
  const revenue=payments.length===0||amounts.includes(null)?null:sum(amounts);
@@ -35,7 +37,7 @@ function summarize(jobs,payments,invoices,period,today){
  const outstanding=invoices.length===0||balances.includes(null)?null:sum(balances);
  const ledgerIds=new Set(payments.filter(p=>paid(p.payment_status)).map(p=>p.quote_id));
  const unreconciled=jobs.filter(j=>!isTest(j)&&paid(j.payment_status)&&!ledgerIds.has(j.id)).length;
- return {start,cost,billed,margin,revenue,outstanding,unreconciled,recorded,completed:eligible.length};
+ return {start,cost,billed,margin,revenue,markedPaid,outstanding,unreconciled,recorded,completed:eligible.length};
 }
 let period="week",jobs=[],payments=[],invoices=[],loading=false;
 async function allRows(table,fields){
@@ -45,15 +47,17 @@ function row(text,value){const r=document.createElement("div");r.className="tran
 function render(){
  const today=dayKey(new Date()),s=summarize(jobs,payments,invoices,period,today);
  el("periodcaption").textContent=s.start===today?today:s.start+" – "+today+" · Mountain time";
- for(const [id,n] of Object.entries({revenue:s.revenue,cost:s.cost,margin:s.margin,outstanding:s.outstanding,costline:s.cost,marginline:s.margin}))el(id).textContent=fmt(n);
+ for(const [id,n] of Object.entries({revenue:s.billed,cost:s.cost,margin:s.margin,outstanding:s.outstanding,costline:s.cost,marginline:s.margin,markedPaid:s.markedPaid,receipts:s.revenue}))el(id).textContent=fmt(n);
+ el("receiptStatus").textContent=s.revenue===null?"Payment ledger not reconciled": "Recorded gross payments by payment date";
+ el("outstandingNote").textContent=invoices.length?"All open recorded invoices":"Invoice ledger not populated";
  const ratio=n=>s.billed>0&&n!==null?Math.max(0,Math.min(100,n/s.billed*100)):0;
  el("costbar").style.width=ratio(s.cost)+"%";el("marginbar").style.width=ratio(s.margin)+"%";
  el("breaknote").textContent=s.completed+" completed job"+(s.completed===1?"":"s")+" · "+fmt(s.billed)+" in recorded job charges.";
  const notes=[];
- if(!payments.length)notes.push("No saved payment ledger records yet.");
+ if(!payments.length)notes.push("Payment ledger not populated; job revenue is based on completion date, not payment date.");
  if(s.unreconciled)notes.push(s.unreconciled+" job(s) marked paid need payment reconciliation.");
  if(!invoices.length)notes.push("No saved invoice records yet.");
- notes.push("Refunds, processing fees and operating expenses are not fully tracked. Figures are not net profit.");
+ notes.push("Fees, refunds and operating expenses are not fully tracked.");
  el("notice").textContent=notes.join(" ");
  const list=el("transactionList");list.replaceChildren();
  const h=document.createElement("h2");h.textContent="Recorded payments";list.append(h);
