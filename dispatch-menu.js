@@ -24,10 +24,10 @@
       { href: routeUrl("/history.html"), label: "Job History", icon: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>' }
     ]},
     { label: "People", pages: [
-      { href: routeUrl("/customer.html"), label: "Customers", icon: '<svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3"/><circle cx="17" cy="9" r="2.5"/><path d="M3 20v-1a6 6 0 0 1 12 0v1zM15 15a5 5 0 0 1 6 5"/></svg>' },
       { href: routeUrl("/driver.html"), label: "Drivers", icon: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3"/><path d="M5 7l4 3M19 7l-4 3M8 19l2-4M16 19l-2-4"/></svg>' },
       { href: routeUrl("/driver-onboarding.html"), label: "Driver Onboarding", icon: '<svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="17" rx="2"/><circle cx="10" cy="10" r="2"/><path d="M7 16c.7-2 5.3-2 6 0M16 9h2M16 13h2M16 17h2"/></svg>' },
-      { href: routeUrl("/team.html"), label: "Team Management", icon: '<svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3"/><circle cx="17" cy="9" r="2.5"/><path d="M3 20v-1a6 6 0 0 1 12 0v1zM15 15a5 5 0 0 1 6 5M18 3v4M16 5h4"/></svg>' }
+      { href: routeUrl("/team.html"), label: "Team Management", icon: '<svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3"/><circle cx="17" cy="9" r="2.5"/><path d="M3 20v-1a6 6 0 0 1 12 0v1zM15 15a5 5 0 0 1 6 5M18 3v4M16 5h4"/></svg>' },
+      { href: routeUrl("/customer.html"), label: "Customers", icon: '<svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3"/><circle cx="17" cy="9" r="2.5"/><path d="M3 20v-1a6 6 0 0 1 12 0v1zM15 15a5 5 0 0 1 6 5"/></svg>' }
     ]},
     { label: "Finance", pages: [
       { href: routeUrl("/finances.html"), label: "Finances", icon: '<svg viewBox="0 0 24 24"><rect x="3" y="5" width="17" height="15" rx="3"/><path d="M3 9h17m-2 3h4v5h-4a2.5 2.5 0 0 1 0-5z"/></svg>' }
