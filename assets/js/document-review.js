@@ -15,19 +15,20 @@
   const dialog=node("dialog","","mg-doc-review");
   const style=node("style");
   style.textContent=".mg-doc-review{width:min(92vw,600px);max-height:86vh;overflow:auto;box-sizing:border-box;border:1px solid #345b7b;border-radius:12px;background:#161b23!important;color:#f5faff!important;padding:20px;font:15px system-ui,sans-serif!important}.mg-doc-review::backdrop{background:rgba(0,0,0,.7)}.mg-doc-review h2{margin:0 0 12px;color:#f5faff!important;font:700 20px system-ui,sans-serif!important}.mg-doc-review p{font:14px/1.5 system-ui,sans-serif;color:#b8c7d8!important;overflow-wrap:anywhere}.mg-doc-review .mg-review-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}.mg-doc-review button,.mg-doc-review a{display:inline-flex!important;align-items:center;justify-content:center;min-height:40px;padding:8px 12px!important;border:1px solid #345b7b!important;border-radius:8px!important;background:#142b39!important;background-image:none!important;box-shadow:none!important;color:#38bdf8!important;text-decoration:none!important;cursor:pointer;font:650 14px system-ui,sans-serif!important}.mg-doc-review button:disabled{opacity:.5!important;cursor:not-allowed}.mg-doc-review iframe{width:100%;height:340px;border:1px solid #345b7b;background:white;border-radius:6px}.mg-doc-review pre{white-space:pre-wrap;font:13px/1.5 system-ui,sans-serif;overflow-wrap:anywhere}.mg-doc-review .mg-review-file{display:flex;gap:8px;flex-wrap:wrap;align-items:center;justify-content:space-between;border:1px solid #34434c;border-radius:8px;padding:10px;margin:8px 0}.mg-doc-review .mg-review-file span{font:600 14px system-ui,sans-serif;color:#f5faff!important}";
+  style.textContent += ".mg-doc-review.mg-review-expanded{width:min(96vw,1050px);max-height:94vh}.mg-doc-review .mg-review-preview[hidden]{display:none!important}.mg-doc-review .mg-review-preview{margin:14px 0 8px;padding:10px;border:1px solid #345b7b;border-radius:9px;background:#111720}.mg-doc-review .mg-review-preview-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:8px}.mg-doc-review .mg-review-preview-tools{display:flex;gap:6px;flex-wrap:wrap}.mg-doc-review .mg-review-preview-title{font:650 15px system-ui,sans-serif;color:#f5faff!important}.mg-doc-review iframe.mg-review-pdf{box-sizing:border-box;display:block;width:100%;height:min(66vh,780px);min-height:240px;border:1px solid #345b7b;background:white;border-radius:5px}.mg-doc-review .mg-review-file button[aria-pressed=true]{border-color:#38bdf8!important;background:#17374a!important}.mg-doc-review .mg-review-preview p{margin:7px 0 0;font-size:12px}.mg-doc-review .mg-review-preview-tools a,.mg-doc-review .mg-review-preview-tools button{min-height:34px;font-size:12px!important;padding:6px 9px!important}@media(max-width:720px){.mg-doc-review.mg-review-expanded{width:96vw;padding:12px}.mg-doc-review iframe.mg-review-pdf{height:55vh}}";
   const title=node("h2","Preview & Send");
   const to=node("p","To: "+recipient);
   const cc=node("p","Checking automatic CC…");
-  const notice=node("p","Nothing has been sent. Review the email or open each PDF before confirming.");
+  const notice=node("p",kind==="invoice"?"Nothing has been sent. Review the email before confirming.":"Nothing has been sent. Preview documents here before confirming.");
   const content=node("div");
   const message=node("p");message.setAttribute("role","status");
   const actions=node("div","","mg-review-actions");
   const cancel=node("button","Back");cancel.type="button";
   const send=node("button","Send Email");send.type="button";send.disabled=true;
   actions.append(cancel,send);dialog.append(style,title,to,cc,notice,content,message,actions);document.body.append(dialog);
-  const urls=[];
+  const urls=new Set();
   let settled=false,ready=false,loading=0,photoIds;
-  function finish(value){if(settled)return;settled=true;dialog.close();dialog.remove();active=false;for(const url of urls)setTimeout(()=>URL.revokeObjectURL(url),60000);return value;}
+  function finish(value){if(settled)return;settled=true;dialog.close();dialog.remove();active=false;for(const url of urls)setTimeout(()=>URL.revokeObjectURL(url),10000);urls.clear();return value;}
   const result=new Promise(resolve=>{
    cancel.onclick=()=>resolve(finish(false));
    dialog.addEventListener("cancel",e=>{e.preventDefault();resolve(finish(false));});
@@ -64,30 +65,71 @@
     const photoHost=node("div");photoPanel.append(photoHost);content.append(photoPanel);
     const invalidateBol=invalidation;
     window.MGProofPhotos.mount(photoHost,photos,{selectable:true,photoIds:initialPhotoIds,onChange:ids=>{photoIds=ids;invalidateBol.forEach(reset=>reset());}});
-    ready=true;send.disabled=false;message.textContent="Open any PDF to review it before sending.";
+    ready=true;send.disabled=false;message.textContent="Select Preview to view a document without saving it."
 
    } catch(e){if(!settled)message.textContent=e.message;return result;}
-   const opened=new Set();
+   // Keep the generated PDF in memory for the lifetime of this review.
+   // Display inline by default; saving a local file is a separate explicit action.
+   const cache=new Map(),buttons=new Map();
+   let selected=null;
+   const preview=node("section","","mg-review-preview");preview.hidden=true;
+   const head=node("div","","mg-review-preview-head");
+   const previewTitle=node("strong","","mg-review-preview-title");
+   const tools=node("div","","mg-review-preview-tools");
+   const openTab=node("a","Open in tab");openTab.target="_blank";openTab.rel="noopener noreferrer";
+   const download=node("a","Download PDF");
+   const closePreview=node("button","Close Preview");closePreview.type="button";
+   tools.append(openTab,download,closePreview);head.append(previewTitle,tools);
+   const frameHost=node("div");
+   const hint=node("p","If your browser cannot display an embedded PDF, use Open in tab. Download PDF is optional.");
+   preview.append(head,frameHost,hint);
+   function hidePreview(){
+    selected=null;preview.hidden=true;frameHost.replaceChildren();
+    openTab.removeAttribute("href");download.removeAttribute("href");download.removeAttribute("download");
+    dialog.classList.remove("mg-review-expanded");
+    buttons.forEach(b=>b.setAttribute("aria-pressed","false"));
+   }
+   closePreview.onclick=()=>{const prior=selected;hidePreview();buttons.get(prior)?.focus();message.textContent="Select another document or send when ready.";};
+   function showPreview(type,label,item){
+    if(settled)return;
+    selected=type;preview.hidden=false;dialog.classList.add("mg-review-expanded");
+    previewTitle.textContent=label;
+    const frame=node("iframe","","mg-review-pdf");frame.title=label+" inline preview";
+    if(navigator.pdfViewerEnabled===false){
+     frameHost.replaceChildren(node("p","Inline PDF viewing is disabled in this browser. Enable its built-in PDF viewer to preview here, or use the optional controls above."));
+    }else{frame.src=item.url+"#toolbar=0&navpanes=0&view=FitH";frameHost.replaceChildren(frame);}
+    openTab.href=item.url;download.href=item.url;download.download=item.filename;
+    buttons.forEach((b,key)=>b.setAttribute("aria-pressed",String(key===type)));
+    message.textContent=type==="bol"?"BOL preview · "+item.photos+" photos included.":"Preview ready. No file needs to be saved.";
+    preview.scrollIntoView({block:"nearest"});
+   }
+   function removeCached(type){
+    const item=cache.get(type);
+    if(selected===type)hidePreview();
+    if(item){URL.revokeObjectURL(item.url);urls.delete(item.url);cache.delete(type);}
+   }
    for(const [type,label] of types){
-    const row=node("div","","mg-review-file");row.append(node("span",label));const btn=node("button","Open PDF");btn.type="button";row.append(btn);content.append(row);
-    let link=null,photoInfo=null,version=0;
-    if(type==="bol")invalidation.push(()=>{version++;if(link){link.remove();link=null;}if(photoInfo){photoInfo.remove();photoInfo=null;}if(!btn.isConnected)row.append(btn);opened.delete(type);});
+    const row=node("div","","mg-review-file");row.append(node("span",label));
+    const btn=node("button","Preview");btn.type="button";btn.setAttribute("aria-pressed","false");row.append(btn);content.append(row);buttons.set(type,btn);
+    let version=0;
+    if(type==="bol")invalidation.push(()=>{version++;removeCached(type);});
     btn.onclick=async()=>{
      if(loading||settled)return;
-     const requestVersion=version;loading++;send.disabled=true;btn.disabled=true;message.textContent="Preparing "+label+"…";
+     const existing=cache.get(type);
+     if(existing){showPreview(type,label,existing);return;}
+     const requestVersion=version;loading++;send.disabled=true;btn.disabled=true;btn.textContent="Loading…";message.textContent="Preparing "+label+"…";
      try{
       const data=await request("/api/send-document-package",token,{quote_id:quoteId,preview_document:type,...(type==="bol"?{photo_ids:photoIds}:{})});
       if(settled||requestVersion!==version)return;
       const bytes=Uint8Array.from(atob(data.pdf_base64),c=>c.charCodeAt(0));
-      const url=URL.createObjectURL(new Blob([bytes],{type:"application/pdf"}));urls.push(url);
-      link=node("a","View / save PDF");link.href=url;link.target="_blank";link.rel="noopener";link.download=data.filename;row.replaceChild(link,btn);
-      link.onclick=()=>{opened.add(type);message.textContent=opened.size===types.length?"All PDF links opened. Confirm Send Email when ready.":"You can open any remaining documents before sending.";};
-      if(type==="bol"){photoInfo=node("span",data.photos+" photos loaded");row.append(photoInfo);}
-      message.textContent="Tap View / save PDF to inspect the generated document.";
+      const url=URL.createObjectURL(new Blob([bytes],{type:"application/pdf"}));urls.add(url);
+      const item={url,filename:data.filename||"MG-Express-document.pdf",photos:data.photos||0};
+      cache.set(type,item);showPreview(type,label,item);
      }catch(e){if(!settled)message.textContent=e.message;}
-     finally{loading--;btn.disabled=false;send.disabled=!ready||loading>0;}
+     finally{loading--;btn.disabled=false;btn.textContent="Preview";send.disabled=!ready||loading>0;}
     };
    }
+   content.append(preview);
   }
   return result;
  }
