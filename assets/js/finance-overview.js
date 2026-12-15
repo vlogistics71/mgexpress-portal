@@ -11,6 +11,7 @@ const cents=v=>{if(v===null||v===undefined||v==="")return null;const n=Number(v)
 const fmt=n=>n===null?"—":money.format(n/100);
 const paid=v=>["paid","succeeded"].includes(normalize(v));
 const done=j=>["completed","delivered"].includes(normalize(j.status))||["completed","delivered"].includes(normalize(j.driver_workflow_status));
+const isTest=j=>String(j.customer_name||"").startsWith("TEST JOB — DO NOT DISPATCH")||String(j.special_instructions||"").includes("[TEST JOB]");
 const cancelled=j=>["cancelled","canceled","void","test"].includes(normalize(j.status));
 const openInvoice=i=>["unpaid","pending","overdue","open","sent","invoiced"].includes(normalize(i.payment_status));
 function periodStart(period,today){
@@ -22,7 +23,7 @@ function periodStart(period,today){
 }
 function summarize(jobs,payments,invoices,period,today){
  const start=periodStart(period,today),inPeriod=v=>{const d=dayKey(v);return !!d&&d>=start&&d<=today;};
- const eligible=jobs.filter(j=>!cancelled(j)&&done(j)&&inPeriod(j.completed_at));
+ const eligible=jobs.filter(j=>!isTest(j)&&!cancelled(j)&&done(j)&&inPeriod(j.completed_at));
  const costs=eligible.map(j=>cents(j.driver_pay)),charges=eligible.map(j=>cents(j.customer_charge)??cents(j.approved_price));
  const sum=a=>a.reduce((n,v)=>n+v,0);
  const cost=costs.includes(null)?null:sum(costs),billed=charges.includes(null)?null:sum(charges);
@@ -33,7 +34,7 @@ function summarize(jobs,payments,invoices,period,today){
  const balances=invoices.filter(openInvoice).map(i=>cents(i.amount));
  const outstanding=invoices.length===0||balances.includes(null)?null:sum(balances);
  const ledgerIds=new Set(payments.filter(p=>paid(p.payment_status)).map(p=>p.quote_id));
- const unreconciled=jobs.filter(j=>paid(j.payment_status)&&!ledgerIds.has(j.id)).length;
+ const unreconciled=jobs.filter(j=>!isTest(j)&&paid(j.payment_status)&&!ledgerIds.has(j.id)).length;
  return {start,cost,billed,margin,revenue,outstanding,unreconciled,recorded,completed:eligible.length};
 }
 let period="week",jobs=[],payments=[],invoices=[],loading=false;
@@ -70,7 +71,7 @@ async function load(){
  const aal=await db.auth.mfa.getAuthenticatorAssuranceLevel();
  if(aal.error||!aal.data)throw Error("Unable to verify sign-in security.");
  if(aal.data.nextLevel==="aal2"&&aal.data.currentLevel!=="aal2"){location.replace("/index.html");return;}
- [jobs,payments,invoices]=await Promise.all([allRows("quotes","id,job_number,status,driver_workflow_status,payment_status,customer_charge,approved_price,driver_pay,completed_at"),allRows("payments","id,quote_id,amount,payment_status,created_at"),allRows("invoices","id,amount,payment_status")]);
+ [jobs,payments,invoices]=await Promise.all([allRows("quotes","id,job_number,customer_name,special_instructions,status,driver_workflow_status,payment_status,customer_charge,approved_price,driver_pay,completed_at"),allRows("payments","id,quote_id,amount,payment_status,created_at"),allRows("invoices","id,amount,payment_status")]);
  render();el("status").hidden=true;el("finance").hidden=false;
  window.dispatchEvent(new CustomEvent("mg-dispatch-ready",{detail:{email:user.email}}));
  }catch(e){el("status").textContent="Unable to load financial figures. "+(e?.message||"Try signing in again.");console.error("Finance overview load failed",e);}
