@@ -1,0 +1,52 @@
+
+/* Single page edit layout. Keep one scroll region and always-visible actions. */
+html body.mg-deliveries-page #editJobModal#editJobModal .edit-panel{display:flex!important;flex-direction:column!important;width:min(1160px,98vw)!important;max-height:94dvh!important;min-height:0!important;background:#111419!important}
+html body.mg-deliveries-page #editJobModal#editJobModal .edit-panel-head{flex:0 0 auto!important;padding:10px 16px!important}
+html body.mg-deliveries-page #editJobModal#editJobModal .edit-panel-body{flex:1 1 auto!important;display:block!important;overflow-y:auto!important;overflow-x:hidden!important;padding:10px 14px!important;min-height:0!important}
+html body.mg-deliveries-page #editJobModal#editJobModal #editJobForm{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px!important;overflow:visible!important;padding:0!important;align-items:start}
+html body.mg-deliveries-page #editJobModal#editJobModal .edit-section{display:block!important;min-width:0!important;margin:0!important;padding:10px!important;border:1px solid #34536b!important;border-radius:9px!important;background:#161b23!important;background-image:none!important;box-shadow:none!important}
+#editJobModal .mg-edit-wide{grid-column:1/-1}
+html body.mg-deliveries-page #editJobModal#editJobModal .edit-section-title{font:650 15px/1.3 system-ui,sans-serif!important;margin:0 0 8px!important}
+#editJobModal .mg-edit-route-card:nth-of-type(2) h4{color:#4ade80!important}
+#editJobModal .mg-edit-route-card:nth-of-type(3) h4{color:#38bdf8!important}
+html body.mg-deliveries-page #editJobModal#editJobModal .edit-grid{display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr))!important;gap:7px!important;align-items:start!important}
+html body.mg-deliveries-page #editJobModal#editJobModal .mg-edit-route-card .edit-grid{grid-template-columns:minmax(0,2fr) minmax(0,.75fr) minmax(0,1fr)!important}
+#editJobModal .mg-edit-route-card .edit-grid>.edit-field:nth-of-type(5){grid-column:1/-1}
+#editJobModal .mg-edit-disclosure,#editJobModal .mg-edit-finance-summary{grid-column:1/-1;min-width:0}
+#editJobModal .mg-edit-disclosure summary{cursor:pointer;color:#38bdf8!important;font:650 13px/1.4 system-ui,sans-serif!important;padding:3px 0;overflow-wrap:anywhere}
+#editJobModal .mg-edit-optional-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;padding-top:7px}
+html body.mg-deliveries-page #editJobModal#editJobModal :is(.edit-field,.mg-edit-stop-field){display:flex;flex-direction:column;gap:3px;min-width:0}
+html body.mg-deliveries-page #editJobModal#editJobModal :is(.edit-field label,.mg-edit-stop-field span){font:600 11px/1.25 system-ui,sans-serif!important;color:#b8c7d8!important}
+html body.mg-deliveries-page #editJobModal#editJobModal :is(input:not([type=hidden]),select,textarea){box-sizing:border-box!important;width:100%!important;min-width:0!important;min-height:32px!important;height:32px;padding:5px 8px!important;border:1px solid #34536b!important;border-radius:6px!important;background:#111720!important;color:#f5faff!important;font:500 13px/1.4 system-ui,sans-serif!important;box-shadow:none!important}
+html body.mg-deliveries-page #editJobModal#editJobModal textarea{resize:vertical;min-height:36px!important;height:36px}
+html body.mg-deliveries-page #editJobModal#editJobModal [hidden]{display:none!important}
+#editJobModal .mg-edit-extra-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+#editJobModal .mg-edit-extra{min-width:0;border:1px solid #34536b;border-radius:8px;padding:8px}
+#editJobModal .mg-edit-extra-top{display:flex;align-items:center;gap:6px;margin-bottom:6px}
+#editJobModal .mg-edit-extra-top strong{flex:1;color:#38bdf8;font:650 13px system-ui,sans-serif}
+#editJobModal .mg-edit-extra-grid{display:grid;grid-template-columns:2fr .8fr 1fr;gap:6px}
+#editJobModal .mg-edit-extra-grid>.mg-edit-stop-field:first-child,#editJobModal .mg-edit-extra-grid>.mg-edit-stop-field:nth-child(5){grid-column:1/-1}
+#editJobModal .mg-edit-stop-tools{display:flex;gap:8px;margin-top:6px;flex-wrap:wrap}
+html body.mg-deliveries-page #editJobModal#editJobModal :is(.mg-edit-route-button,.mg-edit-mini){border:1px solid #345b7b!important;border-radius:7px!important;background:#142b39!important;background-image:none!important;color:#38bdf8!important;padding:6px 10px!important;min-height:31px!important;font:650 13px system-ui,sans-serif!important;cursor:pointer}
+#editJobModal .mg-edit-route-button{flex:1}
+#editJobModal .mg-edit-route-status{margin:5px 0 0;font:12px/1.4 system-ui,sans-serif;color:#b8c7d8;overflow-wrap:anywhere}
+#editJobModal .mg-edit-finance-summary{display:flex;gap:16px;font:600 12px system-ui,sans-serif;color:#b8c7d8}
+#editJobModal .mg-edit-finance-summary span:first-child{color:#fbbf24}
+#editJobModal .mg-edit-finance-summary span:last-child{color:#38bdf8}
+html body.mg-deliveries-page #editJobModal#editJobModal .mg-edit-fixed-footer{flex:0 0 auto!important;display:flex;align-items:center;justify-content:space-between;gap:8px;border-top:1px solid #34536b;padding:10px 14px;background:#111419}
+html body.mg-deliveries-page #editJobModal#editJobModal .mg-edit-fixed-footer .edit-actions{display:flex!important;margin:0!important;padding:0!important;gap:8px}
+#editJobModal .mg-edit-route-count{color:#b8c7d8;font:600 12px/1.3 system-ui,sans-serif}
+#editJobModal #editPriceResult{font:12px/1.4 system-ui,sans-serif!important;margin-top:4px!important;color:#b8c7d8!important}
+#editJobModal button:disabled{opacity:.5!important;cursor:not-allowed!important}
+@media(max-width:720px){
+html body.mg-deliveries-page #editJobModal#editJobModal .edit-panel{width:100%!important;height:100dvh!important;max-height:100dvh!important;border-radius:0!important}
+html body.mg-deliveries-page #editJobModal#editJobModal .edit-panel-sub{display:block!important;font-size:11px!important}
+html body.mg-deliveries-page #editJobModal#editJobModal #editJobForm{grid-template-columns:1fr!important}
+html body.mg-deliveries-page #editJobModal#editJobModal .edit-panel-body{padding:8px!important}
+html body.mg-deliveries-page #editJobModal#editJobModal .edit-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+html body.mg-deliveries-page #editJobModal#editJobModal .mg-edit-route-card .edit-grid{grid-template-columns:2fr .8fr 1fr!important}
+#editJobModal .mg-edit-extra-list{grid-template-columns:1fr}
+html body.mg-deliveries-page #editJobModal#editJobModal :is(input:not([type=hidden]),select,textarea){min-height:39px!important;height:39px;font-size:16px!important}
+html body.mg-deliveries-page #editJobModal#editJobModal .mg-edit-fixed-footer{padding:8px 10px max(10px,env(safe-area-inset-bottom));flex-wrap:wrap}
+#editJobModal .mg-edit-fixed-footer .edit-actions{flex:1;justify-content:flex-end}
+}
