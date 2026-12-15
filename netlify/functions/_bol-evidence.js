@@ -65,52 +65,52 @@ function driverPhotoPath(value, quote, type) {
   if (!["pickup","delivery"].includes(type) || !new RegExp("^"+type+"-\\d{13}\\.jpg$").test(parts[2])) return "";
   return path;
 }
-async function loadDriverEvidence(quote, storageFetch) {
-  const evidence = [];
-  for (const stage of ["pickup", "delivery"]) {
-    const reference = quote[stage + "_photo_url"];
-    if (!reference) continue;
-    const path = driverPhotoPath(reference, quote, stage);
-    const at = uploadedAt({created_at:quote[stage+"_photo_uploaded_at"],storage_path:path.split("/").pop().replace(/^(pickup|delivery)-(\d{13})\.jpg$/, "$2-photo.jpg")});
-    const item={type:stage+"_photo", ...at, bytes:null, kind:"", note:""};
-    if (!path) item.note="Photo reference could not be verified for this job.";
-    else {
-      try {
-        const bytes=await storageFetch("delivery-photos",path,10*1024*1024);
+function driverEvidenceRows(quote) {
+  return ["pickup","delivery"].filter(stage=>quote[stage+"_photo_url"]).map(stage=>{
+    const path=driverPhotoPath(quote[stage+"_photo_url"],quote,stage);
+    const at=uploadedAt({created_at:quote[stage+"_photo_uploaded_at"],storage_path:path.split("/").pop().replace(/^(pickup|delivery)-(\d{13})\.jpg$/,"$2-photo.jpg")});
+    return {id:"driver:"+stage+":"+path,type:stage+"_photo",bucket:"delivery-photos",path,...at,note:path?"":"Photo reference could not be verified for this job."};
+  });
+}
+async function listEvidence(quote,{supabaseRequest}) {
+  let rows=[];
+  try {
+    rows=await supabaseRequest("auto_parts_attachments?select=*&job_id=eq."+encodeURIComponent(quote.id)+"&attachment_type=in.(pickup_photo,delivery_photo)");
+  } catch(error) {console.warn("BOL attachment list unavailable",error.message);throw error;}
+  return [...driverEvidenceRows(quote),...selectEvidenceRows(rows,quote.id).map(row=>({
+    id:"parts:"+row.attachment_type+":"+row.storage_path,type:row.attachment_type,bucket:BUCKET,path:row.storage_path,...uploadedAt(row),note:""
+  }))];
+}
+function selectEvidence(rows,photoIds) {
+  if(photoIds===undefined)return rows;
+  const reject=()=>{const e=new Error("Photo selection has changed or is invalid. Reopen the document and select photos again.");e.statusCode=409;throw e;};
+  if(!Array.isArray(photoIds)||photoIds.length>30||photoIds.some(id=>typeof id!=="string"||id.length>500))reject();
+  const selected=new Set(photoIds);
+  if([...selected].some(id=>!rows.some(row=>row.id===id)))reject();
+  return rows.filter(row=>selected.has(row.id));
+}
+async function fetchEvidence(rows,storageFetch) {
+  const evidence=[];
+  for(const row of rows){
+    const item={...row,bytes:null,kind:""};
+    if(row.path){
+      try{
+        const bytes=await storageFetch(row.bucket,row.path,row.bucket==="delivery-photos"?10*1024*1024:MAX_BYTES);
         item.kind=imageKind(bytes);
         if(item.kind)item.bytes=bytes;
         else item.note="Photo format could not be embedded.";
-      } catch (_) {item.note="Photo on file but could not be loaded.";}
+      }catch(_){item.note="Photo on file but could not be loaded.";}
     }
     evidence.push(item);
   }
   return evidence;
 }
-
-async function loadEvidence(quote, { supabaseRequest, storageFetch }) {
-  let rows = [];
-  try {
-    rows = await supabaseRequest(`auto_parts_attachments?select=*&job_id=eq.${encodeURIComponent(quote.id)}&attachment_type=in.(pickup_photo,delivery_photo)`);
-  } catch (error) {
-    console.warn("BOL photo evidence unavailable", error.message);
-    rows = [];
-  }
-  const selected = selectEvidenceRows(rows, quote.id);
-  const evidence = await loadDriverEvidence(quote, storageFetch);
-  for (const row of selected) {
-    const item = { type: row.attachment_type, ...uploadedAt(row), bytes: null, kind: "", note: "" };
-    try {
-      const bytes = await storageFetch(BUCKET, row.storage_path, MAX_BYTES);
-      item.kind = imageKind(bytes);
-      if (item.kind) item.bytes = bytes;
-      else item.note = "Photo on file (format cannot be embedded in PDF)";
-    } catch (error) {
-      item.note = "Photo on file but could not be loaded";
-      console.warn("BOL photo fetch failed", { quote_id: quote.id, message: error.message });
-    }
-    evidence.push(item);
-  }
-  return evidence;
+async function loadDriverEvidence(quote,storageFetch) {
+  return fetchEvidence(driverEvidenceRows(quote),storageFetch);
+}
+async function loadEvidence(quote,{supabaseRequest,storageFetch,photoIds}) {
+  const rows=await listEvidence(quote,{supabaseRequest});
+  return fetchEvidence(selectEvidence(rows,photoIds),storageFetch);
 }
 
 function makeStorageFetch(url, serviceRoleKey) {
@@ -208,4 +208,4 @@ async function appendEvidencePages(pdfBytes, { quote, stops = [], evidence = [] 
   return Buffer.from(await pdf.save());
 }
 
-module.exports = { driverPhotoPath, loadDriverEvidence, appendEvidencePages, imageKind, loadEvidence, makeStorageFetch, selectEvidenceRows, uploadedAt, validJobPath };
+module.exports = { listEvidence, selectEvidence, driverPhotoPath, loadDriverEvidence, appendEvidencePages, imageKind, loadEvidence, makeStorageFetch, selectEvidenceRows, uploadedAt, validJobPath };
