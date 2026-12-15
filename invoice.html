@@ -455,12 +455,16 @@
     }
   </style>
 <script src="/assets/js/document-review.js?v=20261215-inline-preview"></script>
-</head>
+<style id="mg-shared-invoice-view-style">
+@media screen{body .invoice-preview-scroll{width:min(100%,1050px);padding:0!important;overflow:visible!important}body #invoiceDocument.mg-shared-invoice-view{width:100%!important;min-width:0!important;max-width:100%!important;height:auto!important;min-height:100px;padding:0!important;background:#161b23!important;border:1px solid #345b7b!important;border-radius:8px;overflow:hidden;box-shadow:none!important;color:#dcebff}#invoiceDocument.mg-shared-invoice-view iframe{display:block;width:100%;height:78vh;min-height:300px;border:0;background:white}#invoiceDocument.mg-shared-invoice-view p{padding:16px;color:#dcebff;font:14px system-ui,sans-serif}body .controls button[hidden]{display:none!important}body .controls button:disabled{opacity:.5;cursor:not-allowed}}
+</style></head>
 <body>
   <div class="screen-shell">
     <div class="controls" id="screenControls">
       <div class="control-actions">
-        <button class="btn" id="printBtn" type="button">Print / Save PDF</button>
+        <button class="btn" id="printBtn" type="button" disabled>Open PDF / Print</button>
+        <button class="btn" id="invoiceDownloadBtn" type="button" disabled>Download PDF</button>
+        <button class="btn" id="invoicePayBtn" type="button" hidden>Pay Invoice</button>
         <button class="btn" id="sendInvoiceBtn" type="button">Send Invoice</button>
         <button class="btn" id="backBtn" type="button">Back</button>
       </div>
@@ -811,6 +815,33 @@
         }
       }
 
+      let livePdf=null,usingGroupedStatement=false;
+      const downloadBtn=document.getElementById("invoiceDownloadBtn");
+      const payBtn=document.getElementById("invoicePayBtn");
+      async function renderSharedInvoice(){
+        invoiceDocument.replaceChildren();
+        printBtn.disabled=downloadBtn.disabled=true;
+        statusText.textContent="Generating invoice preview…";
+        const {data,error}=await client.auth.getSession();
+        if(error||!data?.session?.access_token)throw Error("Please sign in again.");
+        const response=await fetch("/api/send-document-package",{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+data.session.access_token},body:JSON.stringify({quote_id:state.id,preview_document:"invoice"})});
+        const result=await response.json();
+        if(!response.ok||!result.ok)throw Error(result.error||"Unable to preview invoice.");
+        const bytes=Uint8Array.from(atob(result.pdf_base64),c=>c.charCodeAt(0));
+        if(livePdf)URL.revokeObjectURL(livePdf.url);
+        livePdf={url:URL.createObjectURL(new Blob([bytes],{type:"application/pdf"})),filename:result.filename||"MG-Express-Invoice.pdf"};
+        invoiceDocument.classList.add("mg-shared-invoice-view");
+        if(navigator.pdfViewerEnabled===false){
+          const note=document.createElement("p");note.textContent="Inline viewing is disabled in your browser. Select Open PDF / Print or Download PDF.";invoiceDocument.append(note);
+        }else{
+          const frame=document.createElement("iframe");frame.title="Invoice PDF preview";frame.src=livePdf.url+"#toolbar=0&navpanes=0&view=FitH";invoiceDocument.append(frame);
+        }
+        printBtn.disabled=downloadBtn.disabled=false;
+        const payment=clean(state.quote.payment_status||state.invoice?.payment_status);
+        payBtn.hidden=!["unpaid","waiting_payment","pending","payment_sent","sent","open","overdue","invoiced"].includes(payment)||["cancelled","canceled"].includes(clean(state.quote.status));
+        statusText.textContent="Invoice ready. This is the same PDF used in Email PDF Package.";
+      }
+      window.addEventListener("pagehide",()=>{if(livePdf)URL.revokeObjectURL(livePdf.url);});
       function renderInvoice(job, invoice, groupedItems = []) {
         const jobNumber = firstPresentValue([job.job_number, "-"]);
         const invoiceNumber = resolveInvoiceNumber(job, invoice);
@@ -1134,9 +1165,12 @@
 
       function bindEvents() {
         printBtn.addEventListener("click", function () {
-          window.print();
+          if(usingGroupedStatement){window.print();return;}
+          if(livePdf)window.open(livePdf.url,"_blank","noopener,noreferrer");
         });
 
+        downloadBtn.addEventListener("click",()=>{if(!livePdf)return;const a=document.createElement("a");a.href=livePdf.url;a.download=livePdf.filename;document.body.append(a);a.click();a.remove();});
+        payBtn.addEventListener("click",()=>{if(payBtn.hidden||payBtn.getAttribute("aria-disabled")==="true")return;if(state.paymentLink){window.location.href=state.paymentLink;}else startStripeCheckout(payBtn);});
         sendInvoiceBtn.addEventListener("click", openSendModal);
 
         invoiceDocument.addEventListener("click", function (event) {
@@ -1202,7 +1236,11 @@
           state.paymentLink = links.paymentLink;
 
           const groupedItems = await loadGroupedInvoiceJobs(state.invoice);
-          renderInvoice(state.quote, state.invoice, groupedItems);
+          usingGroupedStatement=clean(state.invoice?.invoice_type)==="biweekly"&&groupedItems.length>0;
+          if(usingGroupedStatement){
+            renderInvoice(state.quote,state.invoice,groupedItems);
+            printBtn.textContent="Print / Save PDF";printBtn.disabled=false;downloadBtn.hidden=true;
+          }else await renderSharedInvoice();
         } catch (error) {
           console.error("Unable to load invoice:", error);
           showError();

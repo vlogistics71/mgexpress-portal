@@ -93,14 +93,116 @@ async function createDocument(title, subtitle, sections, options = {}) {
 function jobNumber(q) { return clean(q.job_number || q.id, "MG-DELIVERY"); }
 function customerAmount(q) { return q.customer_charge ?? q.approved_price ?? q.price ?? 0; }
 
-async function buildInvoice(q) {
-  return createDocument("INVOICE", `Invoice INV-${jobNumber(q)}`, [
-    { title: "Customer", rows: [["Name", q.customer_name || q.company_name], ["Email", q.customer_email], ["Phone", q.customer_phone]] },
-    { title: "Delivery / Service Summary", rows: [["Job Number", jobNumber(q)], ["Pickup", q.pickup_address], ["Delivery", q.delivery_address], ["Service", "Courier / Delivery Service"], ["Category", q.job_category]] },
-    { title: "Invoice Line Item", rows: [["Description", `Courier Delivery Service - ${jobNumber(q)}`], ["Amount", money(customerAmount(q))], ["Payment", q.payment_status || "unpaid"]] },
-    { title: "Service Classification", rows: [["Service", "Courier / Delivery Service"], ["Tax Notice", "Transportation service only. MG Express did not sell the transported goods."]] }
-  ]);
+// Single-delivery invoice. The separate biweekly statement workflow is unchanged.
+async function buildInvoice(q, invoice=null) {
+  const pdf=await PDFDocument.create();
+  const regular=await pdf.embedFont(StandardFonts.Helvetica),bold=await pdf.embedFont(StandardFonts.HelveticaBold);
+  const W=612,H=792,M=34,CW=W-2*M,ink=rgb(.06,.10,.14),gray=rgb(.30,.36,.42),rule=rgb(.76,.80,.83),pale=rgb(.93,.95,.96),white=rgb(1,1,1);
+  const val=v=>clean(v,"").replace(/\s+/g," ").trim();
+  const safe=(v,font=regular)=>Array.from(val(v)).map(c=>{try{font.encodeText(c);return c;}catch(_){return "?";}}).join("");
+  function lines(v,font,size,width){
+    const result=[];let current="";
+    for(const word of safe(v,font).split(/\s+/).filter(Boolean)){
+      const next=current?current+" "+word:word;
+      if(font.widthOfTextAtSize(next,size)<=width){current=next;continue;}
+      if(current){result.push(current);current="";}
+      for(const c of word){if(current&&font.widthOfTextAtSize(current+c,size)>width){result.push(current);current="";}current+=c;}
+    }
+    if(current)result.push(current);return result;
+  }
+  const invoiceNo=val(invoice?.invoice_number)||"INV-"+jobNumber(q);
+  const amountRaw=invoice?.amount??q.customer_charge??q.approved_price??q.price;
+  const total=amountRaw!==null&&amountRaw!==undefined&&val(amountRaw)!==""&&Number.isFinite(Number(amountRaw))&&Number(amountRaw)>=0?Math.round(Number(amountRaw)*100)/100:null;
+  const raw=val(q.payment_status||invoice?.payment_status).toLowerCase();
+  const cancelled=["cancelled","canceled"].includes(val(q.status).toLowerCase());
+  const paid=raw==="paid", refunded=["refunded","partially_refunded"].includes(raw);
+  const open=["unpaid","waiting_payment","pending","payment_sent","sent","invoiced","open","overdue"].includes(raw);
+  const account=["biweekly","account","biweekly_account"].includes(raw)||Boolean(q.customer_account_id&&raw==="account_billing");
+  const status=cancelled?"CANCELLED":refunded?(raw==="refunded"?"REFUNDED":"PARTIAL REFUND"):paid?"PAID":account?"ACCOUNT BILLING":open?"UNPAID":"REVIEW REQUIRED";
+  // A marked-paid job is not proof of a specific bank/Stripe receipt.
+  // Refunds/cancellations never imply that the original charge is due again.
+  const due=total===null||cancelled||refunded||account||(!paid&&!open)?null:paid?0:total;
+  const amountText=v=>v===null?"Not recorded":money(v);
+  let page=pdf.addPage([W,H]),y=H-M;
+  const txt=(t,x,b,size=12,font=regular,color=ink)=>page.drawText(safe(t,font),{x,y:b,size,font,color});
+  const hr=(at,x=M,right=W-M)=>page.drawLine({start:{x,y:at},end:{x:right,y:at},color:rule,thickness:.7});
+  const rect=(x,b,w,h,fill)=>page.drawRectangle({x,y:b,width:w,height:h,borderColor:rule,borderWidth:.7,...(fill?{color:fill}:{})});
+  function footer(){hr(50);txt("Thank you for choosing MG Express.",M,33,11,bold);const t="migenteexpress.com";txt(t,W-M-regular.widthOfTextAtSize(t,10),33,10,regular,gray);}
+  function next(){footer();page=pdf.addPage([W,H]);y=H-M;txt("INVOICE - CONTINUED",M,y-20,20,bold);y-=29;for(const l of lines(invoiceNo,bold,12,CW)){txt(l,M,y-12,12,bold);y-=18;}hr(y);y-=12;}
+  function ensure(h){if(y-h<65)next();}
+  function right(t,x,b,width,size=12,font=bold,color=ink){const text=safe(t,font);while(size>9&&font.widthOfTextAtSize(text,size)>width)size--;const ls=lines(text,font,size,width);ls.forEach((l,i)=>txt(l,x+width-font.widthOfTextAtSize(l,size),b-i*(size+4),size,font,color));return ls.length*(size+4);}
+  function section(title){ensure(43);txt(title,M,y-15,13,bold);y-=24;hr(y);y-=10;}
+  function paragraph(t,size=11,font=regular,color=ink){for(const l of lines(t,font,size,CW)){ensure(size+6);txt(l,M,y-size,size,font,color);y-=size+6;}}
+  // Flexible, measured side-by-side blocks. Very long data falls back to
+  // full-width wrapped continuation rows instead of being clipped.
+  function cards(cols,{border=true,minHeight=0,padding=10}={}){
+    const width=CW/cols.length;
+    const measured=cols.map(c=>c.flatMap(p=>lines(p.t,p.font||regular,p.size||12,width-padding*2).map(t=>({...p,t}))));
+    const h=Math.max(minHeight,...measured.map(a=>padding*2+a.reduce((n,p)=>n+(p.size||12)+6,0)));
+    if(h>620){for(const c of cols){for(const p of c)paragraph(p.t,p.size,p.font,p.color);y-=8;}return;}
+    ensure(h);
+    if(border)rect(M,y-h,CW,h);
+    measured.forEach((col,k)=>{const x=M+k*width;if(k&&border)page.drawLine({start:{x,y},end:{x,y:y-h},color:rule,thickness:.7});let b=y-padding;for(const p of col){const z=p.size||12;b-=z;txt(p.t,x+padding,b,z,p.font||regular,p.color||ink);b-=6;}});
+    y-=h;
+  }
+  const small=t=>({t,size:9,font:bold,color:gray}),body=t=>({t,size:11,font:regular}),strong=(t,size=15)=>({t,size,font:bold});
+  let logoOffset=0;
+  try{const response=await fetch("https://portal.migenteexpress.com/assets/images/mg-express-logo-2026.svg");if(!response.ok)throw Error("Logo unavailable");const match=(await response.text()).match(/href=["']data:image\/jpeg;base64,([^"']+)["']/i);if(!match)throw Error("Logo unavailable");const logo=await pdf.embedJpg(Buffer.from(match[1].replace(/\s+/g,""),"base64"));const scaled=logo.scaleToFit(52,42);page.drawImage(logo,{x:M,y:y-42,width:scaled.width,height:scaled.height});logoOffset=scaled.width+8;}catch(e){console.warn("Invoice logo unavailable",e.message);}
+  txt("MG EXPRESS",M+logoOffset,y-20,20,bold);txt("LOCAL COURIER & DELIVERY",M+logoOffset,y-36,8,bold,gray);
+  right("INVOICE",W-M-220,y-21,220,26);
+  const headerLines=lines(invoiceNo,bold,11,220);
+  headerLines.forEach((l,k)=>right(l,W-M-220,y-38-k*15,220,11,bold,gray));
+  y-=Math.max(52,43+headerLines.length*15);hr(y);y-=12;
+  const name=val(invoice?.customer_name||q.customer_name||q.company_name)||"Not recorded";
+  const email=val(invoice?.customer_email||q.customer_email),phone=val(q.customer_phone);
+  const customer=[small("BILL TO"),strong(name,16),...(q.company_name&&val(q.company_name)!==name?[body(q.company_name)]:[]),...(email?[body(email)]:[]),...(phone?[body(phone)]:[])];
+  cards([customer,[small("PAYMENT STATUS"),strong(status,15)]],{border:false,padding:0,minHeight:54});
+  y-=8;
+  const dateRaw=first(invoice?.created_at,q.created_at);
+  let date="Not recorded";if(dateRaw){const d=new Date(dateRaw);date=Number.isNaN(d.getTime())?val(dateRaw):new Intl.DateTimeFormat("en-US",{timeZone:/^\d{4}-\d{2}-\d{2}$/.test(String(dateRaw))?"UTC":"America/Denver",month:"short",day:"numeric",year:"numeric"}).format(d);}
+  cards([[small("JOB NUMBER"),strong(jobNumber(q),12)],[small("INVOICE DATE"),strong(date,12)]],{border:false,padding:0});
+  y-=12;section("Delivery details");
+  const address=p=>[small(p==="pickup"?"FROM / PICKUP":"TO / DELIVERY"),strong(val(q[p+"_address"])||"Address not recorded",15),...(val(q[p+"_suite_floor"])?[body("Suite / Floor: "+val(q[p+"_suite_floor"]))]:[]),body([val(q[p+"_city"]),[val(q[p+"_state"]),val(q[p+"_zip"])].filter(Boolean).join(" ")].filter(Boolean).join(", ")||"")].filter(p=>val(p.t));
+  cards([address("pickup"),address("delivery")],{minHeight:75});y-=13;
+  section("Charges");
+  const description=q.return_required===true||["true","1","yes"].includes(val(q.return_required).toLowerCase())?"Courier delivery + return service":"Courier / delivery service";
+  const details="Job "+jobNumber(q)+(val(q.job_category)?"  |  "+val(q.job_category).replace(/_/g," "):"");
+  const dl=lines(description,bold,13,CW-160),sl=lines(details,regular,10,CW-160);
+  const chargeHeight=16+dl.length*19+sl.length*16;
+  if(chargeHeight>600){paragraph(description,13,bold);paragraph(details,10,regular,gray);paragraph("Charge: "+amountText(total),12,bold);}
+  else{
+    ensure(25+chargeHeight);rect(M,y-24,CW,24,ink);txt("DESCRIPTION",M+12,y-16,10,bold,white);right("AMOUNT",W-M-120,y-16,108,10,bold,white);y-=24;
+    rect(M,y-chargeHeight,CW,chargeHeight);
+    let b=y-18;for(const l of dl){txt(l,M+12,b,13,bold);b-=19;}for(const l of sl){txt(l,M+12,b,10,regular,gray);b-=16;}
+    right(amountText(total),W-M-140,y-18,128,13);y-=chargeHeight;
+  }
+  y-=12;
+  const sx=M+CW*.53,sw=W-M-sx;
+  function summary(label,value){ensure(28);txt(label,sx,y-15,10,bold,gray);right(value,sx+sw*.50,y-15,sw*.50,12);y-=25;hr(y,sx,W-M);}
+  ensure(105);
+  summary("INVOICE TOTAL",amountText(total));
+  summary("PAYMENT RECORD",paid?"Marked paid":refunded?"Refund recorded":open?"Not marked paid":"Review required");
+  y-=10;
+  rect(sx-8,y-44,sw+8,44,pale);
+  txt(due===null?"BALANCE":"AMOUNT DUE",sx+3,y-25,12,bold);
+  right(due===null?"Review":money(due),sx+sw*.43,y-27,sw*.57-10,22);y-=58;
+  section("Payment information");
+  if(cancelled||refunded)paragraph("This document records the original service charge. Contact MG Express to confirm any remaining balance; do not pay from this document.",11);
+  else if(paid)paragraph("This job is marked paid. Thank you for your payment.",11);
+  else if(due===null)paragraph("Contact MG Express to confirm billing or payment status.",11);
+  else paragraph("Secure payment link is provided in your MG Express payment email.",11);
+  paragraph("Transportation service only. MG Express did not sell the transported goods.",10,regular,gray);
+  footer();return Buffer.from(await pdf.save());
 }
+
+// Use a recorded single-job invoice when one exists, but never attach an
+// account-wide biweekly invoice to an individual customer's delivery package.
+async function loadSingleInvoice(q){
+  const rows=await supabaseRequest("invoices?select=*&job_id=eq."+encodeURIComponent(q.id)+"&order=created_at.desc&limit=1");
+  const invoice=Array.isArray(rows)?rows[0]:null;
+  return invoice&&String(invoice.job_id)===String(q.id)&&valInvoiceType(invoice)!=="biweekly"?invoice:null;
+}
+function valInvoiceType(invoice){return String(invoice?.invoice_type||"").trim().toLowerCase();}
 
 function packedValue(q, labels) {
   const source = String(q.special_instructions || "");
@@ -521,7 +623,7 @@ exports.handler = async event => {
     if (previewType !== undefined && !["bol","invoice","label"].includes(previewType)) return toJsonResponse(400,{error:"Invalid document preview type."});
     if (previewType) {
       const extras = previewType==="bol" ? await loadBolExtras(quote,body.photo_ids) : {stops:[],evidence:[]};
-      const pdf = previewType==="bol" ? await buildBol(quote,extras) : previewType==="invoice" ? await buildInvoice(quote) : await buildLabel(quote);
+      const pdf = previewType==="bol" ? await buildBol(quote,extras) : previewType==="invoice" ? await buildInvoice(quote,await loadSingleInvoice(quote)) : await buildLabel(quote);
       if (pdf.length > 4 * 1024 * 1024) return toJsonResponse(413,{error:"This PDF is too large for online preview. No email was sent."});
       const label = {bol:"BOL",invoice:"Invoice",label:"Delivery-Label"}[previewType];
       return toJsonResponse(200,{ok:true,preview:true,filename:`MG-Express-${label}-${jobNumber(quote)}.pdf`,pdf_base64:pdf.toString("base64"),photos:extras.evidence.filter(e=>e.bytes).length,stops:extras.stops.length});
@@ -537,7 +639,7 @@ exports.handler = async event => {
     const bolOnly = body.bol_only === true;
     const attachments = [{filename:`MG-Express-BOL-${job}.pdf`,content:bol.toString("base64")}];
     if(!bolOnly){
-      const [invoice,label]=await Promise.all([buildInvoice(quote),buildLabel(quote)]);
+      const [invoice,label]=await Promise.all([loadSingleInvoice(quote).then(invoice=>buildInvoice(quote,invoice)),buildLabel(quote)]);
       attachments.unshift({filename:`MG-Express-Invoice-${job}.pdf`,content:invoice.toString("base64")});
       attachments.push({filename:`MG-Express-Delivery-Label-${job}.pdf`,content:label.toString("base64")});
     }
