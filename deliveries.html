@@ -38,7 +38,7 @@
   <title>Deliveries | MG Express Dispatch</title>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="assets/js/config.js"></script>
-  <script defer src="assets/js/deliveries-v2.js?v=20261215-manage-job"></script>
+  <script defer src="assets/js/deliveries-v2.js?v=20261215-view-photos"></script>
   <link rel="stylesheet" href="/assets/css/mobile-delivery-details-steps.css?v=20261116-overview2">
   <style>
     * { box-sizing: border-box; }
@@ -1121,7 +1121,7 @@
     </section>
   </div>
 
-  <script src="/assets/js/mobile-delivery-details-steps.js?v=20261215-manage-job"></script>
+  <script src="/assets/js/mobile-delivery-details-steps.js?v=20261215-view-photos"></script>
   <script src="/assets/js/mobile-delivery-workflows.js?v=20261212-edit-two-steps"></script>
   <script src="/dispatch-menu.js?v=20261201-mobile-more-v1"></script>
   <link rel="stylesheet" href="/assets/css/dispatch-multistop-payments.css?v=20261215-multistop">
@@ -2953,7 +2953,7 @@ html body.mg-deliveries-page.mg-deliveries-page #deliveryDetailsModal:has(.ios-o
 html body.mg-deliveries-page.mg-deliveries-page #deliveryDetailsModal:has(.ios-order-hero) :is(.mg-desktop-documents-card,.mg-desktop-workflow-card) .details-action-grid button[data-details-action][data-details-action="bol"]{--mg-action-icon:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%221.8%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M6%203h9l4%204v14H6zM14%203v5h5M9%2012h7M9%2016h7%22%2F%3E%3C%2Fsvg%3E")}
 html body.mg-deliveries-page.mg-deliveries-page #deliveryDetailsModal:has(.ios-order-hero) :is(.mg-desktop-documents-card,.mg-desktop-workflow-card) .details-action-grid button[data-details-action][data-details-action="invoice"]{--mg-action-icon:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%221.8%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M6%203h12v18l-3-2-3%202-3-2-3%202zM9%208h6M9%2012h6M9%2016h3%22%2F%3E%3C%2Fsvg%3E")}
 html body.mg-deliveries-page.mg-deliveries-page #deliveryDetailsModal:has(.ios-order-hero) :is(.mg-desktop-documents-card,.mg-desktop-workflow-card) .details-action-grid button[data-details-action][data-details-action="email-documents"]{--mg-action-icon:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%221.8%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Crect%20x%3D%223%22%20y%3D%225%22%20width%3D%2218%22%20height%3D%2214%22%20rx%3D%222%22%2F%3E%3Cpath%20d%3D%22m3%207%209%206%209-6%22%2F%3E%3C%2Fsvg%3E")}
-html body.mg-deliveries-page.mg-deliveries-page #deliveryDetailsModal:has(.ios-order-hero) :is(.mg-desktop-documents-card,.mg-desktop-workflow-card) .details-action-grid button[data-details-action][data-details-action="bol-pdf"]{--mg-action-icon:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%221.8%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Crect%20x%3D%223%22%20y%3D%224%22%20width%3D%2218%22%20height%3D%2216%22%20rx%3D%222%22%2F%3E%3Ccircle%20cx%3D%228%22%20cy%3D%229%22%20r%3D%222%22%2F%3E%3Cpath%20d%3D%22m3%2017%205-4%204%203%204-5%205%206%22%2F%3E%3C%2Fsvg%3E")}
+html body.mg-deliveries-page.mg-deliveries-page #deliveryDetailsModal:has(.ios-order-hero) :is(.mg-desktop-documents-card,.mg-desktop-workflow-card) .details-action-grid button[data-details-action][data-details-action="view-photos"]{--mg-action-icon:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%221.8%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Crect%20x%3D%223%22%20y%3D%224%22%20width%3D%2218%22%20height%3D%2216%22%20rx%3D%222%22%2F%3E%3Ccircle%20cx%3D%228%22%20cy%3D%229%22%20r%3D%222%22%2F%3E%3Cpath%20d%3D%22m3%2017%205-4%204%203%204-5%205%206%22%2F%3E%3C%2Fsvg%3E")}
 html body.mg-deliveries-page.mg-deliveries-page #deliveryDetailsModal:has(.ios-order-hero) :is(.mg-desktop-documents-card,.mg-desktop-workflow-card) .details-action-grid button[data-details-action][data-details-action="google-review"]{--mg-action-icon:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%221.8%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22m12%203%202.8%205.7%206.2.9-4.5%204.4%201.1%206.2-5.6-3-5.6%203%201.1-6.2L3%209.6l6.2-.9z%22%2F%3E%3C%2Fsvg%3E")}
 html body.mg-deliveries-page.mg-deliveries-page #deliveryDetailsModal:has(.ios-order-hero) :is(.mg-desktop-documents-card,.mg-desktop-workflow-card) .details-action-grid button[data-details-action][data-details-action="edit"]{--mg-action-icon:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%221.8%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22m14%205%205%205M4%2020l1-5L16%204l4%204L9%2019z%22%2F%3E%3C%2Fsvg%3E")}
 html body.mg-deliveries-page.mg-deliveries-page #deliveryDetailsModal:has(.ios-order-hero) :is(.mg-desktop-documents-card,.mg-desktop-workflow-card) .details-action-grid button[data-details-action][data-details-action="assign"]{--mg-action-icon:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%221.8%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Ccircle%20cx%3D%229%22%20cy%3D%227%22%20r%3D%223%22%2F%3E%3Cpath%20d%3D%22M3%2020v-2a6%206%200%200%201%2012%200v2M19%209v8M15%2013h8%22%2F%3E%3C%2Fsvg%3E")}
@@ -3004,6 +3004,18 @@ html body.mg-deliveries-page.mg-deliveries-page #deliveryDetailsModal:has(.ios-o
 html body.mg-deliveries-page.mg-deliveries-page #deliveryDetailsModal:has(.ios-order-hero) :is(.mg-desktop-documents-card,.mg-desktop-workflow-card) .details-action-grid button[data-details-action][data-details-action="unassign-problem"]{color:#ffb35c!important;border-color:#80613e!important;background:rgba(255,179,92,.04)!important}
 html body.mg-deliveries-page.mg-deliveries-page #deliveryDetailsModal:has(.ios-order-hero) :is(.mg-desktop-documents-card,.mg-desktop-workflow-card) .details-action-grid button[data-details-action][data-details-action="unassign-problem"]::before{background:#ffb35c!important;--mg-action-icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round'%3E%3Cpath d='M4 6h16M4 12h16M4 18h16'/%3E%3Ccircle cx='8' cy='6' r='2' fill='white'/%3E%3Ccircle cx='16' cy='12' r='2' fill='white'/%3E%3Ccircle cx='10' cy='18' r='2' fill='white'/%3E%3C/svg%3E")}
 }
+</style>
+<style id="mg-job-photo-view-style">
+html body.mg-deliveries-page #mgJobPhotosDialog{box-sizing:border-box;width:min(92vw,780px);max-width:92vw;max-height:88dvh;overflow:auto;padding:20px;background:#161b23!important;background-image:none!important;color:#f5faff!important;border:1px solid #345b7b!important;border-radius:14px;box-shadow:0 20px 55px #0008;font:14px/1.4 system-ui,sans-serif!important;color-scheme:dark}
+#mgJobPhotosDialog::backdrop{background:rgba(0,0,0,.68)}
+#mgJobPhotosDialog .mg-job-photos-header{display:flex;align-items:center;justify-content:space-between;gap:12px}
+#mgJobPhotosDialog .mg-job-photos-header h3{margin:0;font:700 20px/1.3 system-ui,sans-serif!important;color:#f5faff!important;text-shadow:none!important}
+#mgJobPhotosDialog .mg-job-photos-subtitle{margin:8px 0 18px;color:#b8c7d8;font:13px/1.4 system-ui,sans-serif}
+#mgJobPhotosDialog button.mg-job-photos-close{padding:8px 14px;min-height:38px;background:#142b39!important;background-image:none!important;color:#38bdf8!important;border:1px solid #345b7b!important;border-radius:8px;box-shadow:none!important;font:650 14px system-ui,sans-serif!important;cursor:pointer}
+#mgJobPhotosDialog .mg-proof-card{background:#111720!important;border-color:#345b7b}
+#mgJobPhotosDialog .mg-proof-image-slot img{height:clamp(140px,27vh,260px);object-fit:contain}
+#mgJobPhotosDialog :is(button,a):focus-visible{outline:2px solid #38bdf8;outline-offset:2px}
+@media(max-width:480px){html body.mg-deliveries-page #mgJobPhotosDialog{padding:14px;width:94vw;max-width:94vw}#mgJobPhotosDialog .mg-proof-gallery{grid-template-columns:1fr}#mgJobPhotosDialog .mg-proof-image-slot img{height:200px}}
 </style>
 </body>
 </html>
