@@ -14,7 +14,6 @@ const disclosure=(title,fields,open=false)=>{
  const d=el("details","mg-edit-disclosure");d.open=open;d.append(el("summary","",title));
  const body=el("div","mg-edit-optional-grid");body.append(...fields);d.append(body);return d;
 };
-const optional=(section,ids,title)=>{const grid=section.querySelector(".edit-grid");grid.append(disclosure(title,ids.map(field)));};
 customer.classList.add("mg-edit-wide");
 const customerGrid=customer.querySelector(".edit-grid");
 const customerDetails=disclosure("Customer details",[...customerGrid.children]);
@@ -44,7 +43,6 @@ billing.classList.add("mg-edit-wide");billing.querySelector("h4").textContent="P
 const billingGrid=billing.querySelector(".edit-grid");
 const charges=disclosure("Additional charges",["editPriceAdditionalStops","editPriceWaitBlocks","editPriceHandlingFee","editPriceTolls","editPriceAfterHours","editPriceWeekend"].map(field));
 billingGrid.append(charges);
-const calcField=field("editCalculatePriceBtn");
 const driverSummary=el("div","mg-edit-finance-summary");
 const pay=el("span","","Driver pay —"),margin=el("span","","Delivery margin —");
 driverSummary.append(pay,margin);billingGrid.append(driverSummary);
@@ -63,10 +61,10 @@ const header=modal.querySelector(".edit-panel-sub");
 let context=null,loadVersion=0,extras=[],legMiles=[],busy=false,calcVersion=0;
 const read=id=>String($(id)?.value||"").trim();
 function firstDrop(){return {address:read("editDeliveryAddress"),city:read("editDeliveryCity"),state:read("editDeliveryState"),zip:read("editDeliveryZip"),suite_floor:read("editDeliverySuiteFloor"),business_name:read("editDeliveryBusinessName"),contact_name:read("editDeliveryContactName"),contact_phone:read("editDeliveryContactPhone"),instructions:read("editDeliveryInstructions"),deliver_by:read("editPreferredDeliveryTime")};}
-function pickupValue(){return {address:read("editPickupAddress"),city:read("editPickupCity"),state:read("editPickupState"),zip:read("editPickupZip")};}
+function pickupValue(){return {address:read("editPickupAddress"),city:read("editPickupCity"),state:read("editPickupState"),zip:read("editPickupZip"),suite_floor:read("editPickupSuiteFloor"),business_name:read("editPickupBusinessName"),contact_name:read("editPickupContactName"),contact_phone:read("editPickupContactPhone"),instructions:read("editPickupInstructions")};}
 function readExtras(){return [...stopList.querySelectorAll(".mg-edit-extra")].map(row=>{const out={};row.querySelectorAll("[data-stop-field]").forEach(n=>out[n.dataset.stopField]=n.value.trim());return out;});}
 function drops(){return [firstDrop(),...readExtras()].map((d,i)=>({...d,leg_miles:legMiles[i]??null}));}
-function routeKey(){return JSON.stringify([pickupValue(),...drops().map(({address,city,state,zip})=>({address,city,state,zip}))]);}
+function routeKey(){return JSON.stringify([pickupValue(),...drops()].map(({address,city,state,zip})=>({address,city,state,zip})));}
 let mileageKey="";
 function updateFinance(){
  const raw=read("editApprovedPrice").replace(/[^0-9.-]/g,"");
@@ -85,7 +83,7 @@ function updateCount(){
 function invalidate(){
  calcVersion++;legMiles=[];mileageKey="";
  $("editPriceMiles").value="";
- routeStatus.textContent="Route changed. Calculate miles or enter a reviewed total before saving.";
+ routeStatus.textContent="Route changed. Calculate miles or enter a reviewed total before saving.";updateCount();
 }
 const specs=[["address","Street address"],["city","City"],["state","State"],["zip","ZIP"],["deliver_by","Deliver by"],["suite_floor","Suite / Floor"],["business_name","Business"],["contact_name","Recipient"],["contact_phone","Phone"],["instructions","Instructions"]];
 function renderExtras(data,expandLast=false){
@@ -190,9 +188,9 @@ async function saveJob(id,patch){
  const manual=read("editPriceMiles");
  if(manual!==""&&(!Number.isFinite(Number(manual))||Number(manual)<=0))throw Error("Enter valid route miles.");
  if(core.totalMiles(checked.drops)===null&&checked.drops.length>1&&manual===""&&!window.confirm("Route miles have not been calculated. Save addresses without a mileage estimate?"))throw Error("Save cancelled.");
- if(Object.hasOwn(context.quote,"quoted_route_miles")&&manual!=="")patch.quoted_route_miles=Number(manual);
+ if(Object.hasOwn(context.quote,"quoted_route_miles"))patch.quoted_route_miles=manual!==""?Number(manual):null;
  busy=true;save.disabled=true;updateCount();
- try{return await request("POST",{action:"edit_job",quote_id:id,revision:context.revision,patch,drops:checked.drops});}
+ try{return await request("POST",{action:"edit_job",quote_id:id,revision:context.revision,patch,pickup:pickupValue(),drops:checked.drops});}
  finally{busy=false;save.disabled=false;updateCount();}
 }
 window.MGCompactEdit={open,saveJob};
