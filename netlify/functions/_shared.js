@@ -236,7 +236,7 @@ async function createStripeCheckoutSession({ quote, amountCents, siteUrl, succes
   return json;
 }
 
-async function sendResendEmail({ to, subject, html, text, from, attachments, idempotencyKey }) {
+async function sendResendEmail({ to, cc, subject, html, text, from, attachments, idempotencyKey }) {
   const apiKey = String(process.env.RESEND_API_KEY || "").trim();
   if (!apiKey) {
     return { configured: false };
@@ -252,6 +252,7 @@ async function sendResendEmail({ to, subject, html, text, from, attachments, ide
     body: JSON.stringify({
       from: String(from || process.env.RESEND_FROM_EMAIL || "MG Express <billing@mignexpress.com>"),
       to,
+      ...(Array.isArray(cc) && cc.length ? { cc } : {}),
       subject,
       html,
       text,
