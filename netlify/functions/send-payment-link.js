@@ -108,6 +108,8 @@ exports.handler = async function handler(event) {
     // overwrite the customer record.
     const alternateEmail = normalizeEmail(body.recipient_email);
     const alternatePhone = normalizePhone(body.recipient_phone);
+    const secondEmail = normalizeEmail(body.secondary_email);
+    if (secondEmail === null) return toJsonResponse(400, { error: "Enter a valid second email address." });
     if (alternateEmail === null) return toJsonResponse(400, { error: "Enter a valid alternate email address." });
     if (alternatePhone === null) return toJsonResponse(400, { error: "Enter a valid mobile number (10-digit US number or +country code)." });
 
@@ -128,6 +130,7 @@ exports.handler = async function handler(event) {
 
     const emailTo = alternateEmail || normalizeEmail(quote.customer_email) || "";
     const phoneTo = alternatePhone || normalizePhone(quote.customer_phone) || "";
+    const emailRecipients = [...new Map([emailTo, secondEmail].filter(Boolean).map(email => [email.toLowerCase(), email])).values()];
     if (mode === "email" && !emailTo) return toJsonResponse(400, { error: "No valid customer email. Enter an alternate email to send to." });
     if (mode === "text" && !phoneTo) return toJsonResponse(400, { error: "No valid customer mobile number. Enter an alternate number to text." });
     if (mode === "both" && !emailTo && !phoneTo) return toJsonResponse(400, { error: "No valid customer email or mobile number for this job." });
@@ -193,6 +196,7 @@ exports.handler = async function handler(event) {
     const sentVia = [];
     const errors = [];
     const recipients = {};
+    let emailSentCount = 0;
 
     if (mode !== "link" && !env.messagingEnabled) {
       errors.push("Preview mode: customer messages are disabled. Copy the Stripe link instead.");
@@ -201,20 +205,30 @@ exports.handler = async function handler(event) {
       if (mode === "both" && !phoneTo) errors.push("No customer phone number is stored for this job.");
       if ((mode === "email" || mode === "both") && emailTo) {
         const message = paymentEmail(quote, amountLabel, checkoutUrl);
-        try {
-          const result = await sendResendEmail({
-            from: "MG Express Quotes <quotes@notify.migenteexpress.com>",
-            to: emailTo,
-            subject: message.subject,
-            html: message.html,
-            text: message.text,
-            // Same link to the same address within ~10 minutes is sent once (double-click / retry safe).
-            idempotencyKey: `payment-link-${resolved.session.id}-${emailTo.toLowerCase()}-${Math.floor(Date.now() / 600000)}`.slice(0, 256)
-          });
-          if (result.configured) { sentVia.push("email"); recipients.email = maskEmail(emailTo); }
-          else errors.push("Email sending is not configured.");
-        } catch (error) {
-          errors.push(`Email failed: ${error.message}`);
+        // Separate messages avoid exposing the other recipient's email address.
+        // Both receive the same verified checkout session, never a second charge.
+        const sentEmails = [];
+        for (const address of emailRecipients) {
+          try {
+            const result = await sendResendEmail({
+              from: "MG Express Quotes <quotes@notify.migenteexpress.com>",
+              to: address,
+              subject: message.subject,
+              html: message.html,
+              text: message.text,
+              idempotencyKey: `payment-link-${resolved.session.id}-${address.toLowerCase()}-${Math.floor(Date.now() / 600000)}`.slice(0, 256)
+            });
+            if (result.configured) sentEmails.push(maskEmail(address));
+            else errors.push("Email sending is not configured.");
+          } catch (_error) {
+            errors.push("Email delivery failed for " + maskEmail(address) + ".");
+          }
+        }
+        emailSentCount = sentEmails.length;
+        if (emailSentCount) {
+          sentVia.push("email");
+          recipients.email = sentEmails[0];
+          recipients.emails = sentEmails;
         }
       }
       if ((mode === "text" || mode === "both") && phoneTo) {
@@ -233,6 +247,8 @@ exports.handler = async function handler(event) {
       sent: sentVia.length > 0,
       sent_via: sentVia,
       recipients,
+      email_sent_count: emailSentCount,
+      email_requested_count: (mode === "email" || mode === "both") ? emailRecipients.length : 0,
       used_alternate: { email: Boolean(alternateEmail), text: Boolean(alternatePhone) },
       errors,
       quote_id: quote.id,
