@@ -227,8 +227,8 @@ function contactLine(q, p) { const n=first(q[p+"_contact_name"],packedValue(q,[p
 function businessName(q,p) { return first(q[p+"_business_name"],q[p+"_company_name"],p==="pickup"?q.company_name:"",packedValue(q,[p==="pickup"?"Pickup company":"Delivery company",p==="pickup"?"Pickup business":"Delivery business"])); }
 function pieces(q) { return first(q.piece_count,q.package_quantity,q.quantity,packedValue(q,["Pieces / boxes","Pieces","Package count"])); }
 function weight(q) { return first(q.package_weight,q.estimated_weight,q.total_weight,packedValue(q,["Estimated total weight","Approx. weight","Weight"])); }
-function pickupTime(q) { return first(q.preferred_pickup_time,q.pickup_time,q.pickup_scheduled_at,q.pickup_at,packedValue(q,["Preferred pickup time","Pickup time"])); }
-function deliveryTime(q) { return first(q.preferred_delivery_time,q.delivery_time,q.delivery_scheduled_at,q.deliver_by,q.delivery_at,packedValue(q,["Deliver by time","Preferred delivery time","Delivery time"])); }
+function pickupTime(q) { return first(q.requested_pickup_time,q.preferred_pickup_time,q.pickup_time,q.pickup_scheduled_at,q.pickup_at,packedValue(q,["Preferred pickup time","Pickup time"])); }
+function deliveryTime(q) { return first(q.estimated_delivery_time,q.preferred_delivery_time,q.delivery_time,q.delivery_scheduled_at,q.deliver_by,q.delivery_at,packedValue(q,["Deliver by time","Preferred delivery time","Delivery time"])); }
 
 async function buildBol(q, extras = {}) {
   const stops = Array.isArray(extras.stops) ? extras.stops : [];
@@ -628,6 +628,7 @@ exports.handler = async event => {
       const label = {bol:"BOL",invoice:"Invoice",label:"Delivery-Label"}[previewType];
       return toJsonResponse(200,{ok:true,preview:true,filename:`MG-Express-${label}-${jobNumber(quote)}.pdf`,pdf_base64:pdf.toString("base64"),photos:extras.evidence.filter(e=>e.bytes).length,stops:extras.stops.length});
     }
+    if(quote.status==="awaiting_reschedule")return toJsonResponse(409,{error:"Send delivery documents after the revised schedule is confirmed."});
     const extras = await loadBolExtras(quote,body.photo_ids);
     const {to,cc} = documentRecipients(body,quote.customer_email,auth.user);
     if (!isProductionRequest(event) && String(process.env.PAYMENT_MESSAGES_ENABLED || "") !== "true") {
