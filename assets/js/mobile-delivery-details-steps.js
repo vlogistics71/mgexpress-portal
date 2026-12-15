@@ -43,7 +43,7 @@
     invoice:'<path d="M5 3h14v18l-3-2-4 2-4-2-3 2zM8 8h8m-8 4h8m-8 4h5"/>',
     "email-documents":'<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/>'
   };
-  const shortLabels = {"unassign-problem":"Problem Job",bol:"BOL",invoice:"Invoice","email-documents":"Email PDF"};
+  const shortLabels = {"unassign-problem":"Manage Job",bol:"BOL",invoice:"Invoice","email-documents":"Email PDF"};
   const dangerActions = new Set(["cancel","refund","retry-cancellation-email"]);
   function svg(paths) {
     return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+paths+'</svg>';
@@ -93,7 +93,6 @@
       return {drop,content};
     };
     const docs=makeDisclosure("Documents &amp; Invoices",actionIcons.invoice,"mg-documents-drop");
-    const problem=makeDisclosure("Problem Job",actionIcons["unassign-problem"],"mg-problem-drop");
     const danger=document.createElement("details");
     danger.className="mg-quick-danger";
     const summary=document.createElement("summary");
@@ -125,12 +124,10 @@
       button.replaceChildren(icon,labelNode);
       button.setAttribute("aria-label",label);
       if(documents.contains(marker)) docs.content.append(button);
-      else if(key==="unassign-problem") problem.content.append(button);
       else grid.append(button);
     }
     if(!grid.children.length)grid.hidden=true;
     if(docs.content.children.length)extra.append(docs.drop);
-    if(problem.content.children.length)extra.append(problem.drop);
     if(dangerGrid.children.length)extra.append(danger);
     workflow.append(extra);
   }
