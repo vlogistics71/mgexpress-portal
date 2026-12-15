@@ -408,12 +408,18 @@
       .invoice-table tr {break-inside:avoid}
     }
   </style>
+<style id="bol-graphite-proof">
+@media screen{html,body{background:#111419!important;background-image:none!important}body .controls{background:#161b23!important;background-image:none!important;border:1px solid #34434c!important;box-shadow:none!important}body .controls .btn,#bolRecipientDialog .btn{background:rgba(56,189,248,.06)!important;background-image:none!important;color:#38bdf8!important;border:1px solid #345b7b!important;box-shadow:none!important;font-family:system-ui,sans-serif!important}body .status-text{color:#b8c7d8!important}#bolRecipientDialog{width:min(92vw,460px);border:1px solid #345b7b;border-radius:12px;background:#161b23;color:#f5faff;padding:20px;font:15px system-ui,sans-serif}#bolRecipientDialog::backdrop{background:rgba(0,0,0,.65)}#bolRecipientDialog input{display:block;width:100%;box-sizing:border-box;margin-top:8px;padding:10px;border:1px solid #345b7b;border-radius:8px;background:#111419;color:#fff}#bolRecipientDialog p{font-size:13px;color:#b8c7d8}.bol-send-actions{display:flex;justify-content:flex-end;gap:8px}}
+.bol-proof-page{background:#fff;color:#17221e;margin-top:22px;padding:22px;border-top:1px solid #34434c}.bol-proof-page h2{font-size:20px}.bol-proof-grid{display:grid;grid-template-columns:1fr 1fr;gap:18px}.bol-proof-grid img{display:block;width:100%;height:auto;max-height:320px;object-fit:contain;margin:10px 0}.bol-proof-grid p{font-size:12px}
+@media print{#bolRecipientDialog{display:none!important}.bol-proof-page{break-before:page;page-break-before:always;border:0;margin:0;padding:18px}.bol-proof-grid>div{break-inside:avoid}.bol-document,.bol-preview-scroll{height:auto!important;max-height:none!important;overflow:visible!important}}
+</style>
 </head>
 <body>
   <div class="screen-shell">
     <div class="controls" id="screenControls">
       <div class="control-actions">
         <button class="btn" id="printBtn" type="button">Print / Save PDF</button>
+        <button class="btn" id="downloadBolBtn" type="button">Download PDF + Photos</button>
         <button class="btn" id="sendBolBtn" type="button">Send BOL</button>
         <button class="btn" id="backBtn" type="button">Back</button>
       </div>
@@ -427,6 +433,7 @@
     </div>
   </div>
 
+  <dialog id="bolRecipientDialog"><form id="bolEmailForm"><h2>Send Bill of Lading</h2><label for="bolToEmail">To — edit or add emails</label><input id="bolToEmail" type="email" required multiple autocomplete="email" placeholder="customer@example.com"><p>Separate addresses with commas. Your saved customer email will not change. A copy is sent automatically to the dispatch email.</p><p id="bolSendMessage" role="status"></p><div class="bol-send-actions"><button type="button" class="btn" id="bolCancelSend">Cancel</button><button type="submit" class="btn" id="bolConfirmSend">Send BOL PDF</button></div></form></dialog>
   <script>
     (function () {
       "use strict";
@@ -783,7 +790,7 @@
           + "  <div class=\"footer-doc\">MG Express Delivery Documentation</div>"
           + "</footer>";
 
-        statusText.textContent = "BOL ready. Use Print / Save PDF for one-page Letter output.";
+        statusText.textContent = "BOL ready. Download PDF + Photos for the full document.";
       }
 
       function showError(message) {
@@ -793,61 +800,80 @@
         statusText.textContent = "Unable to load BOL.";
       }
 
-      function sendBol() {
-        if (!state.quote || !state.id) {
-          statusText.textContent = "Cannot send BOL before data loads.";
-          return;
+      async function documentRequest(payload) {
+        const {data,error}=await client.auth.getSession();
+        if(error||!data?.session?.access_token)throw Error("Please sign in again.");
+        const response=await fetch("/api/send-document-package",{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+data.session.access_token},body:JSON.stringify({quote_id:state.id,...payload})});
+        const result=await response.json();
+        if(!response.ok||!result.ok)throw Error(result.error||"Unable to process document.");
+        return result;
+      }
+      const recipientDialog=document.getElementById("bolRecipientDialog");
+      const recipientInput=document.getElementById("bolToEmail");
+      const confirmSend=document.getElementById("bolConfirmSend");
+      let sending=false;
+      function sendBol(){
+        if(!state.quote||!state.id)return;
+        recipientInput.value=state.quote.customer_email||state.quote.email||"";
+        document.getElementById("bolSendMessage").textContent="";
+        recipientDialog.showModal();
+      }
+      recipientDialog.addEventListener("cancel",e=>{if(sending)e.preventDefault();});
+      document.getElementById("bolCancelSend").addEventListener("click",()=>{if(!sending)recipientDialog.close();});
+      document.getElementById("bolEmailForm").addEventListener("submit",async e=>{
+        e.preventDefault();
+        if(sending||!recipientInput.reportValidity())return;
+        sending=true;confirmSend.disabled=true;
+        const message=document.getElementById("bolSendMessage");
+        message.textContent="Sending BOL PDF...";
+        try{
+          const result=await documentRequest({bol_only:true,to_email:recipientInput.value.trim()});
+          statusText.textContent="BOL accepted by email service. "+(result.cc?.length?"CC: "+result.cc.join(", "):"Copy address already included.");
+          recipientDialog.close();
+        }catch(e){message.textContent=e.message||"Unable to send BOL.";}
+        finally{sending=false;confirmSend.disabled=false;}
+      });
+      async function downloadBol(){
+        if(!state.id||!state.quote)return;
+        const button=document.getElementById("downloadBolBtn");
+        button.disabled=true;
+        try{
+          const result=await documentRequest({preview_bol:true});
+          const bytes=Uint8Array.from(atob(result.pdf_base64),c=>c.charCodeAt(0));
+          const url=URL.createObjectURL(new Blob([bytes],{type:"application/pdf"}));
+          const a=document.createElement("a");a.href=url;a.download=result.filename;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);
+          statusText.textContent="BOL PDF downloaded.";
+        }catch(e){statusText.textContent=e.message;}
+        finally{button.disabled=false;}
+      }
+      function evidencePath(q,stage){
+        let path=String(q[stage+"_photo_url"]||"").trim();
+        if(path.startsWith("https://")||path.startsWith("http://")){
+          try{const u=new URL(path),prefix="/storage/v1/object/public/delivery-photos/";if(u.origin!==new URL(window.MG_CONFIG.supabaseUrl).origin||!u.pathname.startsWith(prefix))return "";path=decodeURIComponent(u.pathname.slice(prefix.length));}catch(_){return "";}
         }
-
-        const email = firstPresentValue([
-          state.quote.customer_email,
-          state.quote.email
-        ]);
-
-        const phone = firstPresentValue([
-          state.quote.customer_phone,
-          state.quote.delivery_contact_phone,
-          state.quote.pickup_contact_phone,
-          state.quote.phone
-        ]);
-
-        if (!email && !phone) {
-          statusText.textContent = "No customer email or phone is available for this delivery.";
-          return;
-        }
-
-        const bolUrl = window.location.origin + "/bol.html?id=" + encodeURIComponent(state.id);
-        const jobNumber = firstPresentValue([state.quote.job_number, state.id]);
-        const subject = "MG Express Bill of Lading " + jobNumber;
-        const body = [
-          "MG Express Bill of Lading",
-          "Job: " + jobNumber,
-          "Link: " + bolUrl,
-          "",
-          "Note: Automatic PDF attachment is not yet implemented. Use Print / Save PDF first."
-        ].join("\n");
-
-        if (email && phone) {
-          const useEmail = window.confirm("Send BOL using email? Select Cancel to use SMS.");
-          if (useEmail) {
-            window.location.href = "mailto:" + encodeURIComponent(email) + "?subject=" + encodeURIComponent(subject) + "&body=" + encodeURIComponent(body);
-            statusText.textContent = "Email composer opened. Automatic PDF attachments are not yet implemented.";
-            return;
-          }
-
-          window.location.href = "sms:" + encodeURIComponent(phone) + "?&body=" + encodeURIComponent(body);
-          statusText.textContent = "SMS composer opened. Automatic PDF attachments are not yet implemented.";
-          return;
-        }
-
-        if (email) {
-          window.location.href = "mailto:" + encodeURIComponent(email) + "?subject=" + encodeURIComponent(subject) + "&body=" + encodeURIComponent(body);
-          statusText.textContent = "Email composer opened. Automatic PDF attachments are not yet implemented.";
-          return;
-        }
-
-        window.location.href = "sms:" + encodeURIComponent(phone) + "?&body=" + encodeURIComponent(body);
-        statusText.textContent = "SMS composer opened. Automatic PDF attachments are not yet implemented.";
+        const p=path.split("/");
+        return p.length===3&&q.assigned_driver_id&&p[0]===String(q.assigned_driver_id)&&p[1]===String(q.id)&&new RegExp("^"+stage+"-\\d{13}\\.jpg$").test(p[2])?path:"";
+      }
+      async function renderProof(q){
+        if(!q.pickup_photo_url&&!q.delivery_photo_url)return;
+        const page=document.createElement("section");page.className="bol-proof-page";
+        const heading=document.createElement("h2");heading.textContent="PROOF OF DELIVERY";page.append(heading);
+        const detail=document.createElement("p");detail.textContent="Received by: "+(q.pod_recipient_name||"Not recorded")+" • Completed: "+(q.completed_at?new Date(q.completed_at).toLocaleString("en-US",{timeZone:"America/Denver"})+" MT":"Not recorded");page.append(detail);
+        const grid=document.createElement("div");grid.className="bol-proof-grid";page.append(grid);bolDocument.append(page);
+        await Promise.all(["pickup","delivery"].map(async stage=>{
+          if(!q[stage+"_photo_url"])return;
+          const card=document.createElement("div"),title=document.createElement("strong"),caption=document.createElement("p");
+          title.textContent=stage==="pickup"?"Pickup photo":"Delivery photo";card.append(title);grid.append(card);
+          const path=evidencePath(q,stage);
+          try{if(!path)throw Error("Invalid reference");
+            const {data,error}=await client.storage.from("delivery-photos").createSignedUrl(path,600);
+            if(error||!data?.signedUrl)throw Error("Photo unavailable");
+            const img=document.createElement("img");img.alt=title.textContent;img.src=data.signedUrl;card.append(img);
+            img.addEventListener("error",()=>{img.remove();caption.textContent="Photo could not be displayed. Try Download PDF + Photos.";});
+            const at=q[stage+"_photo_uploaded_at"];caption.textContent=at?new Date(at).toLocaleString("en-US",{timeZone:"America/Denver"})+" MT":"Upload time not recorded";
+          }catch(_){caption.textContent="Photo could not be displayed. Try Download PDF + Photos.";}
+          card.append(caption);
+        }));
       }
 
       function bindEvents() {
@@ -856,6 +882,7 @@
         });
 
         sendBolBtn.addEventListener("click", sendBol);
+        document.getElementById("downloadBolBtn").addEventListener("click",downloadBol);
 
         backBtn.addEventListener("click", function () {
           const fallback = resolveBackUrl();
@@ -894,6 +921,7 @@
 
           state.quote = await loadQuoteById(state.id);
           renderBol(state.quote);
+          await renderProof(state.quote);
         } catch (error) {
           showError(error && error.message ? error.message : "Unable to load this bill of lading.");
         }
