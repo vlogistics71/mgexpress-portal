@@ -184,13 +184,16 @@ exports.handler = async event => {
     if (!quoteId) return toJsonResponse(400, { error: "Missing quote_id" });
     const quote = await loadQuoteById(quoteId, "*");
     if (!quote) return toJsonResponse(404, { error: "Delivery not found" });
-    const extras = await loadBolExtras(quote);
-    if (body.preview_bol === true) {
-      // Download-only review of the BOL; nothing is emailed.
-      const bolOnly = await buildBol(quote, extras);
-      if (bolOnly.length > 4 * 1024 * 1024) return toJsonResponse(413, {error:"PDF is too large for online download. Use Print / Save PDF on the BOL viewer or send by email."});
-      return toJsonResponse(200, { ok: true, preview: true, filename: `MG-Express-BOL-${jobNumber(quote)}.pdf`, pdf_base64: bolOnly.toString("base64"), photos: extras.evidence.filter(e => e.bytes).length, stops: extras.stops.length });
+    const previewType = body.preview_bol === true ? "bol" : body.preview_document;
+    if (previewType !== undefined && !["bol","invoice","label"].includes(previewType)) return toJsonResponse(400,{error:"Invalid document preview type."});
+    if (previewType) {
+      const extras = previewType==="bol" ? await loadBolExtras(quote) : {stops:[],evidence:[]};
+      const pdf = previewType==="bol" ? await buildBol(quote,extras) : previewType==="invoice" ? await buildInvoice(quote) : await buildLabel(quote);
+      if (pdf.length > 4 * 1024 * 1024) return toJsonResponse(413,{error:"This PDF is too large for online preview. No email was sent."});
+      const label = {bol:"BOL",invoice:"Invoice",label:"Delivery-Label"}[previewType];
+      return toJsonResponse(200,{ok:true,preview:true,filename:`MG-Express-${label}-${jobNumber(quote)}.pdf`,pdf_base64:pdf.toString("base64"),photos:extras.evidence.filter(e=>e.bytes).length,stops:extras.stops.length});
     }
+    const extras = await loadBolExtras(quote);
     const {to,cc} = documentRecipients(body,quote.customer_email,auth.user);
     if (!isProductionRequest(event) && String(process.env.PAYMENT_MESSAGES_ENABLED || "") !== "true") {
       return toJsonResponse(409, { error: "Preview deploy: customer emails are disabled. Use the BOL preview download instead." });
