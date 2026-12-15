@@ -79,7 +79,7 @@ function isPaidOrComplete(session) {
 }
 
 function sessionMatches(session, quote, amountCents, nowSeconds) {
-  return session?.status === "open" &&
+  return !session?.metadata?.reschedule_offer_id && session?.status === "open" &&
     session.mode === "payment" &&
     session.currency === "usd" &&
     session.amount_total === amountCents &&
@@ -138,16 +138,17 @@ async function expireSession(session) {
  * dryRun: read Stripe only; never create or expire (used on deploy previews
  * running with a live Stripe key).
  */
-async function resolveCheckoutSession({ quote, amountCents, dryRun = false, nowSeconds = Math.floor(Date.now() / 1000) }) {
+async function resolveCheckoutSession({ quote, amountCents, dryRun = false, nowSeconds = Math.floor(Date.now() / 1000), checkQuote = ensureNoOffer }) {
   if (!quote?.id) throw Object.assign(new Error("Job not found"), { statusCode: 404 });
   if (!Number.isSafeInteger(amountCents) || amountCents <= 0) throw Object.assign(new Error("Invalid amount"), { statusCode: 400 });
 
-  await ensureNoOffer(quote.id);
+  await checkQuote(quote.id);
   const sessions = await listJobSessions(quote.id, nowSeconds);
   if (sessions.some(isPaidOrComplete)) {
     throw Object.assign(new Error("Stripe already shows a completed payment for this job. Wait for the payment confirmation instead of sending another link."), { statusCode: 409, code: "already_paid_in_stripe" });
   }
 
+  if(sessions.some(session=>session.status==="open"&&session.metadata?.reschedule_offer_id))throw Object.assign(new Error("A revised schedule checkout is open. Manage the offer instead."),{statusCode:409});
   const open = sessions.filter(session => session.status === "open").sort((a, b) => Number(b.created) - Number(a.created));
   const keep = open.find(session => sessionMatches(session, quote, amountCents, nowSeconds)) || null;
   const stale = open.filter(session => session !== keep);
@@ -160,11 +161,12 @@ async function resolveCheckoutSession({ quote, amountCents, dryRun = false, nowS
   // so exactly one payable Checkout exists for the job.
   const expired = [];
   for (const session of stale) {
+    await checkQuote(quote.id);
     await expireSession(session);
     expired.push(session.id);
   }
 
-  await ensureNoOffer(quote.id);
+  await checkQuote(quote.id);
   if (keep) return { session: keep, reused: true, expired_session_ids: expired };
 
   const created = await stripeRequest("POST", "/checkout/sessions", checkoutParams(quote, amountCents), {
@@ -177,7 +179,7 @@ async function resolveCheckoutSession({ quote, amountCents, dryRun = false, nowS
     // Idempotent replay of a session that already closed: never send it.
     throw Object.assign(new Error("The previous Stripe link for this job just closed. Try again."), { statusCode: 409 });
   }
-  try{await ensureNoOffer(quote.id);}catch(e){await expireSession(created);throw e;}
+  try{await checkQuote(quote.id);}catch(e){await expireSession(created);throw e;}
   return { session: created, reused: false, expired_session_ids: expired };
 }
 
