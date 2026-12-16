@@ -413,7 +413,7 @@
 .bol-proof-page{background:#fff;color:#17221e;margin-top:22px;padding:22px;border-top:1px solid #34434c}.bol-proof-page h2{font-size:20px}.bol-proof-grid{display:grid;grid-template-columns:1fr 1fr;gap:18px}.bol-proof-grid img{display:block;width:100%;height:auto;max-height:320px;object-fit:contain;margin:10px 0}.bol-proof-grid p{font-size:12px}
 @media print{#bolRecipientDialog{display:none!important}.bol-proof-page{break-before:page;page-break-before:always;border:0;margin:0;padding:18px}.bol-proof-grid>div{break-inside:avoid}.bol-document,.bol-preview-scroll{height:auto!important;max-height:none!important;overflow:visible!important}}
 </style>
-<script src="/assets/js/document-review.js?v=20261215-inline-preview"></script>
+<script src="/assets/js/document-review.js?v=20261215-bol-single-email"></script>
 <link rel="stylesheet" href="/assets/css/proof-photos.css?v=1">
 <script src="/assets/js/proof-photos.js?v=1"></script>
 <style id="mg-bol-shared-pdf-viewer">
@@ -449,7 +449,7 @@ body .controls button:disabled{opacity:.5;cursor:not-allowed}
     </div>
   </div>
 
-  <dialog id="bolRecipientDialog"><form id="bolEmailForm"><h2>Send Bill of Lading</h2><label for="bolToEmail">To — edit or add emails</label><input id="bolToEmail" type="email" required multiple autocomplete="email" placeholder="customer@example.com"><p>Separate addresses with commas. Your saved customer email will not change. A copy is sent automatically to the dispatch email.</p><p id="bolSendMessage" role="status"></p><div class="bol-send-actions"><button type="button" class="btn" id="bolCancelSend">Cancel</button><button type="submit" class="btn" id="bolConfirmSend">Send BOL PDF</button></div></form></dialog>
+  <dialog id="bolRecipientDialog"><form id="bolEmailForm"><h2>Send Bill of Lading</h2><label for="bolToEmail">To — edit or add emails</label><input id="bolToEmail" type="email" required multiple autocomplete="email" placeholder="customer@example.com"><p>Separate addresses with commas. Your saved customer email will not change.</p><label style="display:flex;align-items:center;gap:8px;font-size:13px"><input id="bolCopyDispatch" type="checkbox" style="width:16px;height:16px;margin:0;flex:0 0 auto;accent-color:#38bdf8"> Send a copy to dispatch (optional)</label><p id="bolSendMessage" role="status"></p><div class="bol-send-actions"><button type="button" class="btn" id="bolCancelSend">Cancel</button><button type="submit" class="btn" id="bolConfirmSend">Send BOL PDF</button></div></form></dialog>
   <script>
     (function () {
       "use strict";
@@ -751,9 +751,11 @@ body .controls button:disabled{opacity:.5;cursor:not-allowed}
       const recipientDialog=document.getElementById("bolRecipientDialog");
       const recipientInput=document.getElementById("bolToEmail");
       const confirmSend=document.getElementById("bolConfirmSend");
-      let sending=false, selectedPhotoIds;
+      const copyDispatch=document.getElementById("bolCopyDispatch");
+      let sending=false, selectedPhotoIds, sendRequestId, sendSignature;
       function sendBol(){
-        if(!state.quote||!state.id||selectedPhotoIds===undefined)return;
+        if(sending||recipientDialog.open||!state.quote||!state.id||selectedPhotoIds===undefined)return;
+        copyDispatch.checked=false;sendRequestId=undefined;sendSignature=undefined;
         recipientInput.value=state.quote.customer_email||state.quote.email||"";
         document.getElementById("bolSendMessage").textContent="";
         recipientDialog.showModal();
@@ -770,11 +772,14 @@ body .controls button:disabled{opacity:.5;cursor:not-allowed}
           const {data,error}=await client.auth.getSession();
           if(error||!data?.session?.access_token)throw Error("Please sign in again.");
           const recipient=recipientInput.value.trim();
-          const confirmed=await window.MGDocumentReview.review({quoteId:state.id,token:data.session.access_token,recipient,kind:"bol",initialPhotoIds:selectedPhotoIds});
+          const copy=copyDispatch.checked;
+          const confirmed=await window.MGDocumentReview.review({quoteId:state.id,token:data.session.access_token,recipient,kind:"bol",initialPhotoIds:selectedPhotoIds,copyDispatch:copy});
           if(!confirmed){message.textContent="BOL not sent.";return;}
           message.textContent="Sending BOL PDF...";
-          const result=await documentRequest({bol_only:true,to_email:recipient,photo_ids:confirmed.photoIds});
-          statusText.textContent="BOL accepted by email service. "+(result.cc?.length?"CC: "+result.cc.join(", "):"Copy address already included.");
+          const signature=JSON.stringify([recipient,copy,[...confirmed.photoIds].sort()]);
+          if(!sendRequestId||signature!==sendSignature){sendRequestId=crypto.randomUUID();sendSignature=signature;}
+          const result=await documentRequest({bol_only:true,to_email:recipient,photo_ids:confirmed.photoIds,copy_dispatch:copy,send_request_id:sendRequestId});
+          statusText.textContent="BOL accepted by email service. "+(result.cc?.length?"CC: "+result.cc.join(", "):"No extra dispatch copy.");
           recipientDialog.close();
         }catch(e){message.textContent=e.message||"Unable to send BOL.";}
         finally{sending=false;confirmSend.disabled=false;}
