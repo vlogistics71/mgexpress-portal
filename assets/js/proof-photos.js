@@ -15,9 +15,9 @@
   for(const id of selected)if(!allowed.has(id))selected.delete(id);
   const grid=el("div");grid.className="mg-proof-gallery";
   const summary=el("p");summary.className="mg-proof-caption mg-proof-screen";
-  function report(){summary.textContent=selectable?selected.size+" of "+photos.length+" photos included in this BOL. Originals remain saved.":photos.length+" linked proof photo"+(photos.length===1?"":"s")+".";
+  function report(){summary.textContent=selectable?selected.size+" of "+photos.length+" photos included in this BOL. Originals remain saved.":photos.length+" saved proof photo"+(photos.length===1?"":"s")+".";
    host.classList.toggle("mg-proof-none-selected",selectable&&selected.size===0);onChange?.([...selected]);}
-  if(!photos.length){host.append(el("p","No linked proof photos for this job."));report();return {ids:()=>[...selected]};}
+  if(!photos.length){host.append(el("p","No saved proof photos for this job."));report();return {ids:()=>[...selected]};}
   host.append(summary,grid);
   for(const photo of photos){
    const card=el("div");card.className="mg-proof-card";
