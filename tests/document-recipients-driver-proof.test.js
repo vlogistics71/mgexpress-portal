@@ -25,3 +25,16 @@ test("driver evidence only uses matching private job paths", async()=>{
  assert.deepEqual(calls,[["delivery-photos",q.pickup_photo_url],["delivery-photos",q.delivery_photo_url]]);
  assert.equal(result.length,2);
 });
+
+
+test("standalone BOL sends to recipient only by default; dispatch copy is opt-in and deduped",()=>{
+ const prev=process.env.MG_DOCUMENT_CC_EMAIL;
+ try{
+  process.env.MG_DOCUMENT_CC_EMAIL="dispatch@example.com";
+  const staff={email:"staff@example.com"};
+  assert.deepEqual(documentRecipients({bol_only:true,to_email:"customer@example.com, CUSTOMER@example.com"},"old@example.com",staff),{to:["CUSTOMER@example.com"],cc:[]});
+  assert.deepEqual(documentRecipients({bol_only:true,copy_dispatch:true,to_email:"customer@example.com"},"old@example.com",staff),{to:["customer@example.com"],cc:["dispatch@example.com"]});
+  assert.deepEqual(documentRecipients({bol_only:true,copy_dispatch:true,to_email:"DISPATCH@example.com"},"old@example.com",staff),{to:["DISPATCH@example.com"],cc:[]});
+  assert.deepEqual(documentRecipients({to_email:"customer@example.com"},"old@example.com",staff),{to:["customer@example.com"],cc:["dispatch@example.com"]});
+ }finally{if(prev===undefined)delete process.env.MG_DOCUMENT_CC_EMAIL;else process.env.MG_DOCUMENT_CC_EMAIL=prev;}
+});
