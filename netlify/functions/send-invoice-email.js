@@ -1,4 +1,5 @@
 const { documentRecipients } = require("./_document-recipients");
+const { createHash } = require("node:crypto");
 const { isProductionRequest } = require("./_payment-environment");
 const {
   getSiteUrl,
@@ -383,13 +384,17 @@ exports.handler = async function handler(event) {
 
     if (body.preview_email === true) return toJsonResponse(200,{ok:true,preview:true,subject:email.subject,text:email.text,html:email.html,to,cc});
 
+    const requestId=body.send_request_id;
+    if(requestId!==undefined&&(typeof requestId!=="string"||!/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(requestId)))return toJsonResponse(400,{error:"Invalid invoice send request ID."});
+    const idempotencyKey=requestId ? "invoice-"+createHash("sha256").update(JSON.stringify([String(user.id),quoteId,requestId])).digest("hex") : undefined;
     const emailResult = await sendResendEmail({
       from: INVOICE_SENDER,
       to,
       cc,
       subject: email.subject,
       html: email.html,
-      text: email.text
+      text: email.text,
+      idempotencyKey
     });
 
     if (!emailResult.configured) {

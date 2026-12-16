@@ -2951,13 +2951,14 @@
     const customerEmail=chosen.trim();
     if(!customerEmail)throw new Error("Enter at least one email address.");
     const token=await dispatchAccessToken();
-    const review=await window.MGDocumentReview.review({quoteId:delivery.id,token,recipient:customerEmail,kind:"package"});
+    const copyDispatch=window.confirm("Optional: send a copy of these documents to dispatch? OK = include a copy; Cancel = customer only. You will review before sending.");
+    const review=await window.MGDocumentReview.review({quoteId:delivery.id,token,recipient:customerEmail,kind:"package",copyDispatch});
     if(!review)return;
 
     const response = await fetch("/api/send-document-package", {
       method: "POST",
       headers: { "Content-Type": "application/json", Authorization: "Bearer " + token },
-      body: JSON.stringify({ quote_id: delivery.id, to_email: customerEmail, photo_ids:review.photoIds })
+      body: JSON.stringify({ quote_id: delivery.id, to_email: customerEmail, photo_ids:review.photoIds,copy_dispatch:copyDispatch,send_request_id:crypto.randomUUID() })
     });
     const data = await response.json().catch(() => ({}));
     if (!response.ok) throw new Error(data.error || "Unable to email the document package.");

@@ -454,7 +454,7 @@
       .invoice-table tr {break-inside:avoid}
     }
   </style>
-<script src="/assets/js/document-review.js?v=20261215-inline-preview"></script>
+<script src="/assets/js/document-review.js?v=20261215-single-document-email"></script>
 <style id="mg-shared-invoice-view-style">
 @media screen{body .invoice-preview-scroll{width:min(100%,1050px);padding:0!important;overflow:visible!important}body #invoiceDocument.mg-shared-invoice-view{width:100%!important;min-width:0!important;max-width:100%!important;height:auto!important;min-height:100px;padding:0!important;background:#161b23!important;border:1px solid #345b7b!important;border-radius:8px;overflow:hidden;box-shadow:none!important;color:#dcebff}#invoiceDocument.mg-shared-invoice-view iframe{display:block;width:100%;height:78vh;min-height:300px;border:0;background:white}#invoiceDocument.mg-shared-invoice-view p{padding:16px;color:#dcebff;font:14px system-ui,sans-serif}body .controls button[hidden]{display:none!important}body .controls button:disabled{opacity:.5;cursor:not-allowed}}
 </style></head>
@@ -962,6 +962,8 @@
       }
 
       function openSendModal() {
+        if(invoiceSending||sendInvoiceModal.classList.contains("open"))return;
+        invoiceSendRequestId=undefined;invoiceSendSignature=undefined;
         if (!state.quote) {
           statusText.textContent = "Cannot send invoice before data loads.";
           return;
@@ -974,7 +976,7 @@
         sendInvoiceMeta.innerHTML = ""
           + "<div class=\"modal-line\"><span class=\"modal-label\">Customer:</span>" + escapeHtml(customerName) + "</div>"
           + '<div class="modal-line"><label class="modal-label" for="invoiceToEmail">To:</label><input id="invoiceToEmail" type="email" multiple autocomplete="email" placeholder="Add email address" style="width:100%;min-height:40px;padding:8px;border:1px solid #345b7b;border-radius:8px;background:#161b23;color:#f5faff"></div>'
-          + '<div class="modal-line">Edit or add addresses separated by commas. The saved customer email stays unchanged. A copy is automatically sent to your dispatch email.</div>'
+          + '<div class="modal-line">Edit or add addresses separated by commas. The saved customer email stays unchanged.</div><div class="modal-line"><label style="display:flex;align-items:center;gap:8px"><input id="invoiceCopyDispatch" type="checkbox" style="width:16px;height:16px;min-height:0;accent-color:#38bdf8"> Send a copy to dispatch (optional)</label></div>'
           + (hasValue(customerPhone)
             ? "<div class=\"modal-line\"><span class=\"modal-label\">Phone:</span>" + escapeHtml(customerPhone) + "</div>"
             : "")
@@ -1051,7 +1053,7 @@
         return lines.join("\n");
       }
 
-      let invoiceSending = false;
+      let invoiceSending = false, invoiceSendRequestId, invoiceSendSignature;
       async function sendInvoiceByEmail(email, phone, alsoSendText) {
         if(invoiceSending)return;
         if (!hasValue(email)) {
@@ -1077,8 +1079,11 @@
             throw new Error("Please sign in again to send invoice emails.");
           }
 
-          const confirmed=await window.MGDocumentReview.review({quoteId:state.id,token:accessToken,recipient:email,kind:"invoice"});
+          const copyDispatch=document.getElementById("invoiceCopyDispatch")?.checked===true;
+          const confirmed=await window.MGDocumentReview.review({quoteId:state.id,token:accessToken,recipient:email,kind:"invoice",copyDispatch});
           if(!confirmed){statusText.textContent="Invoice not sent.";return;}
+          const signature=JSON.stringify([email,copyDispatch]);
+          if(!invoiceSendRequestId||signature!==invoiceSendSignature){invoiceSendRequestId=crypto.randomUUID();invoiceSendSignature=signature;}
           statusText.textContent="Sending invoice email...";
           const response = await fetch(SEND_INVOICE_EMAIL_ENDPOINT, {
             method: "POST",
@@ -1087,7 +1092,7 @@
               "Authorization": "Bearer " + accessToken
             },
             body: JSON.stringify({
-              quote_id: state.id, to_email: email
+              quote_id: state.id, to_email: email, copy_dispatch:copyDispatch,send_request_id:invoiceSendRequestId
             })
           });
 
@@ -1096,7 +1101,7 @@
             throw new Error(data.error || "Unable to send invoice email.");
           }
 
-          statusText.textContent = "Invoice accepted by email service. " + (data.cc?.length ? "CC: " + data.cc.join(", ") : "Copy address already included.");
+          statusText.textContent = "Invoice accepted by email service. " + (data.cc?.length ? "CC: " + data.cc.join(", ") : "No extra dispatch copy.");
 
           if (alsoSendText && hasValue(phone)) {
             const message = buildCustomerMessageBody();

@@ -9,7 +9,7 @@
   return data;
  }
  function node(tag,text,className){const el=document.createElement(tag);if(text)el.textContent=text;if(className)el.className=className;return el;}
- async function review({quoteId,token,recipient,kind,initialPhotoIds}){
+ async function review({quoteId,token,recipient,kind,initialPhotoIds,copyDispatch=false}){
   if(active)return false;
   active=true;
   const dialog=node("dialog","","mg-doc-review");
@@ -38,9 +38,9 @@
   if(kind==="invoice"){
    message.textContent="Preparing invoice email preview…";
    try{
-    const data=await request("/api/send-invoice-email",token,{quote_id:quoteId,to_email:recipient,preview_email:true});
+    const data=await request("/api/send-invoice-email",token,{quote_id:quoteId,to_email:recipient,preview_email:true,copy_dispatch:copyDispatch});
     if(settled)return result;
-    to.textContent="To: "+data.to.join(", ");cc.textContent="CC: "+(data.cc?.join(", ")||"Copy address already included");
+    to.textContent="To: "+data.to.join(", ");cc.textContent="CC: "+(data.cc?.join(", ")||"None");
     content.append(node("p","Subject: "+data.subject));
     // Sandbox the exact email body; no script, network, forms or navigation.
     const frame=node("iframe");frame.setAttribute("sandbox","");frame.title="Outgoing invoice email preview";frame.tabIndex=-1;frame.style.pointerEvents="none";
@@ -55,9 +55,9 @@
    const types=kind==="bol"?[["bol","BOL + proof photos"]]:[["invoice","Invoice PDF"],["bol","BOL + proof photos"],["label","Delivery label PDF"]];
    message.textContent="Checking email recipients…";
    try {
-    const envelope=await request("/api/send-document-package",token,{quote_id:quoteId,to_email:recipient,preview_email:true,bol_only:kind==="bol"});
+    const envelope=await request("/api/send-document-package",token,{quote_id:quoteId,to_email:recipient,preview_email:true,bol_only:kind==="bol",copy_dispatch:copyDispatch});
     if(settled)return result;
-    to.textContent="To: "+envelope.to.join(", ");cc.textContent="CC: "+(envelope.cc?.join(", ")||"Copy address already included");
+    to.textContent="To: "+envelope.to.join(", ");cc.textContent="CC: "+(envelope.cc?.join(", ")||"None");
     content.append(node("p","Subject: "+envelope.subject));
     const photos=await window.MGProofPhotos.list(quoteId,token);
     if(settled)return result;

@@ -1,6 +1,7 @@
 const { documentRecipients } = require("./_document-recipients");
 const { PDFDocument, StandardFonts, rgb } = require("pdf-lib");
 const fs = require("fs");
+const { createHash } = require("node:crypto");
 const path = require("path");
 const { loadQuoteById, requireDispatchAccess, sendResendEmail, supabaseRequest, toJsonResponse } = require("./_shared");
 const { appendEvidencePages, listEvidence, loadEvidence, makeStorageFetch } = require("./_bol-evidence");
@@ -672,6 +673,9 @@ exports.handler = async event => {
       return toJsonResponse(409, { error: "Preview deploy: customer emails are disabled. Use the BOL preview download instead." });
     }
 
+    const requestId=body.send_request_id;
+    if(requestId!==undefined&&(typeof requestId!=="string"||!/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(requestId)))return toJsonResponse(400,{error:"Invalid document send request ID."});
+    const idempotencyKey=requestId ? "document-"+createHash("sha256").update(JSON.stringify([String(auth.user.id),quoteId,body.bol_only===true,requestId])).digest("hex") : undefined;
     const bol = await buildBol(quote,extras);
     const job = jobNumber(quote);
     const bolOnly = body.bol_only === true;
@@ -685,7 +689,7 @@ exports.handler = async event => {
     const message=bolOnly?"Attached is your Bill of Lading, including available delivery evidence.":"Attached are your invoice, Bill of Lading, and delivery label.";
     const result=await sendResendEmail({
       from:"MG Express Documents <documents@notify.migenteexpress.com>",to,cc,subject,
-      text:message+" Thank you for choosing MG Express.",attachments
+      text:message+" Thank you for choosing MG Express.",attachments,idempotencyKey
     });
     if(!result.configured)return toJsonResponse(503,{error:"Email service is not configured."});
     return toJsonResponse(200,{ok:true,sent_to:to.join(", "),cc,attachments:attachments.length,photos:extras.evidence.filter(e=>e.bytes).length});
