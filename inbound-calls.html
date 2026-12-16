@@ -1,10 +1,11 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" class="mg-graphite-shell">
 <head>
 <meta charset="utf-8">
   <!-- Hold the first paint until the existing page and shared theme have initialized. -->
   <style id="mg-first-paint-style">
-    html.mg-first-paint { background:#101113 !important; }
+    /* Paint the dispatch shell before external CSS or scripts arrive. */
+    html.mg-graphite-shell, html.mg-first-paint { background:#101113 !important; background-image:none !important; color-scheme:dark; }
     html.mg-first-paint body { opacity:0 !important; }
   </style>
   <script id="mg-first-paint-init">
@@ -16,7 +17,7 @@
         released = true;
         root.classList.remove("mg-first-paint");
       }
-      var safety = setTimeout(reveal, 3500);
+      var safety = setTimeout(function () { if (document.readyState !== "loading") reveal(); }, 3500);
       root.classList.add("mg-first-paint");
       document.addEventListener("DOMContentLoaded", function () {
         var waits = [];

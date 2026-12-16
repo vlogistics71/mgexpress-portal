@@ -1,7 +1,8 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><script>(function(){if(window.matchMedia("(min-width:721px)").matches){const params=new URLSearchParams(location.search);params.set("tab","portal");location.replace("/driver.html?"+params.toString());}})();</script>
   <!-- Hold the first paint until the existing page and shared theme have initialized. -->
   <style id="mg-first-paint-style">
-    html.mg-first-paint { background:#17051f !important; }
+    html { background:#101113; }
+    html.mg-first-paint { background:#101113 !important; background-image:none !important; }
     html.mg-first-paint body { opacity:0 !important; }
   </style>
   <script id="mg-first-paint-init">
@@ -13,7 +14,7 @@
         released = true;
         root.classList.remove("mg-first-paint");
       }
-      var safety = setTimeout(reveal, 3500);
+      var safety = setTimeout(function () { if (document.readyState !== "loading") reveal(); }, 3500);
       root.classList.add("mg-first-paint");
       document.addEventListener("DOMContentLoaded", function () {
         var waits = [];
