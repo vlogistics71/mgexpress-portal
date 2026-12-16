@@ -70,10 +70,7 @@
               <div class="mg-rs-meta">${[stop.contact_name ? "Recipient: " + esc(stop.contact_name) : "", stop.deliver_by ? "By " + esc(byTime(stop.deliver_by)) : "", stop.dispatch_resolved_at ? "Resolved by dispatch" : "", stop.leg_miles != null ? esc(mi(stop.leg_miles)) + " leg" : "", stop.status === "completed" && stop.recipient_name ? "Signed: " + esc(stop.recipient_name) : "", stop.completed_at ? esc(timeOf(stop.completed_at)) : stop.arrived_at ? "Arrived " + esc(timeOf(stop.arrived_at)) : ""].filter(Boolean).join(" · ")}</div>
               ${stop.instructions ? `<div class="mg-rs-meta">${esc(stop.instructions)}</div>` : ""}
             </div>
-            ${readOnly ? `<span class="mg-rs-chip">${esc(STATUS_LABELS[stop.status] || stop.status)}</span>` : `
-              <select class="mg-rs-status" data-stop-id="${esc(stop.id)}" aria-label="Drop ${stop.sequence} progress">
-                ${Object.entries(STATUS_LABELS).map(([key, label]) => `<option value="${key}" ${key === stop.status ? "selected" : ""}>${label}</option>`).join("")}
-              </select>`}
+            <span class="mg-rs-chip" data-stop-status="${esc(stop.status)}">${esc(STATUS_LABELS[stop.status] || stop.status)}</span>
           </li>`).join("")}
       </ol>
       ${!readOnly && !data.locked_reason ? '<div class="mg-rs-actions"><button type="button" class="mg-rs-link" data-rs="edit">Edit route</button><button type="button" class="mg-rs-link mg-rs-muted" data-rs="clear">Back to single stop</button></div>' : ""}
@@ -257,13 +254,72 @@
     }
   }
 
+  function renderOverrides(host, data) {
+    const drops = (data.stops || []).filter(stop => stop.stop_type === "drop");
+    host._data = data;
+    host.innerHTML = '<p class="mg-rs-override-note">Use only when dispatch needs to correct driver-reported progress.</p>' + drops.map(stop => `
+      <div class="mg-rs-override-row">
+        <label><span>Drop ${esc(stop.sequence)} · ${esc(line(stop))}</span>
+          <select class="mg-rs-status" data-stop-id="${esc(stop.id)}" aria-label="Override drop ${esc(stop.sequence)} status">
+            ${Object.entries(STATUS_LABELS).map(([key,label])=>`<option value="${key}" ${key===stop.status?"selected":""}>${label}</option>`).join("")}
+          </select>
+        </label>
+      </div>`).join("");
+  }
+
+  async function mountOverrides(dialog, delivery) {
+    if (jobClosed(delivery) || delivery.completed_at || !delivery.id) return;
+    const options = dialog.querySelector(".mg-job-action-options");
+    if (!options) return;
+    try {
+      const data = await api("GET", null, delivery.id);
+      if (!dialog.isConnected || !options.isConnected || !(data.stops || []).some(s=>s.stop_type==="drop")) return;
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "action-btn secondary";
+      button.textContent = "Update Stop Status";
+      button.setAttribute("aria-expanded","false");
+      const host = document.createElement("section");
+      host.className = "mg-rs-override-panel";
+      host.dataset.mgRouteStops = String(delivery.id);
+      host.dataset.rsOverride = "1";
+      host.hidden = true;
+      host.addEventListener("change", onChange);
+      options.prepend(button);
+      options.after(host);
+      button.addEventListener("click",async()=>{
+        if(!host.hidden){host.hidden=true;button.setAttribute("aria-expanded","false");return;}
+        button.disabled=true;
+        try{
+          const fresh=bridge()?.getDelivery(delivery.id)||delivery;
+          if(jobClosed(fresh)||fresh.completed_at)throw Error("This job is closed.");
+          const latest=await api("GET",null,delivery.id);
+          if(!dialog.isConnected)return;
+          renderOverrides(host,latest);
+          host.hidden=false;
+          button.setAttribute("aria-expanded","true");
+        }catch(error){toast(error.message||"Unable to load stop statuses.","error");}
+        finally{button.disabled=false;}
+      });
+    } catch(error) {
+      if(dialog.isConnected && error.code!=="migration_required") {
+        const note=document.createElement("p");note.className="mg-rs-override-note";note.textContent="Stop status controls could not load. Reopen Manage Job to retry.";options.after(note);
+      }
+    }
+  }
+
+  window.MGStopStatus = Object.freeze({ mountOverrides });
+
   async function onChange(event) {
     const select = event.target.closest(".mg-rs-status");
     if (!select) return;
     const host = select.closest("[data-mg-route-stops]");
+    if (host?.dataset.rsOverride !== "1") return;
     const id = host.dataset.mgRouteStops;
     const status = select.value;
     const previous = (host._data?.stops || []).find(stop => stop.id === select.dataset.stopId)?.status || "pending";
+    if (status === previous) return;
+    if (!window.confirm("Change this stop from " + (STATUS_LABELS[previous] || previous) + " to " + (STATUS_LABELS[status] || status) + "?")) { select.value = previous; return; }
     let recipient = "";
     let note = "";
     let resolve = false;
@@ -280,7 +336,9 @@
     try {
       const data = await api("POST", { action: "progress", quote_id: id, stop_id: select.dataset.stopId, status, recipient_name: recipient, note, resolve }, id);
       host._data = data;
-      renderView(host, bridge().getDelivery(id), data);
+      renderOverrides(host, data);
+      const body = document.getElementById("deliveryDetailsBody");
+      body?.querySelectorAll("[data-mg-route-stops]").forEach(view => { if (view.dataset.mgRouteStops === id && view.dataset.rsOverride !== "1") { view._data = data; const delivery=bridge()?.getDelivery(id); if(delivery)renderView(view,delivery,data); } });
       toast("Drop progress updated.", "success");
     } catch (error) {
       select.value = previous;
