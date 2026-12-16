@@ -2187,6 +2187,7 @@
     }
   }
 </style>
+<style id="mg-pickup-location-warnings">html body.mg-main-dashboard.mg-main-dashboard:not(.mobile-create-expanded):not(.desktop-create-expanded) #pickupMapSection .pickup-map-footer > div:first-child.mg-map-has-location-warning{display:block!important;min-width:0;max-width:100%;padding:3px 8px}html body.mg-main-dashboard #pickupMapSection .mg-map-has-location-warning #dispatchPickupMapStatus{color:#ffb35c!important;overflow-wrap:anywhere}</style>
 </head>
 
 <body class="mg-main-dashboard">
@@ -2273,7 +2274,7 @@
         <span><i style="background:#ff2998"></i>New / Pending Payment</span>
         <span><i style="background:#ff963f"></i>Ready to Dispatch</span>
         <span><i style="background:#c04bff"></i>Live Jobs</span>
-        <small>Completed jobs not shown</small>
+        <small>! Approximate pickup · Verify address</small><small>Completed jobs not shown</small>
       </aside>
       <div class="pickup-map-footer">
         <div>
@@ -4261,7 +4262,8 @@
         && !isRejected(job)
         && !isAssigned(job)
         && !isReady(job)
-        && ["new", "waiting_payment", "pending_approval", "pending approval"].includes(status);
+        && !isInTransit(job)
+        && ["new","pending","waiting_payment","awaiting_payment","pending_approval","pending approval","awaiting_reschedule","quoted","quote","approved","unpaid","review"].includes(status);
     }
 
     function completionDate(job) {
@@ -5865,7 +5867,7 @@
   <script src="/assets/js/dashboard-single-job-wizard.js?v=20261212-mobile-two-step-v1"></script>
   <script src="/assets/js/route-stops-core.js?v=20261215-multistop-v1"></script>
   <script src="/assets/js/create-job-stops.js?v=20261215-multistop-v1"></script>
-  <script src="/assets/js/dashboard-pickup-map.js?v=20261212-mobile-graphite-v1"></script>
+  <script src="/assets/js/dashboard-pickup-map.js?v=20261215-pickup-pins"></script>
   <script>
     (() => {
       const panel=document.getElementById("pickupMapSection");
