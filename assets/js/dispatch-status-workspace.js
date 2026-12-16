@@ -3138,46 +3138,10 @@ async function resendPaymentLink(jobId, mode) {
 }
 
 async function sendPaymentLinkByEmail(jobId) {
+  // Use the same recipient review and optional CC controls as the invoice page.
   const job = getRowById(jobId);
-  if (!job) {
-    showToast("Selected delivery not found", "error");
-    return;
-  }
-
-  try {
-    const sessionResult = await client.auth.getSession();
-    const accessToken = sessionResult?.data?.session?.access_token;
-    if (!accessToken) {
-      throw new Error("Please sign in again to send invoice emails.");
-    }
-
-    const response = await fetch(SEND_INVOICE_EMAIL_ENDPOINT, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: "Bearer " + accessToken
-      },
-      body: JSON.stringify({
-        quote_id: jobId
-      })
-    });
-
-    const data = await response.json();
-    if (!response.ok) {
-      throw new Error(data.error || "Unable to send invoice by email");
-    }
-
-    if (!data.sent) {
-      showToast("Email sending is not configured yet.", "info");
-      return;
-    }
-
-    await loadRows();
-    openJobDetails(jobId, false);
-    showToast("Invoice email sent to customer", "success");
-  } catch (error) {
-    showToast(error.message || "Unable to send invoice by email", "error");
-  }
+  if (!job) { showToast("Selected delivery not found", "error"); return; }
+  openInvoiceForJob(job);
 }
 
 async function markDeliveryReady(jobId) {
