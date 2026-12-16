@@ -330,6 +330,24 @@
     return value === "1" || value === "true" || value === "yes";
   }
 
+  // A job link is a one-time opening instruction, not persistent modal state.
+  function consumeInitialDeliveryLink() {
+    const id = readInitialDeliveryIdFromUrl();
+    const readOnly = readReadOnlyDetailsFromUrl();
+    if (!id) return { id: "", readOnly };
+    let reloading = false;
+    try {
+      const navigation = window.performance?.getEntriesByType?.("navigation")?.[0];
+      reloading = navigation ? navigation.type === "reload" : window.performance?.navigation?.type === 1;
+    } catch (_) { /* The one-time URL cleanup still works. */ }
+    const url = new URL(window.location.href);
+    url.searchParams.delete("id");
+    url.searchParams.delete("readonly");
+    // Preserve the selected deliveries tab, other query parameters, hash and history entry.
+    try { window.history.replaceState(window.history.state, "", url.href); } catch (_) {}
+    return reloading ? { id: "", readOnly: false } : { id, readOnly };
+  }
+
   function selectedStatusFilter() {
     return clean(elements.statusFilter?.value || "all_open");
   }
@@ -3414,8 +3432,9 @@
       return;
     }
 
-    state.deepLinkDeliveryId = readInitialDeliveryIdFromUrl();
-    state.readOnlyDetails = readReadOnlyDetailsFromUrl();
+    const initialLink = consumeInitialDeliveryLink();
+    state.deepLinkDeliveryId = initialLink.id;
+    state.readOnlyDetails = initialLink.readOnly;
 
     if (elements.statusFilter) {
       elements.statusFilter.value = readInitialTabFromUrl();
@@ -3425,8 +3444,10 @@
     await refreshDeliveries();
 
     if (state.deepLinkDeliveryId) {
+      const initialId = state.deepLinkDeliveryId;
+      state.deepLinkDeliveryId = "";
       try {
-        await openDeliveryDetails(state.deepLinkDeliveryId);
+        await openDeliveryDetails(initialId);
       } catch (error) {
         renderDeliveryDetailsModal(null, error.message || "Delivery not found.");
       }
