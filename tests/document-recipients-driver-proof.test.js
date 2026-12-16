@@ -7,9 +7,9 @@ test("alternate recipient and copy do not change saved address", () => {
  const prev=process.env.MG_DOCUMENT_CC_EMAIL;
  try{
   delete process.env.MG_DOCUMENT_CC_EMAIL;
-  assert.deepEqual(documentRecipients({to_email:"new@example.com"},"old@example.com",{email:"staff@example.com"}),{to:["new@example.com"],cc:["staff@example.com"]});
+  assert.deepEqual(documentRecipients({to_email:"new@example.com",copy_dispatch:true},"old@example.com",{email:"staff@example.com"}),{to:["new@example.com"],cc:["staff@example.com"]});
   process.env.MG_DOCUMENT_CC_EMAIL="owner@example.com";
-  assert.deepEqual(documentRecipients({to_email:"new@example.com, owner@example.com"},"old@example.com",{email:"staff@example.com"}),{to:["new@example.com","owner@example.com"],cc:[]});
+  assert.deepEqual(documentRecipients({to_email:"new@example.com, owner@example.com",copy_dispatch:true},"old@example.com",{email:"staff@example.com"}),{to:["new@example.com","owner@example.com"],cc:[]});
  }finally{if(prev===undefined)delete process.env.MG_DOCUMENT_CC_EMAIL;else process.env.MG_DOCUMENT_CC_EMAIL=prev;}
  assert.throws(()=>parseRecipients("bad"),/valid email/);
  assert.throws(()=>parseRecipients("x@example.com\nbcc: y@example.com"),/Invalid/);
@@ -35,6 +35,7 @@ test("standalone BOL sends to recipient only by default; dispatch copy is opt-in
   assert.deepEqual(documentRecipients({bol_only:true,to_email:"customer@example.com, CUSTOMER@example.com"},"old@example.com",staff),{to:["CUSTOMER@example.com"],cc:[]});
   assert.deepEqual(documentRecipients({bol_only:true,copy_dispatch:true,to_email:"customer@example.com"},"old@example.com",staff),{to:["customer@example.com"],cc:["dispatch@example.com"]});
   assert.deepEqual(documentRecipients({bol_only:true,copy_dispatch:true,to_email:"DISPATCH@example.com"},"old@example.com",staff),{to:["DISPATCH@example.com"],cc:[]});
-  assert.deepEqual(documentRecipients({to_email:"customer@example.com"},"old@example.com",staff),{to:["customer@example.com"],cc:["dispatch@example.com"]});
+  assert.deepEqual(documentRecipients({to_email:"customer@example.com"},"old@example.com",staff),{to:["customer@example.com"],cc:[]});
+  assert.deepEqual(documentRecipients({to_email:"customer@example.com",copy_dispatch:true},"old@example.com",staff),{to:["customer@example.com"],cc:["dispatch@example.com"]});
  }finally{if(prev===undefined)delete process.env.MG_DOCUMENT_CC_EMAIL;else process.env.MG_DOCUMENT_CC_EMAIL=prev;}
 });
