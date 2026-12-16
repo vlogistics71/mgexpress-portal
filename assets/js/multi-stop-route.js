@@ -279,7 +279,7 @@
         host._optimizationSummary="";
         const drops = readDrops(host);
         const index = Number(row.dataset.index);
-        if (button.hasAttribute("data-remove")) drops.splice(index, 1);
+        if (button.hasAttribute("data-remove")) {drops.splice(index, 1);drops.forEach(drop=>{drop.leg_miles=null;});}
         else {
           const target = index + Number(button.dataset.move);
           [drops[index], drops[target]] = [drops[target], drops[index]];
@@ -454,6 +454,18 @@
     const body = document.getElementById("deliveryDetailsBody") || document.body;
     body.addEventListener("click", onClick);
     body.addEventListener("change", onChange);
+    body.addEventListener("input", event=>{
+      const field=event.target.closest("[data-f]"),host=field?.closest("[data-mg-route-stops]");
+      if(!host)return;
+      if(["address","city","state","zip"].includes(field.dataset.f)){
+        host.querySelectorAll("[data-f=leg_miles]").forEach(input=>{input.value="";});
+      }
+      if(["address","city","state","zip","deliver_by","leg_miles"].includes(field.dataset.f)){
+        host._optimizationSummary="";
+        const summary=host.querySelector("[data-rs-opt-summary]");
+        if(summary)summary.textContent="Route edited. Review mileage and deadlines before saving.";
+      }
+    });
     new MutationObserver(() => scan(body)).observe(body, { childList: true, subtree: true });
     scan(body);
   }
