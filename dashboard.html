@@ -2188,6 +2188,18 @@
   }
 </style>
 <style id="mg-pickup-location-warnings">html body.mg-main-dashboard.mg-main-dashboard:not(.mobile-create-expanded):not(.desktop-create-expanded) #pickupMapSection .pickup-map-footer > div:first-child.mg-map-has-location-warning{display:block!important;min-width:0;max-width:100%;padding:3px 8px}html body.mg-main-dashboard #pickupMapSection .mg-map-has-location-warning #dispatchPickupMapStatus{color:#ffb35c!important;overflow-wrap:anywhere}</style>
+<style id="mg-readable-pickup-popup">
+html body.mg-main-dashboard #dispatchPickupMap .mg-map-popup{background:#fff!important;color:#17212b!important;-webkit-text-fill-color:currentColor!important;font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif!important;max-width:min(360px,70vw);min-width:0!important;text-shadow:none!important;box-shadow:none!important}
+html body.mg-main-dashboard #dispatchPickupMap .mg-map-popup .mg-map-popup-label{color:#526274!important;-webkit-text-fill-color:currentColor!important;font-size:11px!important}
+html body.mg-main-dashboard #dispatchPickupMap .mg-map-popup .mg-map-popup-address{color:#17212b!important;-webkit-text-fill-color:currentColor!important;font-size:14px!important;line-height:1.4}
+html body.mg-main-dashboard #dispatchPickupMap .mg-map-popup [role="note"]{color:#874100!important;-webkit-text-fill-color:currentColor!important;font-size:12px!important;line-height:1.4;margin-bottom:8px}
+html body.mg-main-dashboard #dispatchPickupMap .mg-map-popup .mg-map-popup-job{border-top:1px solid #dbe2ea!important;gap:12px;padding:10px 0!important}
+html body.mg-main-dashboard #dispatchPickupMap .mg-map-popup .mg-map-popup-job-info{flex:1;min-width:0}
+html body.mg-main-dashboard #dispatchPickupMap .mg-map-popup .mg-map-popup-customer{display:block!important;color:#17212b!important;-webkit-text-fill-color:currentColor!important;font-size:16px!important;font-weight:750!important;line-height:1.3!important;opacity:1!important;overflow-wrap:anywhere;text-shadow:none!important}
+html body.mg-main-dashboard #dispatchPickupMap .mg-map-popup .mg-map-popup-number{display:block!important;color:#334155!important;-webkit-text-fill-color:currentColor!important;font-size:13px!important;font-weight:650!important;line-height:1.4!important;opacity:1!important;margin-top:2px;overflow-wrap:anywhere;text-shadow:none!important}
+html body.mg-main-dashboard #dispatchPickupMap .mg-map-popup .mg-map-popup-status{display:block!important;color:#475569!important;-webkit-text-fill-color:currentColor!important;font-size:12px!important;font-weight:500!important;line-height:1.4!important;opacity:1!important;text-shadow:none!important;margin-top:2px}
+html body.mg-main-dashboard #dispatchPickupMap .mg-map-popup .mg-map-popup-job a{flex:none;background:#173749!important;background-image:none!important;color:#fff!important;-webkit-text-fill-color:#fff!important;font-size:12px!important;border:1px solid #173749!important;border-radius:7px!important;box-shadow:none!important;text-shadow:none!important;padding:9px 11px!important}
+</style>
 </head>
 
 <body class="mg-main-dashboard">
@@ -5867,7 +5879,7 @@
   <script src="/assets/js/dashboard-single-job-wizard.js?v=20261212-mobile-two-step-v1"></script>
   <script src="/assets/js/route-stops-core.js?v=20261215-multistop-v1"></script>
   <script src="/assets/js/create-job-stops.js?v=20261215-multistop-v1"></script>
-  <script src="/assets/js/dashboard-pickup-map.js?v=20261215-pickup-pins"></script>
+  <script src="/assets/js/dashboard-pickup-map.js?v=20261215-readable-popup"></script>
   <script>
     (() => {
       const panel=document.getElementById("pickupMapSection");
