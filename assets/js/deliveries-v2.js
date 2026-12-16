@@ -1722,6 +1722,8 @@
         <div class="ios-price">${visibleTotal != null ? formatMoney(visibleTotal) : "Pricing pending"}</div>
         <div class="ios-payment-line">${paymentBadgeMarkup(delivery.payment_status)} <span>${paymentCopy}${!hasApprovedPrice ? " · Quote not yet approved" : ""}</span></div>
         ${needsReview && reviewCopy ? `<div class="ios-review-alert">${escapeHtml(reviewCopy)}</div>` : ""}
+        ${!readOnlyMode && clean(delivery.status)==="awaiting_reschedule" ? `<div class="ios-review-alert">Revised schedule awaiting confirmation · Withdraw the offer before editing or sending a regular payment link.</div>
+        <div class="mg-held-offer-actions"><button type="button" class="action-btn secondary" data-details-action="edit-held-offer" data-delivery-id="${escapeHtml(String(delivery.id))}">Edit Job</button><button type="button" class="action-btn secondary" data-details-action="manage-held-offer" data-delivery-id="${escapeHtml(String(delivery.id))}">Manage Offer</button></div>` : ""}
         ${!readOnlyMode && quotePaymentAction(delivery) ? `<div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:12px;">
           <button class="action-btn secondary mg-pay-toggle" type="button" style="flex:1;min-height:42px;" data-details-action="approve-send-payment" data-delivery-id="${escapeHtml(String(delivery.id))}" aria-expanded="false" aria-controls="mgPayOptionsPanel"><span>${quotePaymentAction(delivery)==="approve" ? "Approve &amp; Send Payment Link" : "Payment Options"}</span><span class="mg-pay-chevron" aria-hidden="true">⌄</span></button>
         </div>
@@ -3060,6 +3062,20 @@
       return;
     }
 
+    if (["edit-held-offer","manage-held-offer"].includes(action) || (action==="edit" && clean(delivery.status)==="awaiting_reschedule")) {
+      if(state.readOnlyDetails || isComplete(delivery) || isCancelled(delivery)) return;
+      if(!window.MGReschedule){showToast("Refresh to load the offer editor.","error");return;}
+      const edit=action!=="manage-held-offer";
+      window.MGReschedule.open(delivery,{editAfterWithdraw:edit,onWithdraw:async()=>{
+        const result=await client.from("quotes").select("*").eq("id",delivery.id).maybeSingle();
+        if(result.error||!result.data)throw Error("Offer withdrawn. Reopen the job before editing.");
+        const fresh=result.data;
+        if(clean(fresh.status)!=="pending" || !["","pending","unpaid","waiting_payment","awaiting_payment"].includes(clean(fresh.payment_status)) || fresh.assigned_driver_id || fresh.picked_up_at || fresh.completed_at || String(fresh.internal_dispatch_notes||"").includes("[RESCHEDULE PAYMENT REVIEW]"))throw Error("Job status changed. Review the job before editing.");
+        openEditJobModal(fresh);
+      }});
+      return;
+    }
+
     if (action === "edit") {
       openEditJobModal(delivery);
       return;
@@ -3119,7 +3135,7 @@
     const actionButton = event.target.closest("[data-details-action]");
     if (actionButton) {
       const deliveryId = String(actionButton.getAttribute("data-delivery-id") || state.selectedDelivery?.id || "");
-      const delivery = state.deliveries.find(item => String(item.id || "") === deliveryId) || state.selectedDelivery;
+      const delivery = String(state.selectedDelivery?.id || "") === deliveryId ? state.selectedDelivery : state.deliveries.find(item => String(item.id || "") === deliveryId);
       const action = String(actionButton.getAttribute("data-details-action") || "");
       if (action === "google-review") {
         if (!delivery || actionButton.disabled || !isComplete(delivery) || isCancelled(delivery)) return;
