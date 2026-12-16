@@ -1193,8 +1193,10 @@
     return `${rounded % 1 === 0 ? String(Math.round(rounded)) : String(rounded)}%`;
   }
 
-  function getSuggestedDriverPay(customerCharge) {
-    return roundMoney(customerCharge * 0.4);
+  const DEFAULT_DRIVER_PAY_PERCENT = 46;
+  const DRIVER_PAY_PRESETS = [46, 50, 55];
+  function getSuggestedDriverPay(customerCharge, percentage = DEFAULT_DRIVER_PAY_PERCENT) {
+    return roundMoney(customerCharge * percentage / 100);
   }
 
   function parseCurrencyAmount(value) {
@@ -1377,6 +1379,11 @@
     if (marginPercentEl) {
       marginPercentEl.textContent = formatPercent(marginPercent);
     }
+    elements.assignJobSummary.querySelectorAll("[data-assign-pay-percent]").forEach(button => {
+      const percent = Number(button.dataset.assignPayPercent);
+      button.setAttribute("aria-pressed", String(customerCharge > 0 && validPay !== null && validPay === getSuggestedDriverPay(customerCharge, percent)));
+      button.disabled = !hasCustomerCharge || customerCharge <= 0;
+    });
   }
 
   function openEditJobModal(delivery) {
@@ -2191,7 +2198,7 @@
         <div class="assign-summary-row"><strong>Customer Charge</strong><span class="assign-summary-value" id="assignCustomerCharge">${escapeHtml(formatMoney(getCustomerCharge(summary)))}</span></div>
         <div class="assign-summary-row"><strong>Driver Pay</strong><span class="assign-summary-value"><input id="assignDriverPayInput" type="text" inputmode="decimal" value="${escapeHtml(String(state.assignDriverPay || summary.driver_pay || ""))}" placeholder="0.00"></span></div>
         <div class="assign-summary-row"><strong>Driver %</strong><span class="assign-summary-value" id="assignDriverPercent">-</span></div>
-        <div class="assign-summary-row"><strong>Suggested</strong><span class="assign-summary-value"><button class="action-btn secondary" id="assignResetSuggestedPay" type="button">Use 40% Suggested Pay</button></span></div>
+        <div class="assign-summary-row"><strong>Suggested</strong><span class="assign-summary-value mg-assign-pay-presets" role="group" aria-label="Driver pay percentage">${DRIVER_PAY_PRESETS.map(percent => `<button class="action-btn secondary" data-assign-pay-percent="${percent}" type="button" aria-pressed="false" aria-label="${percent}% driver pay${percent === DEFAULT_DRIVER_PAY_PERCENT ? " (default)" : ""}">${percent}%</button>`).join("")}</span></div>
         <div class="assign-summary-row total"><strong>Estimated Margin</strong><span class="assign-summary-value" id="assignEstimatedMargin">-</span></div>
         <div class="assign-summary-row"><strong>Company %</strong><span class="assign-summary-value" id="assignMarginPercent">-</span></div>
       </div>
@@ -2220,11 +2227,8 @@
 
     if (!drivers.length) {
       elements.assignDriverCards.innerHTML = '<div class="empty"><div><div class="empty-title">No drivers found.</div></div></div>';
-      updateAssignBillingPreview();
-      return;
-    }
-
-    elements.assignDriverCards.innerHTML = drivers.map(driver => {
+    } else {
+      elements.assignDriverCards.innerHTML = drivers.map(driver => {
       const badgeClass = driver.availability === "available" ? "" : driver.availability === "busy" ? "return" : "stat";
       return `
         <button class="card" type="button" data-pick-driver="${escapeHtml(driver.id)}">
@@ -2241,6 +2245,7 @@
         </button>
       `;
     }).join("");
+    }
 
     updateAssignBillingPreview();
 
@@ -2264,19 +2269,22 @@
       });
     }
 
-    const resetSuggestedPayButton = document.getElementById("assignResetSuggestedPay");
-    if (resetSuggestedPayButton) {
-      resetSuggestedPayButton.addEventListener("click", () => {
+    elements.assignJobSummary.querySelectorAll("[data-assign-pay-percent]").forEach(button => {
+      button.addEventListener("click", () => {
+        const percent = Number(button.dataset.assignPayPercent);
+        if (!DRIVER_PAY_PRESETS.includes(percent)) return;
         const customerCharge = getCustomerCharge(summary);
-        const suggestedDriverPay = getSuggestedDriverPay(customerCharge);
+        if (customerCharge <= 0) return;
+        const suggestedDriverPay = getSuggestedDriverPay(customerCharge, percent);
         state.assignDriverPay = String(suggestedDriverPay);
+        elements.assignDriverPay.value = state.assignDriverPay;
         if (payInput) {
           payInput.value = String(suggestedDriverPay);
           toCurrencyDisplayValue(payInput);
         }
         updateAssignBillingPreview();
       });
-    }
+    });
   }
 
   async function openAssignModal(delivery) {

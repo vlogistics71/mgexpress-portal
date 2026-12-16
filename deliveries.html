@@ -39,7 +39,7 @@
   <title>Deliveries | MG Express Dispatch</title>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="assets/js/config.js"></script>
-  <script defer src="assets/js/deliveries-v2.js?v=20261216-refresh-list"></script>
+  <script defer src="assets/js/deliveries-v2.js?v=20261216-driver-pay-presets"></script>
   <link rel="stylesheet" href="/assets/css/mobile-delivery-details-steps.css?v=20261116-overview2">
   <style>
     * { box-sizing: border-box; }
@@ -851,6 +851,12 @@ html body.mg-deliveries-page #deliveryDetailsModal:has(#deliveryDetailsBody > .d
 html body.mg-deliveries-page #deliveryDetailsModal:has(#deliveryDetailsBody > .details-card:only-child .empty) #deliveryDetailsBody > .details-card{background:#161b23!important;background-image:none!important;border-color:#34536b!important;box-shadow:none!important;color:#f5faff!important}
 html body.mg-deliveries-page #deliveryDetailsModal:has(#deliveryDetailsBody > .details-card:only-child .empty) :is(.empty,.empty-title,.empty-copy,.modal-head h2,.modal-head p,.modal-head .icon-btn,h4){color:#dcebff!important;-webkit-text-fill-color:currentColor!important;text-shadow:none!important}
 html body.mg-deliveries-page #deliveryDetailsModal:has(#deliveryDetailsBody > .details-card:only-child .empty) .modal-head .icon-btn{background:#161b23!important;background-image:none!important;border-color:#345b7b!important;box-shadow:none!important}
+</style>
+<style id="mg-assign-pay-presets-style">
+html body.mg-deliveries-page #assignModal .mg-assign-pay-presets{display:flex!important;flex-wrap:wrap;justify-content:flex-end;gap:5px;min-width:0}
+html body.mg-deliveries-page #assignModal .mg-assign-pay-presets button{flex:0 0 auto;min-height:36px!important;min-width:46px!important;padding:6px 8px!important;border:1px solid #34536b!important;border-radius:7px!important;background:#111720!important;background-image:none!important;color:#b8c7d8!important;-webkit-text-fill-color:currentColor!important;box-shadow:none!important;text-shadow:none!important;font-size:13px!important;white-space:nowrap!important}
+html body.mg-deliveries-page #assignModal .mg-assign-pay-presets button[aria-pressed="true"]{background:#142b39!important;color:#38bdf8!important;border-color:#38bdf8!important}
+html body.mg-deliveries-page #assignModal .mg-assign-pay-presets button:focus-visible{outline:2px solid #38bdf8!important;outline-offset:2px}
 </style>
 </head>
 <body class="mg-deliveries-page">

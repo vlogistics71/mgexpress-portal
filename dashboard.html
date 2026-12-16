@@ -2590,9 +2590,9 @@ html body.mg-main-dashboard #dispatchPickupMap .mg-map-popup .mg-map-popup-job a
               </div>
 
               <div class="mg-pay-tools">
-                <div class="mg-pay-heading"><strong>Driver pay percentage</strong><span id="mgPayMode">Automatic · 40%</span></div>
+                <div class="mg-pay-heading"><strong>Driver pay percentage</strong><span id="mgPayMode">Automatic · 46%</span></div>
                 <div id="mgPayPercent" role="group" aria-label="Driver pay percentage">
-                  <button type="button" data-pay-percent="40" aria-pressed="true">40%</button><button type="button" data-pay-percent="45" aria-pressed="false">45%</button><button type="button" data-pay-percent="50" aria-pressed="false">50%</button><button type="button" data-pay-percent="55" aria-pressed="false">55%</button>
+                  <button type="button" data-pay-percent="40" aria-pressed="false">40%</button><button type="button" data-pay-percent="46" aria-pressed="true">46%</button><button type="button" data-pay-percent="50" aria-pressed="false">50%</button><button type="button" data-pay-percent="55" aria-pressed="false">55%</button>
                 </div>
                 <div class="mg-pay-summary">
                   <div><span>Company gross earnings</span><strong id="mgCompanyGross">—</strong></div>
@@ -2897,7 +2897,7 @@ html body.mg-main-dashboard #dispatchPickupMap .mg-map-popup .mg-map-popup-job a
       return clean(value).replace(/\s+/g, "_");
     }
 
-    let driverPayPercent = 40;
+    let driverPayPercent = 46;
     function suggestedDriverPay(price, minimum, percentage) {
       return Math.round(Math.max(minimum, price * percentage / 100) * 100) / 100;
     }
@@ -4903,7 +4903,7 @@ html body.mg-main-dashboard #dispatchPickupMap .mg-map-popup .mg-map-popup-job a
       desktopManualPay = false;
       desktopGeneratedPrice = false;
       desktopGeneratedPay = false;
-      driverPayPercent = 40;
+      driverPayPercent = 46;
       state.creatingTestJob = false;
       elements.createJobForm.reset();
       notifyJobPriceUpdated();
@@ -5792,7 +5792,7 @@ html body.mg-main-dashboard #dispatchPickupMap .mg-map-popup .mg-map-popup-job a
       const button = event.target.closest("button[data-pay-percent]");
       if (!button) return;
       const value = Number(button.dataset.payPercent);
-      if (![40,45,50,55].includes(value)) return;
+      if (![40,46,50,55].includes(value)) return;
       driverPayPercent = value;
       desktopManualPay = false;
       updatePayFromApprovedPrice();
