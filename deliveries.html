@@ -38,7 +38,7 @@
   <title>Deliveries | MG Express Dispatch</title>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="assets/js/config.js"></script>
-  <script defer src="assets/js/deliveries-v2.js?v=20261215-single-document-email"></script>
+  <script defer src="assets/js/deliveries-v2.js?v=20261215-visible-offer-actions"></script>
   <link rel="stylesheet" href="/assets/css/mobile-delivery-details-steps.css?v=20261116-overview2">
   <style>
     * { box-sizing: border-box; }
@@ -837,6 +837,10 @@ html body.mg-deliveries-page #deliveryDetailsModal#deliveryDetailsModal .mg-rs-c
 .mg-rs-override-note{font-size:12px!important;color:#b8c7d8!important;line-height:1.4!important}
 .mg-rs-override-row label{display:grid;grid-template-columns:minmax(0,1fr) 108px;align-items:center;gap:8px;font-size:12px;color:#f5faff;overflow-wrap:anywhere}
 html body.mg-deliveries-page.mg-deliveries-page.mg-deliveries-page .mg-job-action-dialog .mg-rs-override-row select{width:100%!important;min-width:0!important;min-height:38px!important;background:#111720!important;background-image:none!important;color:#f5faff!important;border:1px solid #34536b!important;border-radius:7px!important;color-scheme:dark!important;box-shadow:none!important;font-size:13px!important}
+</style>
+<style id="mg-held-offer-actions-style">
+html body.mg-deliveries-page #deliveryDetailsModal .ios-order-hero > .mg-held-offer-actions{grid-column:1/-1!important;display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:5px 0 0!important;min-width:0!important}
+html body.mg-deliveries-page #deliveryDetailsModal .mg-held-offer-actions button{min-width:0!important;min-height:40px!important;white-space:normal!important;background:rgba(56,189,248,.06)!important;background-image:none!important;color:#38bdf8!important;-webkit-text-fill-color:currentColor!important;border:1px solid #345b7b!important;border-radius:8px!important;box-shadow:none!important}
 </style>
 </head>
 <body class="mg-deliveries-page">
@@ -3062,7 +3066,7 @@ html body.mg-deliveries-page #mgRescheduleDialog#mgRescheduleDialog form>button{
 html body.mg-deliveries-page #mgRescheduleDialog#mgRescheduleDialog :is(button,input,textarea):focus-visible{outline:2px solid #38bdf8!important;outline-offset:2px!important}
 html body.mg-deliveries-page #mgRescheduleDialog#mgRescheduleDialog [data-offer-error]{color:#ff9ba9!important}
 @media(max-width:480px){html body.mg-deliveries-page #mgRescheduleDialog#mgRescheduleDialog{padding:12px!important}html body.mg-deliveries-page #mgRescheduleDialog#mgRescheduleDialog :is(input,textarea){font-size:16px!important}html body.mg-deliveries-page #mgRescheduleDialog#mgRescheduleDialog .mg-offer-grid{gap:8px}}
-</style><script src="/assets/js/reschedule-dispatch.js?v=20261215-graphite"></script>
+</style><script src="/assets/js/reschedule-dispatch.js?v=20261215-visible-offer-actions"></script>
 <link rel="stylesheet" href="/assets/css/delivery-route-preview.css?v=20261215-tall-route-cards">
 <link rel="stylesheet" href="/assets/css/mobile-delivery-details-redesign.css?v=20261215-mobile-details-v5">
 <script defer src="/assets/js/delivery-route-preview-core.js?v=20261215-route-preview"></script>
