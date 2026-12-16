@@ -11,8 +11,8 @@
   const geoKey = String(window.MG_CONFIG?.geoapifyApiKey || window.MG_GEOAPIFY_API_KEY || "").trim();
   const desktopQuery = window.matchMedia("(min-width: 721px)");
   const isDesktop = () => desktopQuery.matches;
-  const cacheKey = "mgexpress.dispatch.pickup-map.locations.v1";
-  const desktopCacheKey = "mgexpress.dispatch.pickup-map.locations.desktop.v2";
+  const cacheKey = "mgexpress.dispatch.pickup-map.locations.v3";
+  const desktopCacheKey = "mgexpress.dispatch.pickup-map.locations.desktop.v3";
   const desktopCache = new Map();
   const currentCache = () => isDesktop() ? desktopCache : cache;
   const markerColors = {pending:"#ff4fa3",ready:"#f5faff",live:"#38bdf8"};
@@ -35,25 +35,14 @@
   function statusKind(job) {
     const value = String(job?.status || "").trim().toLowerCase();
     const workflow = String(job?.driver_workflow_status || "").trim().toLowerCase();
-    if (isDesktop()) {
-      const rejected = String(job?.driver_acceptance_status || "").trim().toLowerCase() === "rejected";
-      if (rejected || ["cancelled","canceled","rejected"].includes(value)) return "cancelled";
-      if (["completed","delivered","closed"].includes(value) || workflow === "delivered") return "completed";
-      const assigned = Boolean(String(job?.assigned_driver_id || "").trim());
-      const transit = ["assigned","in_progress","en_route","en_route_pickup","arrived_pickup","picked_up","en_route_delivery","arrived_delivery"].includes(value)
-        || ["in_progress","en_route","en_route_pickup","arrived_pickup","picked_up","en_route_delivery","arrived_delivery"].includes(workflow);
-      if (assigned || transit) return "live";
-      if (["ready","ready_to_dispatch"].includes(value)) return "ready";
-      if (["new","waiting_payment","pending_approval","pending approval"].includes(value)) return "pending";
-      return "excluded";
-    }
-    if (["cancelled", "canceled", "rejected"].includes(value)) return "cancelled";
-    if (["completed", "delivered", "closed"].includes(value) || workflow === "delivered") return "completed";
-    if (["assigned", "in_progress", "en_route", "en_route_pickup", "arrived_pickup", "picked_up", "en_route_delivery", "arrived_delivery"].includes(value)
-      || ["in_progress", "en_route", "en_route_pickup", "arrived_pickup", "picked_up", "en_route_delivery", "arrived_delivery"].includes(workflow)
-      || job?.assigned_driver_id) return "live";
-    if (["ready", "ready_to_dispatch"].includes(value)) return "ready";
-    return "pending";
+    if (String(job?.driver_acceptance_status || "").trim().toLowerCase() === "rejected" || ["cancelled","canceled","rejected"].includes(value)) return "cancelled";
+    if (["completed","delivered","closed"].includes(value) || workflow === "delivered") return "completed";
+    if (value === "awaiting_reschedule") return "pending";
+    const transit = ["assigned","in_progress","en_route","en_route_pickup","arrived_pickup","picked_up","en_route_delivery","arrived_delivery"];
+    if (String(job?.assigned_driver_id || "").trim() || transit.includes(value) || transit.includes(workflow)) return "live";
+    if (["ready","ready_to_dispatch"].includes(value)) return "ready";
+    if (["new","pending","waiting_payment","awaiting_payment","pending_approval","pending approval","quoted","quote","approved","unpaid","review"].includes(value)) return "pending";
+    return "excluded";
   }
 
   function kindLabel(kind) {
@@ -131,17 +120,51 @@
     return cached?.point || null;
   }
 
+  function approximateForJob(job) {
+    return !storedPoint(job) && currentCache().get(addressKey(job))?.approximate === true;
+  }
+
+  function validPoint(lat,lon) {
+    return lat != null && lon != null && lat !== "" && lon !== "" && Number.isFinite(Number(lat)) && Number.isFinite(Number(lon)) && Math.abs(Number(lat))<=90 && Math.abs(Number(lon))<=180;
+  }
+
+  function normalizedStreet(value) {
+    const words={street:"st",avenue:"ave",road:"rd",drive:"dr",boulevard:"blvd",lane:"ln",court:"ct",place:"pl",parkway:"pkwy",way:"way",north:"n",south:"s",east:"e",west:"w"};
+    return String(value||"").toLowerCase().replace(/[^a-z0-9 ]/g," ").trim().split(/\s+/).map(w=>words[w]||w).join(" ");
+  }
+
+  function streetMatch(candidate,job) {
+    const raw=String(job?.pickup_address||"").split(",")[0].replace(/^\s*\d+[a-z]?(?:-\d+[a-z]?)?\s+/i,"");
+    return !!candidate?.street && normalizedStreet(raw)===normalizedStreet(candidate.street);
+  }
+
+  function sameState(candidate,job) {
+    const state=String(job?.pickup_state||"CO").trim().toUpperCase();
+    return String(candidate?.country_code||"").toLowerCase()==="us" && String(candidate?.state_code||"").toUpperCase()===state;
+  }
+
+  function sameArea(candidate,job) {
+    const zip=String(job?.pickup_zip||"").trim().slice(0,5);
+    const city=String(job?.pickup_city||"").trim().toLowerCase();
+    return (!!zip && String(candidate?.postcode||"").slice(0,5)===zip) || (!!city && [candidate?.city,candidate?.town,candidate?.municipality].some(v=>String(v||"").trim().toLowerCase()===city));
+  }
+
+  function approximateCandidate(candidate,job) {
+    return validPoint(candidate?.lat,candidate?.lon) && sameState(candidate,job) && sameArea(candidate,job) &&
+      (["street","building","amenity"].includes(String(candidate?.result_type||"").toLowerCase()) && streetMatch(candidate,job));
+  }
+
   function isMatchingBuilding(candidate, address, job) {
     const street = String(job?.pickup_address || "").trim();
     const house = street.match(/^\s*(\d+[A-Za-z]?(?:-\d+[A-Za-z]?)?)(?:\s|$)/)?.[1];
     const found = String(candidate?.housenumber || "").trim();
-    if (house && (!found || found.toLowerCase() !== house.toLowerCase())) return false;
+    if (!house || !found || found.toLowerCase() !== house.toLowerCase() || !streetMatch(candidate,job) || !sameState(candidate,job)) return false;
     const zip = String(job?.pickup_zip || "").trim().slice(0, 5);
     if (zip && String(candidate?.postcode || "").slice(0, 5) !== zip) return false;
     const state = String(job?.pickup_state || "").trim().toUpperCase();
     if (state && candidate?.state_code && String(candidate.state_code).toUpperCase() !== state) return false;
     if (!["building", "amenity"].includes(String(candidate?.result_type || "").toLowerCase())) return false;
-    return Number.isFinite(Number(candidate.lat)) && Number.isFinite(Number(candidate.lon));
+    return validPoint(candidate.lat,candidate.lon);
   }
 
   async function locateGoogleAddress(job) {
@@ -158,34 +181,42 @@
         && (!zip || component("postal_code") === zip)
         && (!state || component("administrative_area_level_1").toUpperCase() === state || state.length !== 2);
     });
-    return match ? [match.geometry.location.lat(),match.geometry.location.lng()] : null;
+    return match && validPoint(match.geometry.location.lat(),match.geometry.location.lng()) ? {point:[match.geometry.location.lat(),match.geometry.location.lng()],approximate:match.geometry.location_type!=="ROOFTOP"} : null;
   }
 
-  async function locateAddress(key, job) {
-    if (!isDesktop()) return locateGeoapifyAddress(key,job);
-    let point = null;
-    try { point = await locateGeoapifyAddress(key,job); } catch (_error) { /* Try Google next. */ }
-    if (point) return point;
-    return locateGoogleAddress(job);
-  }
-
-  async function locateGeoapifyAddress(key, job) {
-    if (!geoKey) return null;
+  async function geoResults(text) {
+    if (!geoKey || !text) return [];
     const url = new URL("https://api.geoapify.com/v1/geocode/search");
-    url.search = new URLSearchParams({
-      text: pickupAddress(job), format: "json", limit: "5",
-      filter: "countrycode:us", apiKey: geoKey
-    }).toString();
+    url.search = new URLSearchParams({text,format:"json",limit:"5",filter:"countrycode:us",apiKey:geoKey}).toString();
     const response = await fetch(url.toString());
     if (!response.ok) throw new Error("Geocoding unavailable (" + response.status + ")");
     const body = await response.json();
-    const matched = (body.results || []).find(candidate => isMatchingBuilding(candidate, key, job));
-    return matched ? [Number(matched.lat), Number(matched.lon)] : null;
+    return body.results || [];
   }
 
-  function popupMarkup(list, address) {
+  async function locateAddress(key, job) {
+    let results=[];
+    try { results=await geoResults(pickupAddress(job)); } catch (_error) { /* Google fallback below. */ }
+    const exact=results.find(candidate=>isMatchingBuilding(candidate,key,job));
+    if(exact)return {point:[Number(exact.lat),Number(exact.lon)],approximate:false};
+    try {const googleMatch=await locateGoogleAddress(job);if(googleMatch)return googleMatch;} catch(_error) { /* Use a clearly marked area match if available. */ }
+    const approx=results.find(candidate=>approximateCandidate(candidate,job));
+    if(approx)return {point:[Number(approx.lat),Number(approx.lon)],approximate:true};
+    // Only use an explicitly matching ZIP-area result, never an arbitrary city center.
+    const zip=String(job?.pickup_zip||"").trim().slice(0,5);
+    if(!/^\d{5}$/.test(zip))return null;
+    const state=String(job?.pickup_state||"CO").trim();
+    try{
+      const area=(await geoResults(zip+" "+state+" USA")).find(candidate=>validPoint(candidate.lat,candidate.lon)&&sameState(candidate,job)&&String(candidate.postcode||"").slice(0,5)===zip&&["postcode","postal_code"].includes(String(candidate.result_type||"").toLowerCase()));
+      if(area)return {point:[Number(area.lat),Number(area.lon)],approximate:true};
+    }catch(_error){}
+    return null;
+  }
+
+  function popupMarkup(list, address, approximate) {
     return '<div class="mg-map-popup"><div class="mg-map-popup-label">PICKUP LOCATION</div>'
       + '<div class="mg-map-popup-address">' + escapeHtml(address) + '</div>'
+      + (approximate ? '<div role="note" style="color:#9a4b00;font-weight:700">Approximate pickup area — Address Verification Needed. Do not use as an exact pickup location.</div>' : '')
       + list.map(job => {
         const kind = statusKind(job);
         const number = job.job_number || "Open order";
@@ -197,7 +228,7 @@
       }).join("") + '</div>';
   }
 
-  function updateSummary(list, located, unlocated, waiting) {
+  function updateSummary(list, located, unlocated, waiting, approximate, missingJobs) {
     countNode.textContent = located + " / " + list.length + " pickup jobs mapped";
     if (!geoKey) {
       statusNode.textContent = "Map geocoding is not configured. Contact dispatch setup.";
@@ -207,35 +238,38 @@
       statusNode.textContent = "No active jobs in this filter.";
       return;
     }
-    statusNode.textContent = waiting
-      ? "Locating " + waiting + " pickup address" + (waiting === 1 ? "" : "es") + "…"
-      : unlocated
-        ? unlocated + " job" + (unlocated === 1 ? " has" : "s have") + " an unverified or missing pickup address and cannot be pinned."
-        : "Tap any pickup pin to view its jobs. Zoom or drag to explore.";
+    const parts=[];
+    if(waiting)parts.push("Locating "+waiting+" pickup address"+(waiting===1?"":"es")+"…");
+    if(approximate)parts.push(approximate+" approximate ( ! ) — address verification needed.");
+    if(unlocated)parts.push(unlocated+" unmapped — missing or unverified pickup: "+missingJobs.map(j=>j.job_number||"Open job").join(", ")+".");
+    statusNode.textContent=parts.join(" ")||"Tap any pickup pin to view its jobs. Zoom or drag to explore.";
   }
 
   function showVisibleJobs(options = {}) {
     if (!mapUsable) return;
     const visible = selectedJobs();
     const grouped = new Map();
-    let located = 0, unlocated = 0, waiting = 0;
+    let located = 0, unlocated = 0, waiting = 0, approximate = 0;
+    const missingJobs=[];
     visible.forEach(job => {
       const key = addressKey(job);
       const point = pointForJob(job);
       if ((!key && !isDesktop()) || !point) {
         if (key && !currentCache().has(key) && geoKey && !failedLookupKeys.has(key)) waiting++;
-        else unlocated++;
+        else { unlocated++; missingJobs.push(job); }
         return;
       }
       located++;
-      const coordKey = point[0].toFixed(5) + "," + point[1].toFixed(5);
-      if (!grouped.has(coordKey)) grouped.set(coordKey, {point, jobs: [], address: pickupAddress(job)});
+      const approx=approximateForJob(job);
+      if(approx)approximate++;
+      const coordKey = point[0].toFixed(5) + "," + point[1].toFixed(5)+(approx?"|approx|"+key:"");
+      if (!grouped.has(coordKey)) grouped.set(coordKey, {point, jobs: [], address: pickupAddress(job),approximate:approx});
       grouped.get(coordKey).jobs.push(job);
     });
     markers.forEach(marker => marker.setMap(null));
     markers = [];
     const bounds = new google.maps.LatLngBounds();
-    grouped.forEach(({point, jobs: localJobs, address}) => {
+    grouped.forEach(({point, jobs: localJobs, address, approximate:approx}) => {
       const position = {lat: point[0], lng: point[1]};
       bounds.extend(position);
       const priorities = ["live", "ready", "pending", "completed", "cancelled"];
@@ -246,18 +280,18 @@
       const fill = stripes ? "url(#mixed)" : color;
       const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="44" height="52" viewBox="0 0 44 52">'
         + stripes + '<path d="M22 2C10.4 2 1 11.2 1 22.5c0 15.4 21 28 21 28s21-12.6 21-28C43 11.2 33.6 2 22 2z" fill="' + fill + '" stroke="' + ((isDesktop() ? kinds.includes("ready") : kind === "ready") ? "#526477" : "white") + '" stroke-width="3"/>'
-        + '<circle cx="22" cy="22" r="13" fill="white"/><text x="22" y="27" text-anchor="middle" font-family="Arial,sans-serif" font-size="14" font-weight="700" fill="#123b2e">' + localJobs.length + '</text></svg>';
+        + '<circle cx="22" cy="22" r="13" fill="white"/><text x="22" y="27" text-anchor="middle" font-family="Arial,sans-serif" font-size="14" font-weight="700" fill="#123b2e">' + (approx ? '!' : localJobs.length) + '</text></svg>';
       const marker = new google.maps.Marker({
-        map, position, title: localJobs.length + " pickup job" + (localJobs.length === 1 ? "" : "s") + (isDesktop() ? " · " + kinds.map(kindLabel).join(" / ") : ""),
+        map, position, title: (approx ? "Approximate pickup — address verification needed · " : "") + localJobs.length + " pickup job" + (localJobs.length === 1 ? "" : "s") + (isDesktop() ? " · " + kinds.map(kindLabel).join(" / ") : ""),
         icon: {url: "data:image/svg+xml;charset=UTF-8," + encodeURIComponent(svg), scaledSize: new google.maps.Size(44,52), anchor: new google.maps.Point(22,50)}
       });
       marker.addListener("click", () => {
-        infoWindow.setContent(popupMarkup(localJobs, address));
+        infoWindow.setContent(popupMarkup(localJobs, address, approx));
         infoWindow.open({map, anchor: marker});
       });
       markers.push(marker);
     });
-    updateSummary(visible, located, unlocated, waiting);
+    updateSummary(visible, located, unlocated, waiting, approximate, missingJobs);
     if ((options.recenter || firstFit) && grouped.size) {
       firstFit = false;
       if (grouped.size === 1) {
@@ -295,10 +329,10 @@
       while (cursor < entries.length && current === revision) {
         const [key, job] = entries[cursor++];
         try {
-          const point = await locateAddress(key, job);
+          const match = await locateAddress(key, job);
           if (current !== revision) return;
-          if (point || !desktopAtStart) {
-            lookupCache.set(key, {point, at: Date.now()});
+          if (match?.point) {
+            lookupCache.set(key, {point:match.point, approximate:match.approximate===true, at:Date.now()});
             failedLookupKeys.delete(key);
           } else failedLookupKeys.add(key);
         } catch (error) {
