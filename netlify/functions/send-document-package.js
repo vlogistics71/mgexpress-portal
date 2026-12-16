@@ -205,14 +205,15 @@ async function loadSingleInvoice(q){
 function valInvoiceType(invoice){return String(invoice?.invoice_type||"").trim().toLowerCase();}
 
 function packedValue(q, labels) {
-  const source = String(q.special_instructions || "");
-  const knownLabels = ["Delivery instructions","Pickup instructions","Pickup contact","Delivery contact","Estimated total weight","Pieces / boxes","Pieces","Preferred pickup time","Deliver by time","Company","Pickup company","Delivery company"];
+  const source = String(q.special_instructions || "").replace(/\[MULTI-STOP ROUTE\][\s\S]*?(?:\[\/MULTI-STOP ROUTE\]|$)/gi,"");
+  const knownLabels = ["Delivery instructions","Pickup instructions","Pickup contact","Delivery contact","Pickup contact phone","Delivery contact phone","Estimated total weight","Pieces / boxes","Pieces","Preferred pickup time","Deliver by time","Preferred delivery time","Delivery time","Pickup time","Requested pickup date","Preferred date","Company","Pickup company","Delivery company","Pickup business","Delivery business","Estimated miles","Calculated route miles","Reference number","Website delivery type"];
   for (const label of labels) {
     const marker = label + ":";
     const at = source.toLowerCase().indexOf(marker.toLowerCase());
     if (at < 0) continue;
     const valueStart = at + marker.length;
-    let valueEnd = source.length;
+    const newline = source.indexOf("\n", valueStart);
+    let valueEnd = newline >= 0 ? newline : source.length;
     for (const nextLabel of knownLabels) {
       const pos = source.toLowerCase().indexOf((nextLabel + ":").toLowerCase(), valueStart);
       if (pos >= 0 && pos < valueEnd) valueEnd = pos;
@@ -233,9 +234,9 @@ function deliveryTime(q) { return first(q.estimated_delivery_time,q.preferred_de
 async function buildBol(q, extras = {}) {
   const stops = Array.isArray(extras.stops) ? extras.stops : [];
   const evidence = Array.isArray(extras.evidence) ? extras.evidence : [];
-  const hasExtra = stops.filter(s => s.stop_type === "drop").length >= 2 || evidence.length > 0;
   const firstPage = await buildBolFirstPage(q, {stops, evidence});
-  return hasExtra ? appendEvidencePages(firstPage, { quote: q, stops, evidence }) : firstPage;
+  // Ordered drops appear in the primary document, never in a duplicate appendix.
+  return evidence.length ? appendEvidencePages(firstPage, { quote: q, stops: [], evidence }) : firstPage;
 }
 
 // Portrait shipping record, matched to the approved BOL design. The invoice,
@@ -296,10 +297,12 @@ async function buildBolFirstPage(q, {stops=[], evidence=[]}={}) {
   }
   function timeLabel(v){
     const raw=val(v);if(!raw)return "Not recorded";
-    const m=raw.match(/^(\d{1,2}):(\d{2})(?::\d{2}(?:\.\d+)?)?$/);
+    const clock=raw.match(/^(\d{1,2}):(\d{2})\s*(AM|PM)\b/i);
+    if(clock&&Number(clock[1])>=1&&Number(clock[1])<=12&&Number(clock[2])<60)return Number(clock[1])+":"+clock[2]+" "+clock[3].toUpperCase();
+    const m=raw.match(/^(\d{1,2}):(\d{2})(?::\d{2}(?:\.\d+)?)?(?:$|\s)/);
     if(m&&Number(m[1])<24&&Number(m[2])<60){const h=Number(m[1]);return (h%12||12)+":"+m[2]+(h<12?" AM":" PM");}
     if(/^\d{4}-\d{2}-\d{2}T/.test(raw)){const d=new Date(raw);if(!Number.isNaN(d.getTime()))return new Intl.DateTimeFormat("en-US",{timeZone:"America/Denver",hour:"numeric",minute:"2-digit"}).format(d);}
-    return raw;
+    return "Not recorded";
   }
   function weightLabel(v){return val(v).replace(/^(\d+)_to_(\d+)_lbs$/i,"$1-$2 lbs").replace(/^under_(\d+)_lbs$/i,"Under $1 lbs").replace(/^over_(\d+)_lbs$/i,"Over $1 lbs")||"Not recorded";}
   // A row's measured height drives both its border and page break. Long fields
@@ -376,9 +379,11 @@ async function buildBolFirstPage(q, {stops=[], evidence=[]}={}) {
   const recordedPieces=first(q.piece_count,q.package_quantity,q.quantity,q.item_quantity,recordedNote(["Pieces / boxes","Pieces/boxes","Pieces"]));
   const recordedWeight=first(q.package_weight,q.estimated_weight,q.total_weight,q.weight,recordedNote(["Estimated total weight","Estimated weight","Weight"]));
   const scheduled=first(q.scheduled_date,q.service_date,q.pickup_scheduled_at);
+  const drops=stops.filter(s=>s.stop_type==="drop").sort((a,b)=>Number(a.sequence)-Number(b.sequence));
+  const multi=drops.length>1;
   row([cell("JOB NUMBER",jobNumber(q),CW*.62,23,bold),cell(scheduled?"SERVICE DATE":"JOB DATE",dateLabel(first(scheduled,q.created_at)),CW*.38,15,bold)]);
   y-=8;
-  row([cell("READY AT",timeLabel(pickupTime(q)),CW/4,16,bold),cell("DELIVER BY",timeLabel(deliveryTime(q)),CW/4,16,bold),cell("PIECES",recordedPieces,CW/4,16,bold),cell("EST. WEIGHT",weightLabel(recordedWeight),CW/4,16,bold)]);
+  row([cell("READY AT",timeLabel(pickupTime(q)),CW/4,multi?12:16,bold),cell("DELIVER BY",multi?"See stops":timeLabel(deliveryTime(q)),CW/4,multi?12:16,bold),cell("PIECES",recordedPieces,CW/4,multi?12:16,bold),cell("EST. WEIGHT",weightLabel(recordedWeight),CW/4,multi?12:16,bold)]);
   y-=12;
   function address(p,title,dark){
     const name=val(businessName(q,p));
@@ -402,13 +407,36 @@ async function buildBolFirstPage(q, {stops=[], evidence=[]}={}) {
     }
     row(detail);y-=12;
   }
-  address("pickup","01  PICKUP / SHIPPER",false);
-  const drops=stops.filter(s=>s.stop_type==="drop");
-  address("delivery",drops.length>1?"02  DELIVERY / CONSIGNEE (SEE ROUTE STOPS)":"02  DELIVERY / CONSIGNEE",true);
+  if(!multi){
+    address("pickup","01  PICKUP / SHIPPER",false);
+    address("delivery","02  DELIVERY / CONSIGNEE",true);
+  }else{
+    const pickup=stops.find(s=>s.stop_type==="pickup")||{};
+    const pickupLine=[first(pickup.business_name,businessName(q,"pickup")),first(pickup.address,q.pickup_address),first(pickup.suite_floor,q.pickup_suite_floor),first(pickup.city,q.pickup_city),[first(pickup.state,q.pickup_state),first(pickup.zip,q.pickup_zip)].filter(Boolean).join(" ")].filter(Boolean).join(", ");
+    heading("01  PICKUP / SHIPPER");
+    row([cell("",pickupLine,CW,12,bold)]);
+    const pickupNotes=[first(pickup.contact_name,q.pickup_contact_name),first(pickup.contact_phone,q.pickup_contact_phone),first(pickup.instructions,q.pickup_instructions,packedValue(q,["Pickup instructions"]))].filter(Boolean).join(" | ");
+    if(pickupNotes)row([cell("PICKUP CONTACT / INSTRUCTIONS",pickupNotes,CW,10)]);
+    y-=8;
+    const total=drops.every(d=>d.leg_miles!=null&&Number.isFinite(Number(d.leg_miles)))?drops.reduce((sum,d)=>sum+Number(d.leg_miles),0):null;
+    heading("02  DELIVERY STOPS  |  "+drops.length+" DROPS"+(total!==null?"  |  "+total.toFixed(1)+" MI":""),true);
+    const labels={pending:"Pending",en_route:"En route",arrived:"Arrived",completed:"Delivered",failed:"Failed",skipped:"Skipped"};
+    for(const [index,stop] of drops.entries()){
+      const addr=[stop.business_name,stop.address,stop.suite_floor,stop.city,[stop.state,stop.zip].filter(Boolean).join(" ")].filter(Boolean).join(", ");
+      const recipient=[stop.contact_name,stop.contact_phone].filter(Boolean).join(" / ");
+      const deadline=timeLabel(first(stop.deliver_by,index===0?deliveryTime(q):""));
+      const status=labels[stop.status]||val(stop.status)||"Pending";
+      const meta=[status,recipient?"Contact: "+recipient:"",deadline!=="Not recorded"?"By "+deadline:"",stop.leg_miles!=null?Number(stop.leg_miles).toFixed(1)+" mi":"",stop.recipient_name?"Received by: "+stop.recipient_name:"",stop.completed_at?"Completed: "+formatDate(stop.completed_at):"",stop.failed_at?"Failed: "+formatDate(stop.failed_at):"",stop.dispatch_resolved_at?"Resolved by dispatch":"",stop.instructions?"Instructions: "+stop.instructions:""].filter(Boolean).join(" | ");
+      const cells=[cell("DROP "+(index+1),addr,CW*.58,11,bold),cell("DETAILS",meta,CW*.42,10)];
+      if(y-rowHeight(cells)<BOTTOM){nextPage();heading("02  DELIVERY STOPS (CONTINUED)",true);}
+      row(cells);
+    }
+    y-=8;
+  }
   heading("03  SHIPMENT & SERVICE INFORMATION");
   row([cell("SERVICE / CATEGORY",first(q.job_category,"Local delivery"),CW/4,12,bold),cell("VEHICLE",q.vehicle_type,CW/4,12,bold),cell("DESCRIPTION",first(q.package_description,q.package_type),CW/4,12,bold),cell("REFERENCE",first(q.reference_number,q.po_number),CW/4,12,bold)]);
-  const miles=first(q.estimated_miles,q.miles);
-  if(miles!=="")row([cell("ESTIMATED MILES",miles,CW,11)]);
+  const miles=first(q.quoted_route_miles,q.estimated_miles,q.miles);
+  if(!multi&&miles!=="")row([cell("ESTIMATED MILES",miles,CW,11)]);
   y-=12;
   heading("04  DELIVERY CONFIRMATION");
   const status=val(q.status).toLowerCase(),workflow=val(q.driver_workflow_status).toLowerCase();
