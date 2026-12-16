@@ -306,7 +306,7 @@
     const discountedDeliverySubtotal = deliverySubtotal * (1 - INTRODUCTORY_DISCOUNT);
     const recommended = Math.round((discountedDeliverySubtotal + stops + wait + handling + tolls + pieceFee + weightFee) * 100) / 100;
     elements.editApprovedPrice.value = recommended.toFixed(2);
-    elements.editPriceResult.textContent = "Recommended customer price: $" + recommended.toFixed(2) + " (14% introductory discount applied; includes $" + pieceFee.toFixed(2) + " piece fee and $" + weightFee.toFixed(2) + " weight fee).";
+    elements.editPriceResult.textContent = "Recommended customer price: $" + recommended.toFixed(2) + " (14% introductory discount; $" + stops.toFixed(2) + " additional stops, $" + pieceFee.toFixed(2) + " piece fee, $" + weightFee.toFixed(2) + " weight fee).";
   }
 
   function readInitialTabFromUrl() {
