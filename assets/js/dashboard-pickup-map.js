@@ -216,8 +216,7 @@
 
   function popupMarkup(list, address, approximate) {
     return '<div class="mg-map-popup"><div class="mg-map-popup-label">PICKUP LOCATION</div>'
-      + '<div class="mg-map-popup-address">' + escapeHtml(address) + '</div>'
-      + (approximate ? '<div role="note" style="color:#9a4b00;font-weight:700">Approximate pickup area — Address Verification Needed. Do not use as an exact pickup location.</div>' : '')
+      + '<div class="mg-map-popup-address">' + escapeHtml(address) + (approximate ? ' <span class="mg-map-popup-approx" title="Estimated location, not a verified pickup point">Approx.</span>' : '') + '</div>'
       + list.map(job => {
         const kind = statusKind(job);
         const number = job.job_number || "Open order";
@@ -233,7 +232,7 @@
 
   function updateSummary(list, located, unlocated, waiting, approximate, missingJobs) {
     countNode.textContent = located + " / " + list.length + " pickup jobs mapped";
-    statusNode.parentElement?.classList.toggle("mg-map-has-location-warning", Boolean(unlocated || approximate));
+    statusNode.parentElement?.classList.toggle("mg-map-has-location-warning", Boolean(unlocated));
     if (!geoKey) {
       statusNode.textContent = "Map geocoding is not configured. Contact dispatch setup.";
       return;
@@ -244,7 +243,6 @@
     }
     const parts=[];
     if(waiting)parts.push("Locating "+waiting+" pickup address"+(waiting===1?"":"es")+"…");
-    if(approximate)parts.push(approximate+" approximate ( ! ) — address verification needed.");
     if(unlocated)parts.push(unlocated+" unmapped — missing or unverified pickup: "+missingJobs.map(j=>j.job_number||"Open job").join(", ")+".");
     statusNode.textContent=parts.join(" ")||"Tap any pickup pin to view its jobs. Zoom or drag to explore.";
   }
@@ -284,9 +282,9 @@
       const fill = stripes ? "url(#mixed)" : color;
       const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="44" height="52" viewBox="0 0 44 52">'
         + stripes + '<path d="M22 2C10.4 2 1 11.2 1 22.5c0 15.4 21 28 21 28s21-12.6 21-28C43 11.2 33.6 2 22 2z" fill="' + fill + '" stroke="' + ((isDesktop() ? kinds.includes("ready") : kind === "ready") ? "#526477" : "white") + '" stroke-width="3"/>'
-        + '<circle cx="22" cy="22" r="13" fill="white"/><text x="22" y="27" text-anchor="middle" font-family="Arial,sans-serif" font-size="14" font-weight="700" fill="#123b2e">' + (approx ? '!' : localJobs.length) + '</text></svg>';
+        + '<circle cx="22" cy="22" r="13" fill="white"/>' + (approx ? '<circle cx="22" cy="22" r="15" fill="none" stroke="#fff" stroke-width="1.5" stroke-dasharray="2 3"/>' : '') + '<text x="22" y="27" text-anchor="middle" font-family="Arial,sans-serif" font-size="14" font-weight="700" fill="#123b2e">' + localJobs.length + '</text></svg>';
       const marker = new google.maps.Marker({
-        map, position, title: (approx ? "Approximate pickup — address verification needed · " : "") + localJobs.length + " pickup job" + (localJobs.length === 1 ? "" : "s") + (isDesktop() ? " · " + kinds.map(kindLabel).join(" / ") : ""),
+        map, position, title: (approx ? "Approximate pickup · " : "") + localJobs.length + " pickup job" + (localJobs.length === 1 ? "" : "s") + (isDesktop() ? " · " + kinds.map(kindLabel).join(" / ") : ""),
         icon: {url: "data:image/svg+xml;charset=UTF-8," + encodeURIComponent(svg), scaledSize: new google.maps.Size(44,52), anchor: new google.maps.Point(22,50)}
       });
       marker.addListener("click", () => {
