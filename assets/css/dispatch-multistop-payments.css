@@ -38,3 +38,18 @@ html body.mg-deliveries-page #deliveryDetailsModal#deliveryDetailsModal .mg-pay-
 html body.mg-deliveries-page #deliveryDetailsModal#deliveryDetailsModal .mg-pay-resend :is(#mgPayAltEmail,#mgPayAltPhone):focus{outline:2px solid #38bdf8!important;outline-offset:1px!important;border-color:#38bdf8!important}
 html body.mg-deliveries-page #deliveryDetailsModal#deliveryDetailsModal .mg-pay-resend :is(#mgPayAltEmail,#mgPayAltPhone):-webkit-autofill{-webkit-box-shadow:0 0 0 1000px #111720 inset!important;-webkit-text-fill-color:#f5faff!important}
 @media(max-width:720px){html body.mg-deliveries-page #deliveryDetailsModal#deliveryDetailsModal .mg-pay-resend :is(#mgPayAltEmail,#mgPayAltPhone){font-size:16px!important;min-height:40px!important}}
+
+/* Collapsible payment controls. Keep the route visible until dispatch needs payment actions. */
+html body.mg-deliveries-page #deliveryDetailsModal#deliveryDetailsModal .mg-pay-toggle{display:flex!important;align-items:center!important;justify-content:center!important;gap:8px!important;position:relative!important}
+html body.mg-deliveries-page #deliveryDetailsModal#deliveryDetailsModal .mg-pay-chevron{margin-left:8px;font-size:17px;line-height:1;transition:transform .15s ease}
+html body.mg-deliveries-page #deliveryDetailsModal#deliveryDetailsModal .mg-pay-toggle[aria-expanded="true"] .mg-pay-chevron{transform:rotate(180deg)}
+html body.mg-deliveries-page #deliveryDetailsModal#deliveryDetailsModal .ios-order-hero > .mg-pay-resend{margin-top:3px;padding:8px;gap:6px}
+html body.mg-deliveries-page #deliveryDetailsModal#deliveryDetailsModal .mg-pay-resend[hidden],html body.mg-deliveries-page #deliveryDetailsModal#deliveryDetailsModal .mg-pay-alternate[hidden],html body.mg-deliveries-page #deliveryDetailsModal#deliveryDetailsModal .mg-pay-resend-url[hidden]{display:none!important}
+html body.mg-deliveries-page #deliveryDetailsModal#deliveryDetailsModal .mg-pay-action-grid{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+html body.mg-deliveries-page #deliveryDetailsModal#deliveryDetailsModal .mg-pay-action-grid button,html body.mg-deliveries-page #deliveryDetailsModal#deliveryDetailsModal .mg-pay-resend-row button{min-width:0!important;min-height:36px!important;padding:7px 10px!important;font-size:13px!important;white-space:normal!important;background:rgba(56,189,248,.06)!important;background-image:none!important;border:1px solid #345b7b!important;color:#38bdf8!important;-webkit-text-fill-color:currentColor!important;box-shadow:none!important}
+html body.mg-deliveries-page #deliveryDetailsModal#deliveryDetailsModal .mg-pay-action-grid button[aria-expanded="true"]{border-color:#38bdf8!important;background:#142b39!important}
+html body.mg-deliveries-page #deliveryDetailsModal#deliveryDetailsModal .mg-pay-action-grid button:disabled,html body.mg-deliveries-page #deliveryDetailsModal#deliveryDetailsModal .mg-pay-resend-row button:disabled{opacity:.5!important}
+html body.mg-deliveries-page #deliveryDetailsModal#deliveryDetailsModal .mg-pay-alternate{display:grid;gap:5px;min-width:0}
+html body.mg-deliveries-page #deliveryDetailsModal#deliveryDetailsModal .mg-pay-alternate .mg-pay-resend-row{display:grid!important;grid-template-columns:minmax(0,1fr) auto!important;gap:6px}
+html body.mg-deliveries-page #deliveryDetailsModal#deliveryDetailsModal .mg-pay-alternate .mg-pay-resend-row input{width:100%!important;min-width:0!important}
+@media(max-width:380px){html body.mg-deliveries-page #deliveryDetailsModal#deliveryDetailsModal .mg-pay-action-grid button{font-size:12px!important}}

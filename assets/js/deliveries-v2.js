@@ -1723,9 +1723,9 @@
         <div class="ios-payment-line">${paymentBadgeMarkup(delivery.payment_status)} <span>${paymentCopy}${!hasApprovedPrice ? " · Quote not yet approved" : ""}</span></div>
         ${needsReview && reviewCopy ? `<div class="ios-review-alert">${escapeHtml(reviewCopy)}</div>` : ""}
         ${!readOnlyMode && quotePaymentAction(delivery) ? `<div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:12px;">
-          <button class="action-btn secondary" type="button" style="flex:1;min-height:42px;" data-details-action="approve-send-payment" data-delivery-id="${escapeHtml(String(delivery.id))}">${quotePaymentAction(delivery)==="resend" ? "Resend Payment Link" : quotePaymentAction(delivery)==="send" ? "Send Payment Link" : "Approve &amp; Send Payment Link"}</button>
+          <button class="action-btn secondary mg-pay-toggle" type="button" style="flex:1;min-height:42px;" data-details-action="approve-send-payment" data-delivery-id="${escapeHtml(String(delivery.id))}" aria-expanded="false" aria-controls="mgPayOptionsPanel"><span>${quotePaymentAction(delivery)==="approve" ? "Approve &amp; Send Payment Link" : "Payment Options"}</span><span class="mg-pay-chevron" aria-hidden="true">⌄</span></button>
         </div>
-        <div class="mg-pay-resend" data-pay-panel="${escapeHtml(String(delivery.id))}" hidden></div>` : ""}
+        <div id="mgPayOptionsPanel" class="mg-pay-resend" data-pay-panel="${escapeHtml(String(delivery.id))}" hidden></div>` : ""}
       </section>
 
       <section class="details-card ios-route-card">
@@ -2786,40 +2786,74 @@
         if (button) { button.disabled=false; button.textContent=original; }
       }
       const fresh = (state.deliveries || []).find(row => String(row.id) === String(delivery.id)) || { ...delivery, approved_price: amount, customer_charge: amount, payment_status: "waiting_payment", status: "waiting_payment" };
-      openPaymentPanel(fresh);
+      openPaymentPanel(fresh, true);
       return;
     }
     openPaymentPanel(delivery);
   }
 
-  function openPaymentPanel(delivery) {
+  function openPaymentPanel(delivery, forceOpen = false) {
     const panel = elements.deliveryDetailsBody?.querySelector('[data-pay-panel="' + CSS.escape(String(delivery.id)) + '"]');
-    if (!panel) return;
-    if (!panel.hidden) { panel.hidden = true; return; }
+    if (!panel || state.readOnlyDetails) return;
+    const toggle = elements.deliveryDetailsBody.querySelector(".mg-pay-toggle");
+    if (panel.dataset.busy === "1") return;
+    if (!panel.hidden) {
+      if (!forceOpen) { panel.hidden = true; toggle?.setAttribute("aria-expanded", "false"); }
+      return;
+    }
+    if (panel.dataset.initialized === "1") {
+      panel.hidden = false;
+      toggle?.setAttribute("aria-expanded", "true");
+      return;
+    }
     const email = String(delivery.customer_email || "").trim();
     const phone = String(delivery.customer_phone || "").trim();
     const amount = Number(delivery.approved_price);
     panel.innerHTML = `
-      <div class="mg-pay-resend-head"><strong>Stripe payment link</strong><span>${escapeHtml(formatMoney(amount))} · ${escapeHtml(delivery.job_number || "")}</span></div>
-      <p class="mg-pay-resend-note">One secure Stripe Checkout per job. Resending reuses the open link, and an old link for a different amount is expired first.</p>
-      <div class="mg-pay-resend-row">
-        <button class="action-btn" type="button" data-pay-send="email" ${email ? "" : "disabled"}>Email customer</button>
+      <div class="mg-pay-action-grid">
+        <button class="action-btn secondary" type="button" data-pay-send="email" ${email ? "" : "disabled"}>Email customer</button>
         <button class="action-btn secondary" type="button" data-pay-send="text" ${phone ? "" : "disabled"}>Text customer</button>
+        <button class="action-btn secondary" type="button" data-pay-reveal="email" aria-expanded="false" aria-controls="mgPayAlternateEmail">Alternate email</button>
+        <button class="action-btn secondary" type="button" data-pay-reveal="phone" aria-expanded="false" aria-controls="mgPayAlternatePhone">Alternate mobile</button>
       </div>
-      <div class="mg-pay-resend-target">${email ? escapeHtml(email) : "No customer email"} · ${phone ? escapeHtml(phone) : "No customer mobile"}</div>
-      <label class="mg-pay-resend-label" for="mgPayAltEmail">Alternate email</label>
-      <div class="mg-pay-resend-row"><input id="mgPayAltEmail" type="email" inputmode="email" autocomplete="off" placeholder="billing@company.com"><button class="action-btn secondary" type="button" data-pay-send="alt-email">Send</button></div>
-      <label class="mg-pay-resend-label" for="mgPayAltPhone">Alternate mobile (SMS)</label>
-      <div class="mg-pay-resend-row"><input id="mgPayAltPhone" type="tel" inputmode="tel" autocomplete="off" placeholder="(303) 555-0100"><button class="action-btn secondary" type="button" data-pay-send="alt-text">Text</button></div>
-      <div class="mg-pay-resend-row"><button class="action-btn secondary" type="button" data-pay-send="copy">Copy Stripe link</button></div>
+      <div id="mgPayAlternateEmail" class="mg-pay-alternate" hidden>
+        <label class="mg-pay-resend-label" for="mgPayAltEmail">Alternate email</label>
+        <div class="mg-pay-resend-row"><input id="mgPayAltEmail" type="email" inputmode="email" autocomplete="off" placeholder="billing@company.com"><button class="action-btn secondary" type="button" data-pay-send="alt-email">Send</button></div>
+      </div>
+      <div id="mgPayAlternatePhone" class="mg-pay-alternate" hidden>
+        <label class="mg-pay-resend-label" for="mgPayAltPhone">Alternate mobile (SMS)</label>
+        <div class="mg-pay-resend-row"><input id="mgPayAltPhone" type="tel" inputmode="tel" autocomplete="off" placeholder="(303) 555-0100"><button class="action-btn secondary" type="button" data-pay-send="alt-text">Text</button></div>
+      </div>
+      <div class="mg-pay-resend-row"><button class="action-btn secondary" type="button" data-pay-send="copy">Copy payment link</button></div>
       <div class="mg-pay-resend-url" hidden></div>`;
+    panel.dataset.initialized = "1";
     panel.hidden = false;
+    toggle?.setAttribute("aria-expanded", "true");
+    panel.querySelectorAll(".mg-pay-alternate input").forEach(input => {
+      // The shared legacy page theme uses important rules; scope the final override to these two inputs.
+      const styles = {"background":"#111720","background-image":"none","border":"1px solid #34536b","color":"#f5faff","-webkit-text-fill-color":"#f5faff","box-shadow":"none","filter":"none","text-shadow":"none"};
+      for (const [key,value] of Object.entries(styles)) input.style.setProperty(key,value,"important");
+    });
+    panel.querySelectorAll("[data-pay-reveal]").forEach(btn => btn.addEventListener("click", () => {
+      if (panel.dataset.busy === "1") return;
+      const target = panel.querySelector("#" + btn.getAttribute("aria-controls"));
+      if (!target) return;
+      const show = target.hidden;
+      panel.querySelectorAll(".mg-pay-alternate").forEach(node => { node.hidden = true; });
+      panel.querySelectorAll("[data-pay-reveal]").forEach(node => node.setAttribute("aria-expanded","false"));
+      if (show) {
+        target.hidden = false;
+        btn.setAttribute("aria-expanded","true");
+        target.querySelector("input")?.focus();
+      }
+    }));
     panel.querySelectorAll("[data-pay-send]").forEach(btn => btn.addEventListener("click", () => {
       runPaymentPanelAction(delivery, btn.getAttribute("data-pay-send"), btn, panel).catch(error => showToast(error.message || "Unable to send payment link.", "error"));
     }));
   }
 
   async function runPaymentPanelAction(delivery, kind, button, panel) {
+    if (panel.dataset.busy === "1" || state.readOnlyDetails) return;
     const amount = Number(delivery.approved_price);
     if (!(amount > 0)) throw new Error("Approve a final price first.");
     const payload = { quote_id: delivery.id, final_amount: amount.toFixed(2), expected_approved_amount: amount.toFixed(2) };
@@ -2837,7 +2871,10 @@
     } else if (kind === "copy") { payload.mode = "link"; }
     else return;
     if (payload.mode !== "link" && !window.confirm("Send the " + formatMoney(amount) + " Stripe payment link for " + (delivery.job_number || "this job") + " by " + (payload.mode === "text" ? "text" : "email") + " to " + target + "?")) return;
-    const buttons = panel.querySelectorAll("[data-pay-send]");
+    const buttons = panel.querySelectorAll("[data-pay-send], [data-pay-reveal]");
+    panel.dataset.busy = "1";
+    const toggle = elements.deliveryDetailsBody?.querySelector(".mg-pay-toggle");
+    if (toggle) toggle.disabled = true;
     buttons.forEach(btn => { btn.disabled = true; });
     const original = button.textContent;
     button.textContent = payload.mode === "link" ? "Preparing…" : "Sending…";
@@ -2855,6 +2892,8 @@
       if (data.sent) showToast("Stripe link sent by " + data.sent_via.join(" + ") + (data.reused ? " (same open link)." : ".") + " Waiting for customer payment.", "success");
       else showToast((data.errors || []).join(" ") || "Nothing was sent.", "error");
     } finally {
+      delete panel.dataset.busy;
+      if (toggle) toggle.disabled = false;
       buttons.forEach(btn => { btn.disabled = false; });
       button.textContent = original;
       // Restore missing-contact disabled states.
