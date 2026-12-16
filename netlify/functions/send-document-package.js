@@ -4,7 +4,7 @@ const fs = require("fs");
 const { createHash } = require("node:crypto");
 const path = require("path");
 const { loadQuoteById, requireDispatchAccess, sendResendEmail, supabaseRequest, toJsonResponse } = require("./_shared");
-const { appendEvidencePages, listEvidence, loadEvidence, makeStorageFetch } = require("./_bol-evidence");
+const { appendEvidencePages, listEvidence, loadEvidence, makeStorageFetch, makeStorageList } = require("./_bol-evidence");
 const { isProductionRequest } = require("./_payment-environment");
 
 const GREEN = rgb(0.02, 0.20, 0.16);
@@ -473,7 +473,7 @@ async function loadBolExtras(q, photoIds) {
   try {
     const url = String(process.env.SUPABASE_URL || "").trim();
     const key = String(process.env.SUPABASE_SERVICE_ROLE_KEY || "").trim();
-    if (url && key) extras.evidence = await loadEvidence(q, { supabaseRequest, storageFetch: makeStorageFetch(url, key), photoIds });
+    if (url && key) extras.evidence = await loadEvidence(q, { supabaseRequest, storageFetch: makeStorageFetch(url, key), storageList:makeStorageList(url,key), photoIds });
   } catch (error) {
     if (photoIds !== undefined) throw error;
     console.warn("BOL evidence skipped", error.message);
@@ -649,7 +649,9 @@ exports.handler = async event => {
     const quote = await loadQuoteById(quoteId, "*");
     if (!quote) return toJsonResponse(404, { error: "Delivery not found" });
     if (body.preview_photos === true) {
-      const photos=await listEvidence(quote,{supabaseRequest});
+      const url=String(process.env.SUPABASE_URL||"").trim(),key=String(process.env.SUPABASE_SERVICE_ROLE_KEY||"").trim();
+      if(!url||!key)throw Error("Photo storage unavailable.");
+      const photos=await listEvidence(quote,{supabaseRequest,storageList:makeStorageList(url,key)});
       return toJsonResponse(200,{ok:true,photos});
     }
     if (body.preview_email === true) {
