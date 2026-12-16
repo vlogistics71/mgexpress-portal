@@ -143,3 +143,14 @@ html body #deliveryDetailsModal .mg-route-map-card .mg-rp-map * { color: #3c4043
 .mg-route-map-card .mg-rp-note{display:block;overflow:visible;-webkit-line-clamp:unset}
 .mg-route-map-card .mg-rp-note[hidden]{display:none}
 @media(max-width:720px){.mg-route-map-card .mg-rp-tools .mg-rp-expand{min-height:36px}.mg-route-map-card .mg-rp-inline-summary{font-size:12px}}
+
+/* Keep the main desktop row spacious even for a single delivery. Min-height, not fixed height: longer routes can grow naturally. */
+@media screen and (min-width:721px){
+  html body.mg-deliveries-page.mg-deliveries-page #deliveryDetailsModal:has(.ios-order-hero) .delivery-details-body.delivery-details-body:has(> .mg-route-map-card) > :is(.ios-route-card,.mg-route-map-card){min-height:360px!important;align-self:stretch!important;box-sizing:border-box!important;}
+  html body.mg-deliveries-page.mg-deliveries-page #deliveryDetailsModal:has(.ios-order-hero) .delivery-details-body.delivery-details-body:has(> .mg-route-map-card) > .mg-route-map-card .mg-rp-panel{flex:1 1 auto;height:auto;min-height:0;}
+  html body.mg-deliveries-page.mg-deliveries-page #deliveryDetailsModal:has(.ios-order-hero) .delivery-details-body.delivery-details-body:has(> .mg-route-map-card) > .mg-route-map-card:not(.is-expanded) .mg-rp-stage{min-height:250px;}
+}
+@media screen and (min-width:1100px){
+  html body.mg-deliveries-page.mg-deliveries-page #deliveryDetailsModal:has(.ios-order-hero) .delivery-details-body.delivery-details-body:has(> .mg-route-map-card) > :is(.ios-route-card,.mg-route-map-card,.ios-customer-card){min-height:420px!important;}
+  html body.mg-deliveries-page.mg-deliveries-page #deliveryDetailsModal:has(.ios-order-hero) .delivery-details-body.delivery-details-body:has(> .mg-route-map-card) > .mg-route-map-card:not(.is-expanded) .mg-rp-stage{min-height:300px;}
+}
