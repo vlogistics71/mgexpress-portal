@@ -212,7 +212,7 @@ function packedValue(q, labels) {
     const at = source.toLowerCase().indexOf(marker.toLowerCase());
     if (at < 0) continue;
     const valueStart = at + marker.length;
-    const newline = source.indexOf("\n", valueStart);
+    const newline = /time$/i.test(label) ? source.indexOf("\n", valueStart) : -1;
     let valueEnd = newline >= 0 ? newline : source.length;
     for (const nextLabel of knownLabels) {
       const pos = source.toLowerCase().indexOf((nextLabel + ":").toLowerCase(), valueStart);
