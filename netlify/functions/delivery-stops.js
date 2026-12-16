@@ -11,7 +11,7 @@ const { MAX_DROPS, withRouteSummary } = core;
 const totalMiles = core.totalMiles;
 const STOP_STATUSES = new Set(["pending", "en_route", "arrived", "completed", "failed", "skipped"]);
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const STOP_FIELDS = "id,quote_id,stop_type,sequence,address,suite_floor,city,state,zip,business_name,contact_name,contact_phone,instructions,deliver_by,leg_miles,status,en_route_at,arrived_at,completed_at,failed_at,recipient_name,status_note,dispatch_resolved_at,dispatch_resolution_note,updated_at";
+const STOP_FIELDS = "id,quote_id,stop_type,sequence,address,suite_floor,city,state,zip,business_name,contact_name,contact_phone,instructions,deliver_by,leg_miles,status,en_route_at,arrived_at,completed_at,failed_at,recipient_name,status_note,dispatch_resolved_at,dispatch_resolution_note,updated_at,route_mode";
 const QUOTE_FIELDS = "id,job_number,status,payment_status,approved_price,driver_workflow_status,completed_at,pickup_address,pickup_suite_floor,pickup_city,pickup_zip,pickup_business_name,pickup_contact_name,pickup_contact_phone,pickup_instructions,special_instructions";
 const CLOSED_STATUSES = ["cancelled", "canceled", "completed", "delivered", "closed"];
 const CLOSED_WORKFLOW = ["delivered", "complete_delivery", "completed", "cancelled", "canceled"];
@@ -86,7 +86,8 @@ function routeIsLocked(quote, stops) {
   const status = String(quote.status || "").toLowerCase();
   const workflow = String(quote.driver_workflow_status || "").toLowerCase();
   if (CLOSED_STATUSES.includes(status) || CLOSED_WORKFLOW.includes(workflow) || quote.completed_at) return "This job is closed.";
-  if (["picked_up", "en_route_delivery", "in_transit"].includes(workflow)) return "The driver already picked up this job.";
+  if (status==="awaiting_reschedule") return "Withdraw the outstanding schedule offer before editing the route.";
+  if (["picked_up", "driving_to_delivery", "arrived_at_delivery", "en_route_delivery", "in_transit"].includes(workflow)) return "The driver already picked up this job.";
   if (stops.some(stop => stop.status !== "pending")) return "Stop progress has started. Update stop progress instead of rebuilding the route.";
   return "";
 }
@@ -123,43 +124,44 @@ function summarize(quote, stops) {
     drop_count: drops.length,
     completed_drops: drops.filter(stop => stop.status === "completed").length,
     total_route_miles: totalMiles(stops),
-    locked_reason: routeIsLocked(quote, stops)
+    route_mode: stops.find(s=>s.stop_type==="pickup")?.route_mode==="fixed"?"fixed":"flexible",
+    locked_reason: editLocked(quote, stops) || (quote.assigned_driver_id ? "Route order is locked after assignment. Unassign before rearranging stops." : "")
   };
 }
 
 async function saveRoute(quote, body, userId) {
-  const existing = await loadStops(quote.id);
-  const locked = routeIsLocked(quote, existing);
-  if (locked) throw httpError(409, locked);
-  const drops = normalizeDropList(body.drops);
-  const pickup = pickupFromQuote(quote);
-  const rows = [pickup, ...drops].map(stop => ({ ...stop, quote_id: quote.id, status: "pending", updated_by: userId, updated_at: new Date().toISOString() }));
+  const context=await editContext(quote.id,{id:userId});
+  quote=context.quote;
+  const existing=context.stops;
+  const locked=context.locked_reason || (quote.assigned_driver_id ? "Unassign the driver before rearranging stops." : "");
+  if(locked)throw httpError(409,locked);
+  if(body.revision!==context.revision)throw httpError(409,"The job changed. Reopen Edit route before saving.");
+  const drops=normalizeDropList(body.drops,{requireCityOrZip:true});
+  const pickup=pickupFromQuote(quote);
+  pickup.state=quote.pickup_state||"CO";
+  const total=totalMiles(drops);
+  const first=drops[0];
+  const patch={};
+  const fields={delivery_address:first.address,delivery_suite_floor:first.suite_floor,delivery_zip:first.zip,delivery_city:first.city,delivery_state:first.state,delivery_business_name:first.business_name,delivery_recipient_name:first.contact_name,delivery_contact_name:first.contact_name,delivery_contact_phone:first.contact_phone,delivery_instructions:first.instructions,special_instructions:withRouteSummary(quote.special_instructions,drops.length>1?drops:[])};
+  for(const [k,v] of Object.entries(fields))if(Object.hasOwn(quote,k))patch[k]=v;
+  if(total!==null&&Object.hasOwn(quote,"estimated_miles"))patch.estimated_miles=total;
+  if(total!==null&&Object.hasOwn(quote,"quoted_route_miles"))patch.quoted_route_miles=total;
+  try{
+    const result=await supabaseRequest("rpc/dispatch_edit_job_route",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({p_quote_id:quote.id,p_expected_quote:quote,p_expected_stops:existing.map(s=>({id:s.id,status:s.status,updated_at:s.updated_at})),p_patch:patch,p_stops:[pickup,...drops],p_actor:userId})});
+    const saved=Array.isArray(result)?result[0]:result;
+    if(!saved?.quote?.id)throw httpError(502,"Save could not be confirmed. Reopen the job before retrying.");
+    const resultView=summarize(saved.quote,saved.stops);
+    resultView.warnings=Number(quote.approved_price)>0?["Route mileage updated. Approved price and driver pay were not changed."]:[];
+    return resultView;
+  }catch(error){if(/JOB_CHANGED|ROUTE_LOCKED/.test(error.message))throw httpError(409,"Route changed or progress started. Reopen the job.");throw error;}
+}
 
-  // Upsert by (quote_id, sequence) and then trim, so a failure never leaves a job without stops.
-  await supabaseRequest("delivery_stops?on_conflict=quote_id,sequence", {
-    method: "POST",
-    headers: { "Content-Type": "application/json", Prefer: "resolution=merge-duplicates,return=representation" },
-    body: JSON.stringify(rows)
-  });
-  await supabaseRequest(`delivery_stops?quote_id=eq.${encodeURIComponent(quote.id)}&sequence=gt.${drops.length}`, { method: "DELETE" });
-
-  const total = totalMiles(rows);
-  const first = drops[0];
-  const quotePatch = {
-    // Drop 1 stays in the legacy delivery columns for single-stop consumers.
-    delivery_address: first.address,
-    delivery_suite_floor: first.suite_floor,
-    delivery_zip: first.zip,
-    special_instructions: withRouteSummary(quote.special_instructions, drops.length > 1 ? drops : [])
-  };
-  if (total !== null) quotePatch.estimated_miles = total;
-  await patchQuoteRoute(quote, quotePatch);
-
-  const saved = await loadStops(quote.id);
-  const result = summarize(quote, saved);
-  const approved = Number(quote.approved_price) > 0 && !["paid", "refunded", "partially_refunded"].includes(String(quote.payment_status || "").toLowerCase());
-  result.warnings = approved ? ["Route changed after the price was approved. Re-approve the price before resending the payment link if the total changed."] : [];
-  return result;
+async function setRouteMode(quote, body, userId) {
+  if(!["flexible","fixed"].includes(body.route_mode))throw httpError(400,"Invalid route mode.");
+  try {
+    await supabaseRequest("rpc/dispatch_set_delivery_route_mode",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({p_quote_id:quote.id,p_mode:body.route_mode,p_actor:userId})});
+  } catch(error){if(/ROUTE_LOCKED/.test(error.message))throw httpError(409,"Route mode cannot change after pickup or stop progress.");throw error;}
+  return summarize(await loadQuoteById(quote.id,"*"),await loadStops(quote.id));
 }
 
 async function clearRoute(quote) {
@@ -358,9 +360,13 @@ exports.handler = async function handler(event) {
     });
     if (!quote) return toJsonResponse(404, { error: "Job not found" });
 
-    if (event.httpMethod === "GET") return toJsonResponse(200, { ok: true, migration_ready: true, ...summarize(quote, await loadStops(quote.id)) });
+    if (event.httpMethod === "GET") {
+      const context=await editContext(quoteId,user);
+      return toJsonResponse(200,{ok:true,migration_ready:true,...summarize(context.quote,context.stops),revision:context.revision,mode_locked_reason:context.locked_reason || (String(context.quote.status||"").toLowerCase()==="awaiting_reschedule"?"Withdraw the outstanding offer first.":"")});
+    }
 
     const action = String(body.action || "").trim().toLowerCase();
+    if (action === "set_mode") return toJsonResponse(200,{ok:true,...(await setRouteMode(quote,body,user.id))});
     if (action === "save") return toJsonResponse(200, { ok: true, ...(await saveRoute(quote, body, user.id)) });
     if (action === "clear") return toJsonResponse(200, { ok: true, ...(await clearRoute(quote)) });
     if (action === "progress") return toJsonResponse(200, { ok: true, ...(await updateProgress(quote, body, user.id)) });
