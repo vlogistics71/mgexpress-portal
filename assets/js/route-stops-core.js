@@ -118,7 +118,7 @@
       (drop.contact_name ? ` (Recipient: ${drop.contact_name}${drop.contact_phone ? " " + drop.contact_phone : ""})` : "") +
       (drop.deliver_by ? ` [Deliver by ${timeLabel(drop.deliver_by)}]` : "") +
       (drop.instructions ? ` - ${drop.instructions}` : ""));
-    const block = [ROUTE_MARKER_START, `Multi-stop route: ${drops.length} drops, deliver in this order.`, ...lines, ROUTE_MARKER_END].join("\n");
+    const block = [ROUTE_MARKER_START, `Multi-stop route: ${drops.length} drops, suggested order (follow fixed route if required).`, ...lines, ROUTE_MARKER_END].join("\n");
     return [stripped, block].filter(Boolean).join("\n\n");
   }
 

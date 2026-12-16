@@ -60,6 +60,8 @@
         <span>${drops.length} drop${drops.length === 1 ? "" : "s"} · ${total != null ? esc(mi(total)) + " total" : "miles pending"}</span>
         <span>${data.completed_drops}/${drops.length} delivered</span>
       </div>
+      <div class="mg-rs-mode"><span>Route mode: <strong>${data.route_mode==="fixed"?"Fixed":"Flexible"}</strong></span>
+        ${!readOnly&&!data.mode_locked_reason&&!data.locked_reason?.includes("already picked up")&&!data.locked_reason?.includes("progress")?`<button class="mg-rs-link" type="button" data-rs="mode">${data.route_mode==="fixed"?"Switch to flexible":"Switch to fixed"}</button>`:""}</div>
       <ol class="mg-rs-list">
         ${drops.map(stop => `
           <li class="mg-rs-stop" data-status="${esc(stop.status)}">
@@ -126,7 +128,9 @@
       <div class="mg-rs-actions">
         <button type="button" class="mg-rs-link" data-rs="add" ${drops.length >= MAX_DROPS ? "disabled" : ""}>+ Add drop</button>
         <button type="button" class="mg-rs-link" data-rs="miles">Calculate miles</button>
+        <button type="button" class="mg-rs-link" data-rs="optimize" ${drops.length<2||drops.length>7?"disabled":""}>Optimize Route</button>
       </div>
+      <div class="mg-rs-note" data-rs-opt-summary>${esc(host._optimizationSummary||"Optimize up to 7 drops using estimated driving distance and delivery deadlines. Review the suggested order before saving.")}</div>
       <div class="mg-rs-note">Pickup stays as shown above. Leg miles are driving miles from the previous stop; the route total replaces the job's estimated miles. Price is not changed automatically.</div>
       <div class="mg-rs-actions">
         <button type="button" class="action-btn" data-rs="save">Save route</button>
@@ -144,6 +148,81 @@
     return first;
   }
 
+  function clockMinutes(value) {
+    const match=/^(\d{1,2}):([0-5]\d)(?::[0-5]\d)?\s*(AM|PM)?$/i.exec(String(value||"").trim());
+    if(!match)return null;
+    let hour=Number(match[1]);
+    if(hour>23||(match[3]&&(hour<1||hour>12)))return null;
+    if(match[3])hour=hour%12+(match[3].toUpperCase()==="PM"?12:0);
+    return hour*60+Number(match[2]);
+  }
+  // Exhaustive search is bounded to 7 drops (5040 permutations).
+  // Choose shortest driving distance among orders meeting same-day deadlines.
+  function bestOrder(matrix, deadlines, startMinutes, serviceMinutes=5) {
+    let best=null;
+    const n=deadlines.length;
+    function walk(order, used, from, meters, minutes, legs) {
+      if(best&&meters>best.meters)return;
+      if(order.length===n){
+        if(!best||meters<best.meters)best={order:[...order],meters,minutes,legs:[...legs]};
+        return;
+      }
+      for(let i=0;i<n;i++){
+        if(used.has(i))continue;
+        const edge=matrix[from]?.[i+1];
+        if(!edge||edge.distance==null||edge.time==null||!Number.isFinite(edge.distance)||!Number.isFinite(edge.time)||edge.distance<0||edge.time<0)continue;
+        const arrival=minutes+edge.time/60;
+        if(deadlines[i]!=null&&arrival+serviceMinutes>deadlines[i])continue;
+        used.add(i);walk([...order,i],used,i+1,meters+edge.distance,arrival+serviceMinutes,[...legs,edge.distance]);used.delete(i);
+      }
+    }
+    if(n<2||n>7)return null;
+    walk([],new Set(),0,0,startMinutes,[]);
+    return best;
+  }
+  async function optimizeRoute(host, delivery) {
+    const drops=readDrops(host);
+    if(drops.length<2||drops.length>7)throw Error("Optimization supports 2–7 drops.");
+    if(drops.some(d=>!d.address||(!d.city&&!d.zip)))throw Error("Enter each delivery address and city or ZIP first.");
+    const deadlines=drops.map(d=>clockMinutes(d.deliver_by));
+    const overall=[delivery.estimated_delivery_time,delivery.requested_delivery_time,delivery.preferred_delivery_time,/(?:^|\n)Deliver by time:\s*([^\n]+)/i.exec(String(delivery.special_instructions||""))?.[1]].map(clockMinutes).find(x=>x!==null);
+    // Keep the job-level deadline as a bound for every drop.
+    if(overall!=null)for(let i=0;i<deadlines.length;i++)deadlines[i]=deadlines[i]==null?overall:Math.min(deadlines[i],overall);
+    const suggested=[delivery.requested_pickup_time,delivery.preferred_pickup_time,/(?:^|\n)Preferred pickup time:\s*([^\n]+)/i.exec(String(delivery.special_instructions||""))?.[1]].map(clockMinutes).find(x=>x!==null);
+    let start=suggested??0;
+    if(deadlines.some(x=>x!=null)){
+      const defaultTime=suggested==null?"":String(Math.floor(suggested/60)).padStart(2,"0")+":"+String(suggested%60).padStart(2,"0");
+      const entered=window.prompt("Departure from pickup (Mountain Time, HH:MM). Estimates allow 5 minutes per delivery; review actual timing.",defaultTime);
+      if(entered===null)return;
+      start=clockMinutes(entered);
+      if(start===null)throw Error("Enter a valid pickup departure time.");
+    }
+    const key=bridge().geoapifyKey();
+    if(!key)throw Error("Mileage service unavailable.");
+    const pickup=[delivery.pickup_address,delivery.pickup_city,delivery.pickup_state||"CO",delivery.pickup_zip].filter(Boolean).join(", ");
+    const texts=[pickup,...drops.map(d=>[d.address,d.city,d.state||"CO",d.zip].filter(Boolean).join(", "))];
+    const points=await Promise.all(texts.map(t=>geocode(t,key)));
+    // No optimization using a ZIP centroid or a street-only match.
+    for(let i=0;i<points.length;i++){
+      const house=/^\s*(\d+[a-z]?)/i.exec(i===0?delivery.pickup_address:drops[i-1].address)?.[1];
+      const zip=String(i===0?delivery.pickup_zip||"":drops[i-1].zip||"").slice(0,5);
+      if(!house||String(points[i].housenumber||"").toLowerCase()!==house.toLowerCase()||(zip&&String(points[i].postcode||"").slice(0,5)!==zip))throw Error("Verify address before optimizing: "+texts[i]);
+    }
+    const coords=points.map(p=>({location:[p.lon,p.lat]}));
+    const response=await fetch("https://api.geoapify.com/v1/routematrix?apiKey="+encodeURIComponent(key),{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({mode:"drive",units:"metric",sources:coords,targets:coords})});
+    if(!response.ok)throw Error("Route optimization service unavailable.");
+    const matrix=(await response.json()).sources_to_targets;
+    if(!Array.isArray(matrix))throw Error("Route optimization returned no distance matrix.");
+    const plan=bestOrder(matrix,deadlines,start);
+    if(!plan)throw Error("No route meets all deadlines in this estimate. Check addresses, departure time or delivery windows.");
+    if(!host.isConnected||JSON.stringify(readDrops(host))!==JSON.stringify(drops))throw Error("Route changed during optimization. Run it again.");
+    const ordered=plan.order.map((idx,i)=>({...drops[idx],leg_miles:Math.round(plan.legs[i]/1609.344*10)/10}));
+    const before=drops.reduce((sum,d)=>sum+(Number.isFinite(d.leg_miles)?d.leg_miles:NaN),0);
+    host._optimizationSummary="Suggested order · "+(Number.isFinite(before)?before.toFixed(1)+" → ":"")+(plan.meters/1609.344).toFixed(1)+" mi · estimated "+Math.ceil(plan.minutes-start)+" min including 5 min/stop. No live traffic. Not saved yet.";
+    renderEditor(host,delivery,ordered);
+    toast("Optimized order ready to review. Save route to apply.", "success");
+  }
+
   async function calculateMiles(host, delivery) {
     const key = bridge().geoapifyKey();
     if (!key) throw new Error("Mileage service unavailable. Enter leg miles manually.");
@@ -158,6 +237,7 @@
     const legs = (await response.json()).results?.[0]?.legs || [];
     if (legs.length !== drops.length) throw new Error("Routing returned an incomplete route. Enter leg miles manually.");
     drops.forEach((drop, index) => { drop.leg_miles = Math.round((Number(legs[index].distance) / 1609.344) * 10) / 10; });
+    host._optimizationSummary="";
     renderEditor(host, delivery, drops);
     toast("Route miles calculated. Review before saving.", "success");
   }
@@ -196,9 +276,10 @@
 
     try {
       if (row && (button.hasAttribute("data-move") || button.hasAttribute("data-remove"))) {
+        host._optimizationSummary="";
         const drops = readDrops(host);
         const index = Number(row.dataset.index);
-        if (button.hasAttribute("data-remove")) drops.splice(index, 1);
+        if (button.hasAttribute("data-remove")) {drops.splice(index, 1);drops.forEach(drop=>{drop.leg_miles=null;});}
         else {
           const target = index + Number(button.dataset.move);
           [drops[index], drops[target]] = [drops[target], drops[index]];
@@ -208,7 +289,16 @@
         renderEditor(host, delivery, drops);
         return;
       }
+      if (action === "mode") {
+        const mode=host._data?.route_mode==="fixed"?"flexible":"fixed";
+        if(!window.confirm(mode==="fixed"?"Require the driver to follow this stop order?":"Allow the driver to choose any unfinished stop?"))return;
+        button.disabled=true;
+        try{await api("POST",{action:"set_mode",quote_id:id,route_mode:mode},id);await bridge().refresh(id);}
+        finally{button.disabled=false;}
+        return;
+      }
       if (action === "edit") {
+        host._optimizationSummary="";
         const existing = (host._data?.stops || []).filter(stop => stop.stop_type === "drop");
         const drops = existing.length ? existing.map(stop => ({ ...stop })) : [
           { address: delivery.delivery_address || "", suite_floor: delivery.delivery_suite_floor || "", city: delivery.delivery_city || "", zip: delivery.delivery_zip || "", business_name: delivery.delivery_business_name || "", contact_name: delivery.delivery_contact_name || delivery.delivery_recipient_name || "", contact_phone: delivery.delivery_contact_phone || "", instructions: delivery.delivery_instructions || "", leg_miles: Number(delivery.estimated_miles) > 0 ? Number(delivery.estimated_miles) : null },
@@ -218,6 +308,7 @@
         return;
       }
       if (action === "add") {
+        host._optimizationSummary="";
         const drops = readDrops(host);
         drops.push({ address: "", leg_miles: null });
         renderEditor(host, delivery, drops);
@@ -225,6 +316,11 @@
         return;
       }
       if (action === "cancel") { await load(host); return; }
+      if (action === "optimize") {
+        button.disabled=true;button.textContent="Optimizing…";
+        try{await optimizeRoute(host,delivery);}finally{button.disabled=false;button.textContent="Optimize Route";}
+        return;
+      }
       if (action === "miles") {
         button.disabled = true; button.textContent = "Calculating…";
         try { await calculateMiles(host, delivery); } finally { button.disabled = false; button.textContent = "Calculate miles"; }
@@ -236,7 +332,7 @@
         if (drops.some(d => d.leg_miles !== null && !(Number.isFinite(d.leg_miles) && d.leg_miles >= 0))) throw new Error("Leg miles must be a positive number.");
         if (drops.some(d => d.leg_miles === null) && !window.confirm("Some leg miles are empty, so the total route mileage will not be updated. Save anyway?")) return;
         button.disabled = true; button.textContent = "Saving…";
-        const data = await api("POST", { action: "save", quote_id: id, drops }, id);
+        const data = await api("POST", { action: "save", quote_id: id, drops, revision:host._data?.revision }, id);
         toast("Route saved: " + data.drop_count + " drop" + (data.drop_count === 1 ? "" : "s") + (data.total_route_miles != null ? ", " + mi(data.total_route_miles) + " total." : "."), "success");
         (data.warnings || []).forEach(message => toast(message, "info"));
         await bridge().refresh(id);
@@ -358,6 +454,18 @@
     const body = document.getElementById("deliveryDetailsBody") || document.body;
     body.addEventListener("click", onClick);
     body.addEventListener("change", onChange);
+    body.addEventListener("input", event=>{
+      const field=event.target.closest("[data-f]"),host=field?.closest("[data-mg-route-stops]");
+      if(!host)return;
+      if(["address","city","state","zip"].includes(field.dataset.f)){
+        host.querySelectorAll("[data-f=leg_miles]").forEach(input=>{input.value="";});
+      }
+      if(["address","city","state","zip","deliver_by","leg_miles"].includes(field.dataset.f)){
+        host._optimizationSummary="";
+        const summary=host.querySelector("[data-rs-opt-summary]");
+        if(summary)summary.textContent="Route edited. Review mileage and deadlines before saving.";
+      }
+    });
     new MutationObserver(() => scan(body)).observe(body, { childList: true, subtree: true });
     scan(body);
   }
