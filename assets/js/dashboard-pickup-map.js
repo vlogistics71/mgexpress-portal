@@ -222,9 +222,11 @@
         const kind = statusKind(job);
         const number = job.job_number || "Open order";
         const id = encodeURIComponent(String(job.id || ""));
-        return '<div class="mg-map-popup-job"><div><strong>' + escapeHtml(number)
-          + '</strong><small>' + escapeHtml(job.customer_name || job.company_name || "Customer")
-          + ' · ' + escapeHtml(kindLabel(kind)) + '</small></div>'
+        const customer = job.customer_name || job.company_name || "Customer";
+        const status = String(job.status || "").trim().toLowerCase() === "awaiting_reschedule" ? "Awaiting Customer Approval" : kindLabel(kind);
+        return '<div class="mg-map-popup-job"><div class="mg-map-popup-job-info"><strong class="mg-map-popup-customer">' + escapeHtml(customer)
+          + '</strong><span class="mg-map-popup-number">' + escapeHtml(number)
+          + '</span><small class="mg-map-popup-status">' + escapeHtml(status) + '</small></div>'
           + '<a href="/deliveries.html?id=' + id + '">View job</a></div>';
       }).join("") + '</div>';
   }
