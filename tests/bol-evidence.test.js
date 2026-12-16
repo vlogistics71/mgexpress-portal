@@ -106,6 +106,15 @@ test("BOL adds route stops and embedded proof photos with recipient", async () =
   ];
   const pdf = await buildBol(QUOTE, { stops, evidence });
   const doc = await PDFDocument.load(pdf);
-  assert.equal(doc.getPageCount(), 3);
+  assert.equal(doc.getPageCount(), 2);
   assert.ok(pdf.length > 2000);
+});
+
+
+test("multi-stop BOL integrates ordered drops and keeps packed notes out of deadline", async()=>{
+  const {buildBol}=loadPackage();
+  const stops=Array.from({length:5},(_,i)=>({quote_id:ID,stop_type:"drop",sequence:i+1,address:(200+i)+" Oak St",city:"Denver",state:"CO",zip:"80202",leg_miles:10,status:"pending",contact_name:"Contact "+i}));
+  const q={...QUOTE,scheduled_date:"2026-12-16",piece_count:1,package_weight:"2_to_20_lbs",special_instructions:"Preferred pickup time: 11:30 AM\nDeliver by time: 4:00 PM\nRequested pickup date: 2026-12-16\n[MULTI-STOP ROUTE]\n"+("Duplicate route text ".repeat(150))+"\n[/MULTI-STOP ROUTE]"};
+  const count=await pages(await buildBol(q,{stops}));
+  assert.ok(count<=2,"five stops and shipment record should fit within two pages, not three duplicated pages");
 });
