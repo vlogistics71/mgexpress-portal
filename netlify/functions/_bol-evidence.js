@@ -72,12 +72,33 @@ function driverEvidenceRows(quote) {
     return {id:"driver:"+stage+":"+path,type:stage+"_photo",bucket:"delivery-photos",path,...at,note:path?"":"Photo reference could not be verified for this job."};
   });
 }
-async function listEvidence(quote,{supabaseRequest}) {
+// Discover photos saved by the multi-stop driver workflow without a main-job reference.
+async function listStoredDriverEvidence(quote,storageList) {
+  if(!storageList||!quote.assigned_driver_id||!quote.id)return [];
+  const prefix=String(quote.assigned_driver_id)+"/"+String(quote.id);
+  // This prefix is derived only from the server-loaded job, never from the request.
+  if(!/^[a-zA-Z0-9-]+\/[a-zA-Z0-9-]+$/.test(prefix))throw Error("Invalid job photo folder.");
+  const rows=await storageList("delivery-photos",prefix);
+  if(!Array.isArray(rows))throw Error("Invalid photo list response.");
+  return rows.flatMap(row=>{
+    const name=String(row?.name||"");
+    const match=/^(pickup|delivery)-(\d{13})\.jpg$/.exec(name);
+    if(!match||!row.id)return [];
+    const stage=match[1],path=driverPhotoPath(prefix+"/"+name,quote,stage);
+    if(!path)return [];
+    return [{id:"driver:"+stage+":"+path,type:stage+"_photo",bucket:"delivery-photos",path,...uploadedAt({created_at:row.created_at,storage_path:match[2]+"-photo.jpg"}),note:""}];
+  }).sort((a,b)=>(a.at?.getTime()||0)-(b.at?.getTime()||0));
+}
+async function listEvidence(quote,{supabaseRequest,storageList}) {
   let rows=[];
   try {
     rows=await supabaseRequest("auto_parts_attachments?select=*&job_id=eq."+encodeURIComponent(quote.id)+"&attachment_type=in.(pickup_photo,delivery_photo)");
   } catch(error) {console.warn("BOL attachment list unavailable",error.message);throw error;}
-  return [...driverEvidenceRows(quote),...selectEvidenceRows(rows,quote.id).map(row=>({
+  const linked=driverEvidenceRows(quote);
+  const discovered=await listStoredDriverEvidence(quote,storageList);
+  const photos=new Map(linked.map(row=>[row.id,row]));
+  for(const row of discovered)photos.set(row.id,row);
+  return [...photos.values(),...selectEvidenceRows(rows,quote.id).map(row=>({
     id:"parts:"+row.attachment_type+":"+row.storage_path,type:row.attachment_type,bucket:BUCKET,path:row.storage_path,...uploadedAt(row),note:""
   }))];
 }
@@ -108,9 +129,29 @@ async function fetchEvidence(rows,storageFetch) {
 async function loadDriverEvidence(quote,storageFetch) {
   return fetchEvidence(driverEvidenceRows(quote),storageFetch);
 }
-async function loadEvidence(quote,{supabaseRequest,storageFetch,photoIds}) {
-  const rows=await listEvidence(quote,{supabaseRequest});
+async function loadEvidence(quote,{supabaseRequest,storageFetch,storageList,photoIds}) {
+  const rows=await listEvidence(quote,{supabaseRequest,storageList});
   return fetchEvidence(selectEvidence(rows,photoIds),storageFetch);
+}
+
+function makeStorageList(url, serviceRoleKey) {
+  return async (bucket,prefix)=>{
+    if(bucket!=="delivery-photos")throw Error("Unsupported photo bucket.");
+    const all=[];
+    const limit=100;
+    for(let offset=0;offset<1000;offset+=limit){
+      const response=await fetch(url.replace(/\/$/,"")+"/storage/v1/object/list/"+bucket,{
+        method:"POST",headers:{apikey:serviceRoleKey,Authorization:"Bearer "+serviceRoleKey,"Content-Type":"application/json"},
+        body:JSON.stringify({prefix,limit,offset,sortBy:{column:"name",order:"asc"}})
+      });
+      if(!response.ok)throw Error("Unable to list saved proof photos ("+response.status+").");
+      const rows=await response.json();
+      if(!Array.isArray(rows))throw Error("Invalid photo list.");
+      all.push(...rows);
+      if(rows.length<limit)return all;
+    }
+    throw Error("This job has too many photos to list at once. Contact dispatch support.");
+  };
 }
 
 function makeStorageFetch(url, serviceRoleKey) {
@@ -208,4 +249,4 @@ async function appendEvidencePages(pdfBytes, { quote, stops = [], evidence = [] 
   return Buffer.from(await pdf.save());
 }
 
-module.exports = { listEvidence, selectEvidence, driverPhotoPath, loadDriverEvidence, appendEvidencePages, imageKind, loadEvidence, makeStorageFetch, selectEvidenceRows, uploadedAt, validJobPath };
+module.exports = { listEvidence, selectEvidence, driverPhotoPath, loadDriverEvidence, appendEvidencePages, imageKind, loadEvidence, makeStorageFetch, makeStorageList, selectEvidenceRows, uploadedAt, validJobPath };
