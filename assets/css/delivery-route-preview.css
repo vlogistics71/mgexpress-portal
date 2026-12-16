@@ -132,3 +132,14 @@ html body #deliveryDetailsModal .mg-route-map-card .mg-rp-toggle-icon,
 html body #deliveryDetailsModal .mg-route-map-card .mg-rp-toggle-icon * { color: #38bdf8 !important; -webkit-text-fill-color: #38bdf8 !important; }
 html body #deliveryDetailsModal .mg-route-map-card .mg-rp-chevron { color: #8fa3b8 !important; -webkit-text-fill-color: #8fa3b8 !important; }
 html body #deliveryDetailsModal .mg-route-map-card .mg-rp-map * { color: #3c4043 !important; -webkit-text-fill-color: currentColor !important; }
+
+/* Quiet route preview: move metrics and expand controls out of the map canvas. */
+.mg-route-map-card .mg-rp-tools .mg-rp-expand{position:static;min-height:30px;gap:5px;padding:0 8px}
+.mg-route-map-card .mg-rp-inline-summary{position:static;display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 10px;width:auto;max-width:none!important;white-space:normal;overflow:visible;border:0;padding:0;background:transparent;border-radius:0;pointer-events:auto}
+.mg-route-map-card .mg-rp-inline-summary>span+span{margin-left:0}
+.mg-route-map-card .mg-rp-expanded-summary{display:none}
+.mg-route-map-card.is-expanded .mg-rp-expanded-summary:not(:empty){display:block;white-space:normal;overflow:visible}
+.mg-route-map-card .mg-rp-inline-summary:empty{display:none}
+.mg-route-map-card .mg-rp-note{display:block;overflow:visible;-webkit-line-clamp:unset}
+.mg-route-map-card .mg-rp-note[hidden]{display:none}
+@media(max-width:720px){.mg-route-map-card .mg-rp-tools .mg-rp-expand{min-height:36px}.mg-route-map-card .mg-rp-inline-summary{font-size:12px}}

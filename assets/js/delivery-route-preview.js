@@ -109,20 +109,25 @@
     return googlePromise;
   }
 
+  // Quiet basemap: the route and stop markers are the primary visual hierarchy.
+  // Keep city names for orientation; hide road shields, neighborhood names and POIs.
   const MAP_STYLE = [
     { elementType: "geometry", stylers: [{ color: "#161b23" }] },
-    { elementType: "labels.text.fill", stylers: [{ color: "#8fa3b8" }] },
-    { elementType: "labels.text.stroke", stylers: [{ color: "#101113" }] },
-    { featureType: "administrative", elementType: "geometry.stroke", stylers: [{ color: "#293c50" }] },
+    { elementType: "labels", stylers: [{ visibility: "off" }] },
+    { featureType: "administrative", elementType: "geometry", stylers: [{ visibility: "off" }] },
+    { featureType: "administrative.locality", elementType: "labels.text", stylers: [{ visibility: "on" }] },
+    { featureType: "administrative.locality", elementType: "labels.text.fill", stylers: [{ color: "#8292a3" }] },
+    { featureType: "administrative.locality", elementType: "labels.text.stroke", stylers: [{ color: "#161b23" }, { weight: 2 }] },
     { featureType: "poi", stylers: [{ visibility: "off" }] },
     { featureType: "transit", stylers: [{ visibility: "off" }] },
-    { featureType: "road", elementType: "geometry", stylers: [{ color: "#232c38" }] },
-    { featureType: "road", elementType: "geometry.stroke", stylers: [{ color: "#1a212b" }] },
-    { featureType: "road.arterial", elementType: "geometry", stylers: [{ color: "#2a3542" }] },
-    { featureType: "road.highway", elementType: "geometry", stylers: [{ color: "#34536b" }] },
-    { featureType: "road.highway", elementType: "labels.text.fill", stylers: [{ color: "#b8c7d8" }] },
-    { featureType: "water", elementType: "geometry", stylers: [{ color: "#0b1520" }] },
-    { featureType: "landscape.natural", elementType: "geometry", stylers: [{ color: "#141a21" }] }
+    { featureType: "road", elementType: "geometry", stylers: [{ color: "#232a34" }] },
+    { featureType: "road", elementType: "geometry.stroke", stylers: [{ visibility: "off" }] },
+    { featureType: "road.local", stylers: [{ visibility: "off" }] },
+    { featureType: "road.arterial", elementType: "geometry", stylers: [{ color: "#29333f" }] },
+    { featureType: "road.highway", elementType: "geometry", stylers: [{ color: "#344250" }] },
+    { featureType: "road", elementType: "labels", stylers: [{ visibility: "off" }] },
+    { featureType: "water", elementType: "geometry", stylers: [{ color: "#101923" }] },
+    { featureType: "landscape.natural", elementType: "geometry", stylers: [{ color: "#171d24" }] }
   ];
 
   // One map instance is reused for every job to avoid repeated map loads.
@@ -134,8 +139,8 @@
     const map = new google.maps.Map(element, {
       center: { lat: 39.7392, lng: -104.9903 }, zoom: 10,
       styles: MAP_STYLE, backgroundColor: "#101113",
-      mapTypeControl: false, streetViewControl: false, fullscreenControl: false,
-      zoomControl: true, gestureHandling: "cooperative", clickableIcons: false
+      disableDefaultUI: true, mapTypeControl: false, streetViewControl: false, fullscreenControl: false,
+      zoomControl: false, rotateControl: false, scaleControl: false, gestureHandling: "cooperative", clickableIcons: false
     });
     shared = { element, map, interacted: false };
     map.addListener("dragstart", () => { shared.interacted = true; });
@@ -153,8 +158,8 @@
       + '<text x="17" y="21.5" text-anchor="middle" font-family="Arial,sans-serif" font-size="' + size + '" font-weight="700" fill="' + (stop.role === "final" ? "#f5faff" : text) + '">' + label + '</text></svg>';
     return {
       url: "data:image/svg+xml;charset=UTF-8," + encodeURIComponent(svg),
-      scaledSize: new google.maps.Size(34, 42),
-      anchor: new google.maps.Point(17, 40)
+      scaledSize: new google.maps.Size(29, 36),
+      anchor: new google.maps.Point(14.5, 34.5)
     };
   }
 
@@ -190,13 +195,14 @@
         <div class="mg-rp-head">
           <h4>Route Preview</h4>
           <div class="mg-rp-tools">
-            <a class="mg-rp-tool mg-rp-gmaps" data-rp-gmaps target="_blank" rel="noopener noreferrer">Open in Google Maps</a>
+            <a class="mg-rp-tool mg-rp-gmaps" data-rp-gmaps target="_blank" rel="noopener noreferrer">Google Maps</a>
+            <button type="button" class="mg-rp-tool mg-rp-expand" data-rp-expand aria-label="Expand map" title="Expand map"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg><span>Expand</span></button>
           </div>
         </div>
+        <div class="mg-rp-summary mg-rp-inline-summary" data-rp-summary></div>
         <div class="mg-rp-stage">
           <div class="mg-rp-slot"></div>
-          <button type="button" class="mg-rp-tool mg-rp-expand" data-rp-expand aria-label="Expand map" title="Expand map"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg><span>Expand</span></button>
-          <div class="mg-rp-summary" data-rp-summary></div>
+          <div class="mg-rp-summary mg-rp-expanded-summary" data-rp-expanded-summary aria-hidden="true"></div>
           <div class="mg-rp-status" data-rp-status role="status" aria-live="polite">Preparing route…</div>
           <button type="button" class="mg-rp-collapse" data-rp-collapse aria-label="Close expanded map">✕ Close</button>
         </div>
@@ -260,6 +266,7 @@
 
   function setSummary(ctx, html, toggleText) {
     ctx.card.querySelector("[data-rp-summary]").innerHTML = html || "";
+    ctx.card.querySelector("[data-rp-expanded-summary]").innerHTML = html || "";
     const sub = ctx.card.querySelector("[data-rp-toggle-sub]");
     if (sub) sub.textContent = toggleText || (ctx.open ? "Hide map" : "Show map");
   }
@@ -290,7 +297,7 @@
     document.documentElement.classList.toggle("mg-rp-expanded-open", expanded);
     if (expanded) ctx.card.querySelector("[data-rp-collapse]").focus({ preventScroll: true });
     else ctx.card.querySelector("[data-rp-expand]")?.focus({ preventScroll: true });
-    if (shared) shared.interacted = false;
+    if (shared) { shared.interacted = false; shared.map.setOptions({ zoomControl: expanded }); }
     scheduleFit(ctx, 60);
   }
 
@@ -388,7 +395,7 @@
       const time = core.formatDuration(routed.seconds);
       setSummary(ctx,
         '<span class="mg-rp-metric" title="Road distance"><strong>' + esc(core.formatMiles(routed.miles)) + '</strong></span>'
-        + (time ? '<span class="mg-rp-metric" title="Estimated driving time"><strong>' + esc(time) + '</strong> est. drive</span>' : "")
+        + (time ? '<span class="mg-rp-metric" title="Estimated driving time"><strong>' + esc(time) + '</strong> drive</span>' : "")
         + '<span class="mg-rp-metric mg-rp-stops-count">' + (stops.length - 1) + " drop" + (stops.length === 2 ? "" : "s") + "</span>",
         core.formatMiles(routed.miles) + (time ? " · " + time + " est. drive" : ""));
       ctx.summaryText = true;
@@ -427,11 +434,12 @@
     if (s.element.parentNode !== slot) slot.appendChild(s.element);
     clearOverlays(ctx);
     s.interacted = false;
+    s.map.setOptions({ zoomControl: ctx.card.classList.contains("is-expanded") });
     const bounds = new google.maps.LatLngBounds();
     if (routed) {
       const path = routed.path.map(([lat, lng]) => ({ lat, lng }));
-      ctx.lines.push(new google.maps.Polyline({ map: s.map, path, strokeColor: COLORS.routeCasing, strokeOpacity: 0.9, strokeWeight: 8, zIndex: 1, clickable: false }));
-      ctx.lines.push(new google.maps.Polyline({ map: s.map, path, strokeColor: COLORS.route, strokeOpacity: 0.95, strokeWeight: 4, zIndex: 2, clickable: false }));
+      ctx.lines.push(new google.maps.Polyline({ map: s.map, path, strokeColor: COLORS.routeCasing, strokeOpacity: 0.85, strokeWeight: 6, zIndex: 1, clickable: false }));
+      ctx.lines.push(new google.maps.Polyline({ map: s.map, path, strokeColor: COLORS.route, strokeOpacity: 0.95, strokeWeight: 3.5, zIndex: 2, clickable: false }));
       path.forEach(point => bounds.extend(point));
     }
     stops.forEach((stop, index) => {
@@ -465,7 +473,8 @@
       map.setZoom(14);
       return;
     }
-    map.fitBounds(ctx.bounds, { top: 48, right: 56, bottom: 34, left: 28 });
+    const expanded = ctx.card.classList.contains("is-expanded");
+    map.fitBounds(ctx.bounds, expanded ? { top: 56, right: 48, bottom: 40, left: 32 } : { top: 28, right: 24, bottom: 32, left: 24 });
     google.maps.event.addListenerOnce(map, "idle", () => { if (map.getZoom() > 16) map.setZoom(16); });
   }
 
