@@ -454,7 +454,8 @@
       .invoice-table tr {break-inside:avoid}
     }
   </style>
-<script src="/assets/js/document-review.js?v=20261215-single-document-email"></script>
+<script src="/assets/js/pdf-preview.js?v=20261215-mobile-pdf"></script>
+<script src="/assets/js/document-review.js?v=20261215-mobile-pdf"></script>
 <style id="mg-shared-invoice-view-style">
 @media screen{body .invoice-preview-scroll{width:min(100%,1050px);padding:0!important;overflow:visible!important}body #invoiceDocument.mg-shared-invoice-view{width:100%!important;min-width:0!important;max-width:100%!important;height:auto!important;min-height:100px;padding:0!important;background:#161b23!important;border:1px solid #345b7b!important;border-radius:8px;overflow:hidden;box-shadow:none!important;color:#dcebff}#invoiceDocument.mg-shared-invoice-view iframe{display:block;width:100%;height:78vh;min-height:300px;border:0;background:white}#invoiceDocument.mg-shared-invoice-view p{padding:16px;color:#dcebff;font:14px system-ui,sans-serif}body .controls button[hidden]{display:none!important}body .controls button:disabled{opacity:.5;cursor:not-allowed}}
 </style></head>
@@ -819,6 +820,7 @@
       const downloadBtn=document.getElementById("invoiceDownloadBtn");
       const payBtn=document.getElementById("invoicePayBtn");
       async function renderSharedInvoice(){
+        window.MGPdfPreview.dispose(invoiceDocument);
         invoiceDocument.replaceChildren();
         printBtn.disabled=downloadBtn.disabled=true;
         statusText.textContent="Generating invoice preview…";
@@ -831,17 +833,13 @@
         if(livePdf)URL.revokeObjectURL(livePdf.url);
         livePdf={url:URL.createObjectURL(new Blob([bytes],{type:"application/pdf"})),filename:result.filename||"MG-Express-Invoice.pdf"};
         invoiceDocument.classList.add("mg-shared-invoice-view");
-        if(navigator.pdfViewerEnabled===false){
-          const note=document.createElement("p");note.textContent="Inline viewing is disabled in your browser. Select Open PDF / Print or Download PDF.";invoiceDocument.append(note);
-        }else{
-          const frame=document.createElement("iframe");frame.title="Invoice PDF preview";frame.src=livePdf.url+"#toolbar=0&navpanes=0&view=FitH";invoiceDocument.append(frame);
-        }
+        window.MGPdfPreview.show(invoiceDocument,{url:livePdf.url,title:"Invoice PDF preview"});
         printBtn.disabled=downloadBtn.disabled=false;
         const payment=clean(state.quote.payment_status||state.invoice?.payment_status);
         payBtn.hidden=!["unpaid","waiting_payment","pending","payment_sent","sent","open","overdue","invoiced"].includes(payment)||["cancelled","canceled"].includes(clean(state.quote.status));
         statusText.textContent="Invoice ready. This is the same PDF used in Email PDF Package.";
       }
-      window.addEventListener("pagehide",()=>{if(livePdf)URL.revokeObjectURL(livePdf.url);});
+      window.addEventListener("pagehide",()=>{window.MGPdfPreview.dispose(invoiceDocument);if(livePdf)URL.revokeObjectURL(livePdf.url);});
       function renderInvoice(job, invoice, groupedItems = []) {
         const jobNumber = firstPresentValue([job.job_number, "-"]);
         const invoiceNumber = resolveInvoiceNumber(job, invoice);
