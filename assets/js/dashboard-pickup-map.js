@@ -178,8 +178,9 @@
       if (result.partial_match || !["ROOFTOP","RANGE_INTERPOLATED"].includes(result.geometry?.location_type)) return false;
       const component = type => result.address_components?.find(c => c.types.includes(type))?.short_name || "";
       return Boolean(house) && component("street_number").toLowerCase() === house.toLowerCase()
+        && streetMatch({street:component("route")},job) && component("country")==="US"
         && (!zip || component("postal_code") === zip)
-        && (!state || component("administrative_area_level_1").toUpperCase() === state || state.length !== 2);
+        && component("administrative_area_level_1").toUpperCase() === (state||"CO");
     });
     return match && validPoint(match.geometry.location.lat(),match.geometry.location.lng()) ? {point:[match.geometry.location.lat(),match.geometry.location.lng()],approximate:match.geometry.location_type!=="ROOFTOP"} : null;
   }
@@ -230,6 +231,7 @@
 
   function updateSummary(list, located, unlocated, waiting, approximate, missingJobs) {
     countNode.textContent = located + " / " + list.length + " pickup jobs mapped";
+    statusNode.parentElement?.classList.toggle("mg-map-has-location-warning", Boolean(unlocated || approximate));
     if (!geoKey) {
       statusNode.textContent = "Map geocoding is not configured. Contact dispatch setup.";
       return;
