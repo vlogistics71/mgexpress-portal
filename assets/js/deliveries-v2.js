@@ -2442,6 +2442,7 @@
       document.head.appendChild(style);
     }
     document.body.appendChild(dialog);
+    window.MGStopStatus?.mountOverrides(dialog, delivery);
     const close = () => dialog.remove();
     dialog.querySelector(".mg-job-action-close").addEventListener("click", close);
     dialog.addEventListener("click", event => { if (event.target === dialog) close(); });
