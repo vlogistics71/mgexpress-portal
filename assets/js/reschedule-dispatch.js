@@ -27,25 +27,31 @@ function defaultPickupDate(){
  const today=localDate();
  return suggestedExpiry(today,"08:00")?today:localDate(1);
 }
-async function open(job){
+async function open(job,options={}){
+ const editMode=options.editAfterWithdraw===true;
  if(document.getElementById("mgRescheduleDialog"))return;
  const d=el("dialog");d.id="mgRescheduleDialog";d.setAttribute("aria-labelledby","mgRescheduleTitle");
- const head=el("div");head.className="mg-offer-head";const h=el("h3","Reschedule & Send Offer");h.id="mgRescheduleTitle";
+ const head=el("div");head.className="mg-offer-head";const h=el("h3",editMode?"Edit Job — Review Offer":"Manage Schedule Offer");h.id="mgRescheduleTitle";
  const close=el("button","Close");close.type="button";head.append(h,close);d.append(head,el("p",job.job_number||"Delivery"));
  const body=el("div","Loading offer…");d.append(body);document.body.append(d);d.addEventListener("close",()=>d.remove(),{once:true});close.onclick=()=>d.close();d.showModal();
  const refresh=()=>window.mgDeliveryBridge.refresh(job.id);
  function error(e){let n=d.querySelector("[data-offer-error]");if(!n){n=el("p");n.dataset.offerError="";n.setAttribute("role","alert");d.append(n);}n.textContent=e.message;}
  try{
  const context=await api(job,"context");if(!d.open)return;body.replaceChildren();
+ if(editMode&&(!context.held||!context.offer)){body.append(el("p","This offer is no longer active. Close and refresh the job before editing."));return;}
+ if(context.held&&!context.offer){body.append(el("p","The active offer could not be loaded. Refresh before making changes."));return;}
  if(context.held&&context.offer){
   const o=context.offer;
   body.append(el("h4",o.state==="pending"?"Awaiting customer approval":o.state==="accepted"?"Customer approved · awaiting payment":o.state==="review"?"Payment review required":o.state==="declined"?"Customer declined":o.state));
   body.append(el("p",o.schedule),el("p","Total: "+money(o.amount_cents)),el("p","Expires: "+o.deadline),el("p",o.sent_at?"Email sent to "+o.recipient_email:"Email delivery not confirmed."));
   if(o.review_reason)body.append(el("p",o.review_reason));
+  if(o.state==="review")body.append(el("p","Resolve the payment review before editing or withdrawing this offer."));
   if(o.state!=="review"){
-    const withdraw=el("button","Withdraw Offer");withdraw.type="button";
+    const withdraw=el("button",editMode?"Withdraw Offer & Edit Job":"Withdraw Offer");withdraw.type="button";
     withdraw.disabled=o.state==="accepted"&&Date.parse(o.expires_at)>Date.now();
-    withdraw.onclick=async()=>{if(!confirm("Withdraw this offer? The job will return to pending, not ready for dispatch."))return;withdraw.disabled=true;try{await api(job,"withdraw");await refresh();d.close();}catch(e){error(e);withdraw.disabled=false;}};
+    if(withdraw.disabled)body.append(el("p","Customer checkout is active. Editing is unavailable until the offer expires or payment is resolved."));
+    else body.append(el("p",editMode?"Withdraw the current offer and invalidate its payment link before editing. The job returns to pending; nothing is sent automatically.":"Withdraw to return to pending and restore normal payment options, or send a replacement offer from Manage Job."));
+    withdraw.onclick=async()=>{if(!confirm("Withdraw this offer? The current offer and checkout links will be closed. The job returns to pending, not ready for dispatch."))return;withdraw.disabled=true;try{await api(job,"withdraw");}catch(e){error(e);withdraw.disabled=false;return;}try{await refresh();d.close();if(editMode&&typeof options.onWithdraw==="function")await options.onWithdraw();}catch(e){window.mgDeliveryBridge.toast(e.message||"Offer withdrawn. Refresh the job before editing.","error");}};
     body.append(withdraw);
   }
   return;
