@@ -464,7 +464,10 @@ async function loadBolExtras(q, photoIds) {
     const rows = await supabaseRequest(`delivery_stops?select=*&quote_id=eq.${encodeURIComponent(q.id)}&order=sequence.asc`);
     extras.stops = Array.isArray(rows) ? rows.filter(row => String(row.quote_id) === String(q.id)) : [];
   } catch (_error) {
-    // Table not migrated yet: single-stop BOL.
+    // Legacy single-stop records can still be printed without the route table.
+  }
+  if (/\[MULTI-STOP ROUTE\]/i.test(String(q.special_instructions || "")) && extras.stops.filter(stop => stop.stop_type === "drop").length < 2) {
+    throw new Error("Delivery stops could not be loaded. Reopen the BOL before printing or sending; the multi-stop shipment record would be incomplete.");
   }
   try {
     const url = String(process.env.SUPABASE_URL || "").trim();
