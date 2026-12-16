@@ -1012,6 +1012,17 @@
     return normalized.replace(/\b\w/g, character => character.toUpperCase());
   }
 
+  // Display only: route summaries are retained in stored notes for legacy driver views.
+  // Strip complete generated blocks before parsing individual labels. Keep actual notes outside them.
+  function displayNoteText(value) {
+    return String(value || "")
+      .replace(/\[MULTI-STOP ROUTE\][\s\S]*?\[\/MULTI-STOP ROUTE\]/gi, "\n")
+      .split(/\r?\n/)
+      .map(line => line.trim())
+      .filter(line => line && !/^requested pickup date:\s*\d{4}-\d{2}-\d{2}\s*$/i.test(line))
+      .join("\n");
+  }
+
   function parseLabeledNotes(value) {
     const result = {
       deliveryInstructions: "",
@@ -1042,7 +1053,7 @@
       ["company", "company"]
     ]);
 
-    String(value || "")
+    displayNoteText(value)
       .split(/\r?\n/)
       .map(line => line.trim())
       .filter(Boolean)
@@ -1084,14 +1095,14 @@
       company: firstValue(delivery.company, primary.company),
       // Internal dispatch flags belong in Dispatch Review, never in Additional Notes.
       // Older web orders may contain system text in customer/dispatch note columns.
-      other: [
+      other: [...new Set([
         ...primary.other,
         ...[delivery.notes, delivery.customer_notes]
           .filter(hasDetailValue)
-          .flatMap(value => String(value).split(/\r?\n/))
+          .flatMap(value => displayNoteText(value).split(/\r?\n/))
           .map(line => line.trim())
           .filter(line => line && !isGeneratedJobMetadataNote(line))
-      ]
+      ])]
     };
   }
 
@@ -1678,7 +1689,7 @@
       optionalDetailsBlock("Pickup Contact", structuredNotes.pickupContact, "note-item"),
       optionalDetailsBlock("Estimated Weight", structuredNotes.weight, "note-item"),
       optionalDetailsBlock("Pieces / Boxes", structuredNotes.pieces, "note-item"),
-      optionalDetailsBlock("Additional Notes", structuredNotes.other.join(" • "), "detail-wide note-item")
+      structuredNotes.other.length ? detailsBlockMarkup("Additional Notes", structuredNotes.other.map(line => escapeHtml(line)).join("<br>"), "detail-wide note-item") : ""
     ].join("");
 
     const verifiedTotal = Number(delivery.approved_price);
