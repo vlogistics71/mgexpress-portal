@@ -73,7 +73,7 @@
             <span class="mg-rs-chip" data-stop-status="${esc(stop.status)}">${esc(STATUS_LABELS[stop.status] || stop.status)}</span>
           </li>`).join("")}
       </ol>
-      ${!readOnly && !data.locked_reason ? '<div class="mg-rs-actions"><button type="button" class="mg-rs-link" data-rs="edit">Edit route</button><button type="button" class="mg-rs-link mg-rs-muted" data-rs="clear">Back to single stop</button></div>' : ""}
+      ${!readOnly && !data.locked_reason ? '<div class="mg-rs-actions"><button type="button" class="mg-rs-link" data-rs="edit">Edit route</button></div>' : ""}
       ${!readOnly && data.locked_reason ? `<div class="mg-rs-note">${esc(data.locked_reason)}</div>` : ""}`;
   }
 
