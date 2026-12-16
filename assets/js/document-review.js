@@ -28,7 +28,8 @@
   actions.append(cancel,send);dialog.append(style,title,to,cc,notice,content,message,actions);document.body.append(dialog);
   const urls=new Set();
   let settled=false,ready=false,loading=0,photoIds;
-  function finish(value){if(settled)return;settled=true;dialog.close();dialog.remove();active=false;for(const url of urls)setTimeout(()=>URL.revokeObjectURL(url),10000);urls.clear();return value;}
+  let releasePreview=()=>{};
+  function finish(value){if(settled)return;settled=true;releasePreview();dialog.close();dialog.remove();active=false;for(const url of urls)setTimeout(()=>URL.revokeObjectURL(url),10000);urls.clear();return value;}
   const result=new Promise(resolve=>{
    cancel.onclick=()=>resolve(finish(false));
    dialog.addEventListener("cancel",e=>{e.preventDefault();resolve(finish(false));});
@@ -81,10 +82,11 @@
    const closePreview=node("button","Close Preview");closePreview.type="button";
    tools.append(openTab,download,closePreview);head.append(previewTitle,tools);
    const frameHost=node("div");
-   const hint=node("p","If your browser cannot display an embedded PDF, use Open in tab. Download PDF is optional.");
+   releasePreview=()=>window.MGPdfPreview.dispose(frameHost);
+   const hint=node("p","Scroll through the PDF here. On mobile, use + or − to zoom. Opening in a tab or downloading is optional.");
    preview.append(head,frameHost,hint);
    function hidePreview(){
-    selected=null;preview.hidden=true;frameHost.replaceChildren();
+    releasePreview();selected=null;preview.hidden=true;frameHost.replaceChildren();
     openTab.removeAttribute("href");download.removeAttribute("href");download.removeAttribute("download");
     dialog.classList.remove("mg-review-expanded");
     buttons.forEach(b=>b.setAttribute("aria-pressed","false"));
@@ -94,10 +96,7 @@
     if(settled)return;
     selected=type;preview.hidden=false;dialog.classList.add("mg-review-expanded");
     previewTitle.textContent=label;
-    const frame=node("iframe","","mg-review-pdf");frame.title=label+" inline preview";
-    if(navigator.pdfViewerEnabled===false){
-     frameHost.replaceChildren(node("p","Inline PDF viewing is disabled in this browser. Enable its built-in PDF viewer to preview here, or use the optional controls above."));
-    }else{frame.src=item.url+"#toolbar=0&navpanes=0&view=FitH";frameHost.replaceChildren(frame);}
+    window.MGPdfPreview.show(frameHost,{url:item.url,title:label+" inline preview"});
     openTab.href=item.url;download.href=item.url;download.download=item.filename;
     buttons.forEach((b,key)=>b.setAttribute("aria-pressed",String(key===type)));
     message.textContent=type==="bol"?"BOL preview · "+item.photos+" photos included.":"Preview ready. No file needs to be saved.";

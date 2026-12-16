@@ -413,7 +413,8 @@
 .bol-proof-page{background:#fff;color:#17221e;margin-top:22px;padding:22px;border-top:1px solid #34434c}.bol-proof-page h2{font-size:20px}.bol-proof-grid{display:grid;grid-template-columns:1fr 1fr;gap:18px}.bol-proof-grid img{display:block;width:100%;height:auto;max-height:320px;object-fit:contain;margin:10px 0}.bol-proof-grid p{font-size:12px}
 @media print{#bolRecipientDialog{display:none!important}.bol-proof-page{break-before:page;page-break-before:always;border:0;margin:0;padding:18px}.bol-proof-grid>div{break-inside:avoid}.bol-document,.bol-preview-scroll{height:auto!important;max-height:none!important;overflow:visible!important}}
 </style>
-<script src="/assets/js/document-review.js?v=20261215-bol-single-email"></script>
+<script src="/assets/js/pdf-preview.js?v=20261215-mobile-pdf"></script>
+<script src="/assets/js/document-review.js?v=20261215-mobile-pdf"></script>
 <link rel="stylesheet" href="/assets/css/proof-photos.css?v=1">
 <script src="/assets/js/proof-photos.js?v=1"></script>
 <style id="mg-bol-shared-pdf-viewer">
@@ -690,6 +691,8 @@ body .controls button:disabled{opacity:.5;cursor:not-allowed}
         printBtn.disabled=downloadButton.disabled=!ready;
       }
       function releasePdf(){
+        const host=document.getElementById("bolLivePdfHost");
+        if(host)window.MGPdfPreview.dispose(host);
         if(currentPdf){const url=currentPdf.url;currentPdf=null;setTimeout(()=>URL.revokeObjectURL(url),60000);}
       }
       function renderBol(){
@@ -717,11 +720,7 @@ body .controls button:disabled{opacity:.5;cursor:not-allowed}
           const bytes=Uint8Array.from(atob(result.pdf_base64),c=>c.charCodeAt(0));
           const url=URL.createObjectURL(new Blob([bytes],{type:"application/pdf"}));
           currentPdf={url,filename:result.filename||"MG-Express-BOL.pdf"};
-          if(navigator.pdfViewerEnabled===false){
-            const note=document.createElement("p");note.textContent="Inline PDF viewing is disabled in this browser. Use Open PDF / Print or Download PDF + Photos.";host.replaceChildren(note);
-          }else{
-            const frame=document.createElement("iframe");frame.title="Updated Bill of Lading";frame.src=url+"#toolbar=0&navpanes=0&view=FitH";host.replaceChildren(frame);
-          }
+          window.MGPdfPreview.show(host,{url,title:"Bill of Lading PDF preview"});
           setPdfReady(true);
           statusText.textContent="BOL ready. Preview, print or download the same PDF used for email.";
         }catch(e){
@@ -731,7 +730,7 @@ body .controls button:disabled{opacity:.5;cursor:not-allowed}
           host.replaceChildren(note,retry);statusText.textContent="Unable to load PDF preview.";
         }
       }
-      window.addEventListener("pagehide",()=>{clearTimeout(previewTimer);previewVersion++;if(currentPdf)URL.revokeObjectURL(currentPdf.url);});
+      window.addEventListener("pagehide",()=>{clearTimeout(previewTimer);previewVersion++;const host=document.getElementById("bolLivePdfHost");if(host)window.MGPdfPreview.dispose(host);if(currentPdf)URL.revokeObjectURL(currentPdf.url);});
 
       function showError(message) {
         errorBox.classList.remove("hidden");
