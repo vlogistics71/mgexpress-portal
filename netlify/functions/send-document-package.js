@@ -427,7 +427,7 @@ async function buildBolFirstPage(q, {stops=[], evidence=[]}={}) {
       const deadline=timeLabel(first(stop.deliver_by,index===0?deliveryTime(q):""));
       const status=labels[stop.status]||val(stop.status)||"Pending";
       const meta=[status,recipient?"Contact: "+recipient:"",deadline!=="Not recorded"?"By "+deadline:"",stop.leg_miles!=null?Number(stop.leg_miles).toFixed(1)+" mi":"",stop.recipient_name?"Received by: "+stop.recipient_name:"",stop.completed_at?"Completed: "+formatDate(stop.completed_at):"",stop.failed_at?"Failed: "+formatDate(stop.failed_at):"",stop.dispatch_resolved_at?"Resolved by dispatch":"",stop.instructions?"Instructions: "+stop.instructions:""].filter(Boolean).join(" | ");
-      const cells=[cell("DROP "+(index+1),addr,CW*.58,11,bold),cell("DETAILS",meta,CW*.42,10)];
+      const cells=[cell("",(index+1)+". "+addr,CW*.58,11,bold),cell("",meta,CW*.42,10)];
       if(y-rowHeight(cells)<BOTTOM){nextPage();heading("02  DELIVERY STOPS (CONTINUED)",true);}
       row(cells);
     }
@@ -443,9 +443,15 @@ async function buildBolFirstPage(q, {stops=[], evidence=[]}={}) {
   const delivered=["completed","delivered","closed"].includes(status)||workflow==="delivered";
   const cancelled=["cancelled","canceled"].includes(status);
   const state=cancelled?"Cancelled":delivered?"Delivered":status?status.replace(/_/g," ").replace(/^./,c=>c.toUpperCase()):"Awaiting delivery";
-  row([cell("STATUS",state,CW/2,13,bold),cell("COMPLETED AT",q.completed_at?formatDate(q.completed_at):"Not recorded",CW/2,12)]);
   const photoCount=evidence.filter(e=>e.bytes).length;
-  row([cell("RECEIVED BY",q.pod_recipient_name||"Not recorded",CW/2,12),cell("PROOF PHOTOS",photoCount?photoCount+" selected - see proof pages":evidence.length?"Unavailable - see proof pages":"None attached",CW/2,12)]);
+  const photoLabel=photoCount?photoCount+" selected - see proof pages":evidence.length?"Unavailable - see proof pages":"None attached";
+  if(multi){
+    const deliveredCount=drops.filter(d=>d.status==="completed").length;
+    row([cell("STATUS",state+" | "+deliveredCount+"/"+drops.length+" delivered",CW*.28,11,bold),cell("COMPLETED AT",q.completed_at?formatDate(q.completed_at):"Not recorded",CW*.27,10),cell("RECEIVED BY",q.pod_recipient_name||"See stops",CW*.22,10),cell("PROOF PHOTOS",photoLabel,CW*.23,10)]);
+  }else{
+    row([cell("STATUS",state,CW/2,13,bold),cell("COMPLETED AT",q.completed_at?formatDate(q.completed_at):"Not recorded",CW/2,12)]);
+    row([cell("RECEIVED BY",q.pod_recipient_name||"Not recorded",CW/2,12),cell("PROOF PHOTOS",photoLabel,CW/2,12)]);
+  }
   const driver=first(q.assigned_driver_name,q.driver_name);
   if(driver)row([cell("DRIVER",driver,CW,11)]);
   footer();
