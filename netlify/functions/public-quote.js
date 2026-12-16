@@ -526,7 +526,7 @@ async function assessMultiStopRoute(pickupLocation, drops) {
     approximateStops,
     addressNeedsVerification: verified.some(ok => !ok),
     outsideServiceArea: outsideStops.length > 0,
-    priceWithheld: routeMiles == null || approximateStops.length > 0
+    priceWithheld: routeMiles == null
   };
 }
 
@@ -783,8 +783,7 @@ exports.handler = async function handler(event) {
       packageFees,
       additionalStops
     });
-    // Multi-stop: no price unless every stop was mapped and the full ordered route
-    // was calculated. A first-leg or area-centre estimate is never presented.
+    // Only price a complete ordered route. Approximate map points yield a tentative estimate requiring dispatch verification; never price a partial route.
     const customerPrice = priceBreakdown?.total ?? null;
     const multiStopRows = multi ? publicMultiStopRows(pickupLocation, {
       suite_floor: input.pickup_suite_floor,
@@ -833,7 +832,7 @@ exports.handler = async function handler(event) {
         `MULTI-STOP ROUTE: ${multiDrops.length} drops, pickup then drops in entered order, no return leg.` +
           (routeMiles != null ? ` ${routeMiles} driving miles (server route).` : " Driving miles unavailable."),
         `Additional stops: ${additionalStops} x $${ADDITIONAL_STOP_FEE.toFixed(2)} = $${(additionalStops * ADDITIONAL_STOP_FEE).toFixed(2)}.`,
-        multi.priceWithheld ? "CUSTOM QUOTE REQUIRED: MULTI-STOP ROUTE MILEAGE " + (routeMiles == null ? "UNAVAILABLE" : "APPROXIMATE (" + multi.approximateStops.join(", ") + ")") + ". No price was shown to the customer." : "",
+        multi.priceWithheld ? "CUSTOM QUOTE REQUIRED: MULTI-STOP ROUTE MILEAGE UNAVAILABLE. No price was shown to the customer." : multi.approximateStops.length ? "CUSTOM QUOTE REQUIRED: MULTI-STOP ROUTE MILEAGE APPROXIMATE (" + multi.approximateStops.join(", ") + "). Tentative estimate; confirm every address and final price before payment." : "",
         outsideServiceArea ? "CUSTOM QUOTE REQUIRED: OUTSIDE SERVICE AREA (" + multi.outsideStops.join(", ") + ")" : "",
         addressNeedsVerification ? "ADDRESS VERIFICATION REQUIRED: CUSTOM QUOTE" : "",
         routeError ? "MAP LOOKUP: " + (routeError.message || "Unavailable") : "",
@@ -917,7 +916,7 @@ exports.handler = async function handler(event) {
         provisional_estimate: storedReview,
         route_miles: Number.isFinite(storedMiles) ? storedMiles : null,
         leg_miles: storedDrops.map(stop => stop.leg_miles == null ? null : Number(stop.leg_miles)),
-        mileage_basis: "pickup_through_all_drops_driving",
+        mileage_basis: !Number.isFinite(storedMiles) ? "manual_review" : /MILEAGE APPROXIMATE/.test(storedNotes) ? "approximate_area_driving" : "pickup_through_all_drops_driving",
         checkout_url: null,
         review_token: createReviewToken(quote.id),
         customer_email_sent: false,
@@ -1050,6 +1049,7 @@ exports.handler = async function handler(event) {
                     ? '<p style="margin:18px 0 4px;font-weight:700">Estimated Price</p><p style="margin:0 0 18px;font-size:32px;line-height:1.2;font-weight:800;color:#0f4f32">$' + customerPrice.toFixed(2) + '</p>'
                     : '<p style="margin:18px 0">Dispatch is preparing your estimate.</p>'}
                   ${multi ? multiStopCustomerRouteHtml(multiStopRows, show) : ''}
+                  ${multi && approximateRoute ? '<p style="color:#82551a">Route mileage is approximate; dispatch must verify every address and the final price before payment.</p>' : ''}
                   <p>Dispatch will review your order and send you a secure payment link shortly if approved.</p>
                   <p style="font-size:13px;color:#5b655f;border-top:1px solid #e1e8e3;padding-top:12px;margin-top:20px">This is a quote only. The final price may change after review. No payment has been taken.</p>
                 </div>
@@ -1084,7 +1084,7 @@ exports.handler = async function handler(event) {
       provisional_estimate: needsCustomReview,
       pricing_breakdown: priceBreakdown,
       mileage_basis: multi
-        ? (multi.priceWithheld ? "manual_review" : "pickup_through_all_drops_driving")
+        ? (multi.priceWithheld ? "manual_review" : approximateRoute ? "approximate_area_driving" : "pickup_through_all_drops_driving")
         : approximateRoute ? "approximate_area_driving" : "pickup_to_delivery_driving",
       multi_stop: !!multi,
       drop_count: multi ? multiDrops.length : 1,
@@ -1095,9 +1095,7 @@ exports.handler = async function handler(event) {
         leg_miles: multiStopRows.slice(1).map(stop => stop.leg_miles),
         additional_stops: additionalStops,
         additional_stops_fee: additionalStops * ADDITIONAL_STOP_FEE,
-        manual_review_reason: multi.priceWithheld
-          ? (routeMiles == null ? "route_unavailable" : "approximate_stop_location")
-          : null
+        manual_review_reason: multi.priceWithheld ? "route_unavailable" : approximateRoute ? "approximate_stop_location" : null
       } : {}),
       discount_percent: 14,
       amount_label: customerPrice != null
@@ -1108,7 +1106,7 @@ exports.handler = async function handler(event) {
       customer_email_sent: customerEmailSent,
       message: multi
         ? (customerPrice != null
-          ? `Your preliminary estimate uses ${routeMiles} driving miles from pickup through all ${multiDrops.length} delivery stops in the order entered, ${additionalStops} additional stop${additionalStops === 1 ? "" : "s"} at $${ADDITIONAL_STOP_FEE} each and the 14% introductory delivery discount. ${needsCustomReview ? verificationIssues.join(" ") + (outsideServiceArea ? " Part of this route is outside our standard Denver metro coverage. " : " ") : ""}Dispatch will confirm the final price and send a secure payment link only after approval. No payment has been taken.`
+          ? `Your ${approximateRoute ? "tentative estimate uses approximate mapped mileage (street, ZIP or city-level locations may have been used):" : "preliminary estimate uses"} ${routeMiles} driving miles from pickup through all ${multiDrops.length} delivery stops in the order entered, ${additionalStops} additional stop${additionalStops === 1 ? "" : "s"} at $${ADDITIONAL_STOP_FEE} each and the 14% introductory delivery discount. ${needsCustomReview ? verificationIssues.join(" ") + (outsideServiceArea ? " Part of this route is outside our standard Denver metro coverage. " : " ") : ""}Dispatch will confirm the final price and send a secure payment link only after approval. No payment has been taken.`
           : `We could not calculate reliable driving miles for every stop on this route, so dispatch will prepare your estimate. ${verificationIssues.join(" ")} Dispatch will confirm the route and price before requesting payment. No payment has been taken.`)
         : needsCustomReview
         ? `${customerPrice != null ? "This is a tentative estimate using mapped driving miles, which may use street, ZIP or city locations if an exact address is unavailable. " : "We could not calculate reliable driving miles, so dispatch will prepare your estimate. "}${verificationIssues.join(" ")}${outsideServiceArea ? " Route is outside our standard Denver metro coverage. " : " "}Dispatch must verify your route, availability and final price. No payment has been taken.`

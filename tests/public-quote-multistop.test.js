@@ -303,16 +303,23 @@ test("routing failure: job saved for manual review, no price, never a first-leg 
   assert.match(calls.emails[0].html, /Pricing pending/);
 });
 
-test("approximate stop location withholds the price; unmapped stop skips routing", async () => {
+test("approximate complete route yields tentative price; unmapped stop skips routing", async () => {
   const approx = setupEnv({ geocode: { "420 Elm Blvd": "area_only" } });
   const r = await approx.post(multiQuote(5));
   assert.equal(r.status, 201);
-  assert.equal(r.data.amount, null);
+  assert.ok(Number.isFinite(r.data.amount) && r.data.amount > 0);
+  assert.equal(r.data.provisional_estimate, true);
+  assert.equal(r.data.quote_status, "custom_review");
+  assert.equal(r.data.mileage_basis, "approximate_area_driving");
   assert.equal(r.data.manual_review_reason, "approximate_stop_location");
+  assert.equal(r.data.drop_count, 5);
+  assert.match(r.data.message, /tentative estimate/);
   assert.equal(r.data.address_verification_required, true);
   const notes = approx.calls.supabase.find(c => c.path.startsWith("rpc/")).body.p_quote.internal_dispatch_notes;
   assert.match(notes, /APPROXIMATE \(Stop 3\)/);
   assert.match(notes, /ADDRESS VERIFICATION REQUIRED/);
+  assert.match(approx.calls.emails[1].html, /Route mileage is approximate/);
+  assert.equal(approx.calls.supabase.find(c => c.path.startsWith("rpc/")).body.p_quote.approved_price, null);
 
   const down = setupEnv({ geocode: { "100 Main St": "fail" }, areaLookups: false });
   const d = await down.post(multiQuote(3));
