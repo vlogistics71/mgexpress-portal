@@ -2187,6 +2187,7 @@
     }
   }
 </style>
+<style id="mg-pickup-location-warnings">html body.mg-main-dashboard.mg-main-dashboard:not(.mobile-create-expanded):not(.desktop-create-expanded) #pickupMapSection .pickup-map-footer > div:first-child.mg-map-has-location-warning{display:block!important;min-width:0;max-width:100%;padding:3px 8px}html body.mg-main-dashboard #pickupMapSection .mg-map-has-location-warning #dispatchPickupMapStatus{color:#ffb35c!important;overflow-wrap:anywhere}</style>
 </head>
 
 <body class="mg-main-dashboard">
@@ -4261,6 +4262,7 @@
         && !isRejected(job)
         && !isAssigned(job)
         && !isReady(job)
+        && !isInTransit(job)
         && ["new","pending","waiting_payment","awaiting_payment","pending_approval","pending approval","awaiting_reschedule","quoted","quote","approved","unpaid","review"].includes(status);
     }
 
