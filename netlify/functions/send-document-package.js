@@ -480,6 +480,93 @@ async function loadBolExtras(q, photoIds) {
   }
   return extras;
 }
+// Standalone delivery confirmation: never includes pricing, invoices, or the shipping label.
+function canIssuePod(q) {
+  const status=String(q.status||"").toLowerCase().trim(), workflow=String(q.driver_workflow_status||"").toLowerCase().trim();
+  return !["cancelled","canceled"].includes(status) && (["completed","delivered","closed"].includes(status)||workflow==="delivered");
+}
+function podEvidenceOnly(rows) { return rows.filter(e=>["delivery_photo","delivery_signature"].includes(e.type)); }
+async function loadPodExtras(q,photoIds) {
+  const stops=await supabaseRequest("delivery_stops?select=*&quote_id=eq."+encodeURIComponent(q.id)+"&order=sequence.asc");
+  if(!Array.isArray(stops))throw Error("Unable to load delivery stops.");
+  const route=stops.filter(row=>String(row.quote_id)===String(q.id));
+  if(/\[MULTI-STOP ROUTE\]/i.test(String(q.special_instructions||""))&&route.filter(s=>s.stop_type==="drop").length<2)throw Error("Delivery stops are unavailable. POD cannot be generated.");
+  const url=String(process.env.SUPABASE_URL||"").trim(),key=String(process.env.SUPABASE_SERVICE_ROLE_KEY||"").trim();
+  if(!url||!key)throw Error("Proof storage unavailable.");
+  const evidence=podEvidenceOnly(await loadEvidence(q,{supabaseRequest,storageFetch:makeStorageFetch(url,key),storageList:makeStorageList(url,key),photoIds}));
+  return {stops:route,evidence};
+}
+async function buildPod(q,{stops=[],evidence=[]}={}) {
+  if(!canIssuePod(q))throw Object.assign(Error("Proof of Delivery is available only for completed deliveries."),{statusCode:409});
+  const pdf=await PDFDocument.create(), regular=await pdf.embedFont(StandardFonts.Helvetica),bold=await pdf.embedFont(StandardFonts.HelveticaBold);
+  const W=612,H=792,M=38,CW=W-2*M, ink=rgb(.07,.12,.16),muted=rgb(.28,.35,.4),line=rgb(.78,.83,.86),pale=rgb(.93,.96,.97);
+  let page,y,logo;
+  const safe=v=>String(v??"").replace(/[\u2010-\u2015]/g,"-").replace(/[^\x20-\x7e]/g," ").replace(/\s+/g," ").trim();
+  try {
+    const response=await fetch("https://portal.migenteexpress.com/assets/images/mg-express-logo-2026.svg");
+    if(response.ok){const match=(await response.text()).match(/href=["']data:image\/jpeg;base64,([^"']+)["']/i);if(match)logo=await pdf.embedJpg(Buffer.from(match[1].replace(/\s+/g,""),"base64"));}
+  }catch(_){/* text brand remains visible */}
+  const text=(v,x,baseline,size=11,font=regular,color=ink)=>page.drawText(safe(v),{x,y:baseline,size,font,color});
+  function wrapText(v,font,size,width){
+    const out=[];let current="";
+    for(const word of (safe(v)||"Not recorded").split(" ")){
+      const next=current?current+" "+word:word;
+      if(font.widthOfTextAtSize(next,size)<=width){current=next;continue;}
+      if(current){out.push(current);current="";}
+      for(const ch of word){if(current&&font.widthOfTextAtSize(current+ch,size)>width){out.push(current);current="";}current+=ch;}
+    }
+    if(current)out.push(current);return out;
+  }
+  function newPage(){
+    page=pdf.addPage([W,H]);
+    if(logo){const dim=logo.scaleToFit(68,48);page.drawImage(logo,{x:M,y:H-82,width:dim.width,height:dim.height});}
+    text("MG EXPRESS",M+(logo?80:0),H-48,18,bold);
+    text("LOCAL COURIER & DELIVERY",M+(logo?80:0),H-65,9,regular,muted);
+    text("PROOF OF DELIVERY",M,H-113,25,bold);
+    page.drawLine({start:{x:M,y:H-126},end:{x:W-M,y:H-126},color:ink,thickness:1.5});
+    y=H-148;
+    text("MG Express | migenteexpress.com",M,24,9,regular,muted);
+    text("Page "+pdf.getPageCount(),W-M-45,24,9,regular,muted);
+  }
+  function ensure(h){if(y-h<54)newPage();}
+  function section(label){ensure(44);page.drawRectangle({x:M,y:y-22,width:CW,height:22,color:pale});text(label,M+9,y-15,10,bold);y-=32;}
+  function field(label,value){
+    const ls=wrapText(value,regular,11,CW-18);ensure(38);
+    text(label,M+8,y,9,bold,muted);y-=16;
+    for(const ln of ls){if(y<66){newPage();text(label+" (continued)",M+8,y,9,bold,muted);y-=16;}text(ln,M+8,y,11);y-=15;}
+    y-=8;
+  }
+  function address(p){return [businessName(q,p),q[p+"_address"],q[p+"_suite_floor"],q[p+"_city"],[q[p+"_state"],q[p+"_zip"]].filter(Boolean).join(" ")].filter(Boolean).join(", ");}
+  const drops=stops.filter(s=>s.stop_type==="drop"),multi=drops.length>1;
+  newPage();
+  section("DELIVERY CONFIRMATION");
+  field("JOB NUMBER",jobNumber(q));
+  field("CUSTOMER",q.customer_name);
+  field("STATUS",multi?drops.filter(s=>s.status==="completed").length+" of "+drops.length+" stops delivered; route closed":"Delivered");
+  field("COMPLETED AT (MOUNTAIN TIME)",q.completed_at?formatDate(q.completed_at):"Not recorded");
+  if(!multi)field("RECEIVED BY",first(q.pod_recipient_name,q.delivery_recipient_name,"Not recorded"));
+  section("SHIPMENT");
+  field("PICKUP ADDRESS",address("pickup"));
+  if(!multi)field("DELIVERY ADDRESS",address("delivery"));
+  field("PACKAGE / PIECES", [first(q.package_description,q.package_type),pieces(q)?pieces(q)+" piece(s)":""].filter(Boolean).join(" | ")||"Not recorded");
+  if(multi){
+    section("DELIVERY STOPS");
+    for(const [i,s] of drops.entries()){
+      const status=String(s.status||"unknown"),addr=[s.business_name,s.address,s.suite_floor,s.city,[s.state,s.zip].filter(Boolean).join(" ")].filter(Boolean).join(", ");
+      field("STOP "+(i+1)+" | "+(status==="completed"?"Delivered":status.replace(/_/g," ")),addr);
+      field("RECIPIENT / TIME",[s.recipient_name||"Not recorded",s.completed_at?formatDate(s.completed_at)+" MT":s.failed_at?"Failed "+formatDate(s.failed_at)+" MT":"No completion time",s.dispatch_resolved_at?"Resolved by dispatch":""].filter(Boolean).join(" | "));
+    }
+  }
+  section("DELIVERY EVIDENCE");
+  const proof=podEvidenceOnly(evidence);
+  const signature=proof.find(e=>e.type==="delivery_signature");
+  field("CUSTOMER SIGNATURE",signature?(signature.bytes?"Included on evidence page":"On file; image unavailable"):(q.delivery_signature_url?"On file; not included":"Not collected"));
+  const photos=proof.filter(e=>e.type==="delivery_photo");
+  field("DELIVERY PHOTOS",photos.length?photos.filter(e=>e.bytes).length+" included; "+photos.filter(e=>!e.bytes).length+" unavailable":"None included");
+  const base=Buffer.from(await pdf.save());
+  return proof.length?appendEvidencePages(base,{quote:q,stops:[],evidence:proof}):base;
+}
+
 // Standalone landscape shipping label; invoice and BOL use their existing generator.
 async function buildLabel(q) {
   const pdf = await PDFDocument.create();
@@ -648,6 +735,9 @@ exports.handler = async event => {
     if (!quoteId) return toJsonResponse(400, { error: "Missing quote_id" });
     const quote = await loadQuoteById(quoteId, "*");
     if (!quote) return toJsonResponse(404, { error: "Delivery not found" });
+    const podOnly = body.pod_only === true;
+    const wantsPod = podOnly || body.preview_document === "pod";
+    if (wantsPod && !canIssuePod(quote)) return toJsonResponse(409,{error:"Proof of Delivery is available only for completed deliveries."});
     if (body.preview_photos === true) {
       const url=String(process.env.SUPABASE_URL||"").trim(),key=String(process.env.SUPABASE_SERVICE_ROLE_KEY||"").trim();
       if(!url||!key)throw Error("Photo storage unavailable.");
@@ -656,20 +746,20 @@ exports.handler = async event => {
     }
     if (body.preview_email === true) {
       const {to,cc}=documentRecipients(body,quote.customer_email,auth.user);
-      const subject=(body.bol_only === true?"MG Express Bill of Lading - ":"MG Express delivery documents - ")+jobNumber(quote);
+      const subject=(podOnly?"MG Express Proof of Delivery - ":body.bol_only === true?"MG Express Bill of Lading - ":"MG Express delivery documents - ")+jobNumber(quote);
       return toJsonResponse(200,{ok:true,preview:true,to,cc,subject});
     }
     const previewType = body.preview_bol === true ? "bol" : body.preview_document;
-    if (previewType !== undefined && !["bol","invoice","label"].includes(previewType)) return toJsonResponse(400,{error:"Invalid document preview type."});
+    if (previewType !== undefined && !["bol","invoice","label","pod"].includes(previewType)) return toJsonResponse(400,{error:"Invalid document preview type."});
     if (previewType) {
-      const extras = previewType==="bol" ? await loadBolExtras(quote,body.photo_ids) : {stops:[],evidence:[]};
-      const pdf = previewType==="bol" ? await buildBol(quote,extras) : previewType==="invoice" ? await buildInvoice(quote,await loadSingleInvoice(quote)) : await buildLabel(quote);
+      const extras = previewType==="pod" ? await loadPodExtras(quote,body.photo_ids) : previewType==="bol" ? await loadBolExtras(quote,body.photo_ids) : {stops:[],evidence:[]};
+      const pdf = previewType==="pod" ? await buildPod(quote,extras) : previewType==="bol" ? await buildBol(quote,extras) : previewType==="invoice" ? await buildInvoice(quote,await loadSingleInvoice(quote)) : await buildLabel(quote);
       if (pdf.length > 4 * 1024 * 1024) return toJsonResponse(413,{error:"This PDF is too large for online preview. No email was sent."});
-      const label = {bol:"BOL",invoice:"Invoice",label:"Delivery-Label"}[previewType];
+      const label = {bol:"BOL",invoice:"Invoice",label:"Delivery-Label",pod:"POD"}[previewType];
       return toJsonResponse(200,{ok:true,preview:true,filename:`MG-Express-${label}-${jobNumber(quote)}.pdf`,pdf_base64:pdf.toString("base64"),photos:extras.evidence.filter(e=>e.bytes).length,stops:extras.stops.length});
     }
     if(quote.status==="awaiting_reschedule")return toJsonResponse(409,{error:"Send delivery documents after the revised schedule is confirmed."});
-    const extras = await loadBolExtras(quote,body.photo_ids);
+    const extras = podOnly ? await loadPodExtras(quote,body.photo_ids) : await loadBolExtras(quote,body.photo_ids);
     const {to,cc} = documentRecipients(body,quote.customer_email,auth.user);
     if (!isProductionRequest(event) && String(process.env.PAYMENT_MESSAGES_ENABLED || "") !== "true") {
       return toJsonResponse(409, { error: "Preview deploy: customer emails are disabled. Use the BOL preview download instead." });
@@ -677,18 +767,18 @@ exports.handler = async event => {
 
     const requestId=body.send_request_id;
     if(requestId!==undefined&&(typeof requestId!=="string"||!/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(requestId)))return toJsonResponse(400,{error:"Invalid document send request ID."});
-    const idempotencyKey=requestId ? "document-"+createHash("sha256").update(JSON.stringify([String(auth.user.id),quoteId,body.bol_only===true,requestId])).digest("hex") : undefined;
-    const bol = await buildBol(quote,extras);
+    const idempotencyKey=requestId ? "document-"+createHash("sha256").update(JSON.stringify([String(auth.user.id),quoteId,podOnly?"pod":body.bol_only===true,requestId])).digest("hex") : undefined;
+    const bol = podOnly ? await buildPod(quote,extras) : await buildBol(quote,extras);
     const job = jobNumber(quote);
     const bolOnly = body.bol_only === true;
-    const attachments = [{filename:`MG-Express-BOL-${job}.pdf`,content:bol.toString("base64")}];
-    if(!bolOnly){
+    const attachments = [{filename:`MG-Express-${podOnly?"POD":"BOL"}-${job}.pdf`,content:bol.toString("base64")}];
+    if(!bolOnly&&!podOnly){
       const [invoice,label]=await Promise.all([loadSingleInvoice(quote).then(invoice=>buildInvoice(quote,invoice)),buildLabel(quote)]);
       attachments.unshift({filename:`MG-Express-Invoice-${job}.pdf`,content:invoice.toString("base64")});
       attachments.push({filename:`MG-Express-Delivery-Label-${job}.pdf`,content:label.toString("base64")});
     }
-    const subject=bolOnly?"MG Express Bill of Lading - "+job:"MG Express delivery documents - "+job;
-    const message=bolOnly?"Attached is your Bill of Lading, including available delivery evidence.":"Attached are your invoice, Bill of Lading, and delivery label.";
+    const subject=podOnly?"MG Express Proof of Delivery - "+job:bolOnly?"MG Express Bill of Lading - "+job:"MG Express delivery documents - "+job;
+    const message=podOnly?"Attached is your Proof of Delivery, including available selected delivery evidence.":bolOnly?"Attached is your Bill of Lading, including available delivery evidence.":"Attached are your invoice, Bill of Lading, and delivery label.";
     const result=await sendResendEmail({
       from:"MG Express Documents <documents@notify.migenteexpress.com>",to,cc,subject,
       text:message+" Thank you for choosing MG Express.",attachments,idempotencyKey
@@ -701,4 +791,4 @@ exports.handler = async event => {
   }
 };
 
-exports._test = { buildInvoice, buildBol, buildLabel };
+exports._test = { buildInvoice, buildBol, buildLabel, buildPod, canIssuePod, podEvidenceOnly };
