@@ -2480,7 +2480,7 @@
           ${canCancelDelivery(delivery) ? '<button type="button" class="action-btn danger-btn" data-job-action="cancel-notify">Cancel &amp; Notify Customer</button>' : ""}
           ${canRefundPayment(delivery) ? '<button type="button" class="action-btn danger-btn" data-job-action="refund">Issue Refund</button>' : ""}
           ${canRetryCancellationEmail(delivery) ? '<button type="button" class="action-btn danger-btn" data-job-action="retry-cancellation-email">Retry Cancellation Email</button>' : ""}
-          ${hasJobManagementOptions(delivery) ? '<button type="button" class="action-btn danger-btn" data-job-action="delete-test">Delete Test Job</button>' : ""}
+          ${hasJobManagementOptions(delivery) ? '<button type="button" class="action-btn danger-btn" data-job-action="delete-test">Remove Test Job</button>' : ""}
           <button type="button" class="action-btn secondary" data-job-action="back">Go Back</button>
         </div>
         <div class="mg-job-action-error" role="alert"></div>
@@ -2583,24 +2583,23 @@
     const deleteTestButton = dialog.querySelector('[data-job-action="delete-test"]');
     deleteTestButton?.addEventListener("click", async () => {
       const jobNumber = String(delivery.job_number || "").trim();
-      if (!jobNumber) { err.textContent = "This job has no job number, so it cannot be safely confirmed for deletion."; return; }
-      const typed = window.prompt(`TEST JOB ONLY: Permanently delete ${jobNumber}? This cannot be undone. Type YES to continue:`);
+      if (!jobNumber) { err.textContent = "Missing job number."; return; }
+      const typed = window.prompt("TEST JOB ONLY: Remove "+jobNumber+" from normal operations? Its original record will be retained. No refund or customer notification will be sent. Type YES to continue:");
       if (typed === null) return;
-      if (typed.trim().toLowerCase() !== "yes") { err.textContent = "Type YES to confirm. Nothing was deleted."; return; }
-      if (!window.confirm(`Permanently delete test job ${jobNumber} from dispatch?`)) return;
-      deleteTestButton.disabled = true; deleteTestButton.textContent = "Deleting…";
+      if (typed.trim().toUpperCase() !== "YES") { err.textContent = "Type YES to confirm. Nothing was removed."; return; }
+      deleteTestButton.disabled = true; deleteTestButton.textContent = "Removing…";
       try {
-        const result = await client.from("quotes").delete().eq("id", delivery.id).select("id").maybeSingle();
+        const result = await client.rpc("archive_test_job",{p_job_id:delivery.id,p_confirmation:"YES"});
         if (result.error) throw result.error;
-        if (!result.data) throw new Error("No job was deleted. Refresh and check dispatch permissions.");
+        if (!result.data?.ok) throw new Error("No job was archived.");
         close();
         closeModal(elements.deliveryDetailsModal);
         state.selectedDelivery = null;
-        showToast(`Test job ${jobNumber} deleted.`, "success");
+        showToast("Test job "+jobNumber+" removed from operations.","success");
         await refreshDeliveries();
       } catch (error) {
-        err.textContent = error.message || "Unable to delete test job.";
-        deleteTestButton.disabled = false; deleteTestButton.textContent = "Delete Test Job";
+        err.textContent = error.message || "Unable to remove test job.";
+        deleteTestButton.disabled = false; deleteTestButton.textContent = "Remove Test Job";
       }
     });
 
