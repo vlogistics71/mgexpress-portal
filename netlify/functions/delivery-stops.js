@@ -281,6 +281,7 @@ async function createJob(body, userId) {
 }
 
 
+const driverPayPolicy = require("../../assets/js/driver-pay-policy.js");
 const EDIT_FIELDS = new Set("customer_name customer_email customer_phone company company_name pickup_address pickup_business_name pickup_suite_floor pickup_zip pickup_city pickup_state pickup_contact_name pickup_contact_phone pickup_instructions delivery_address delivery_business_name delivery_suite_floor delivery_zip delivery_city delivery_state delivery_recipient_name delivery_contact_name delivery_contact_phone delivery_instructions job_category vehicle_type delivery_speed delivery_type service_level package_type package_weight piece_count weight special_instructions return_required return_location_type return_timing return_address return_suite_floor return_zip approved_price estimated_miles quoted_route_miles preferred_pickup_time preferred_delivery_time".split(" "));
 function editRevision(quote, stops) {
   return crypto.createHash("sha256").update(stableStringify({quote,stops})).digest("hex");
@@ -307,6 +308,11 @@ async function editJobRoute(quoteId,body,user){
   if(!text(patch.customer_name??quote.customer_name,200))throw httpError(400,"Customer name is required.");
   if("approved_price" in patch && patch.approved_price!==null && (!Number.isFinite(Number(patch.approved_price))||Number(patch.approved_price)<0))throw httpError(400,"Invalid approved price.");
   if(["paid","refunded","partially_refunded"].includes(String(quote.payment_status||"").toLowerCase())&&"approved_price" in patch&&Number(patch.approved_price)!==Number(quote.approved_price))throw httpError(409,"A paid or refunded job's approved price cannot be changed here.");
+  if(body.recalculate_driver_pay===true){
+    const preview=driverPayPolicy.preview(quote,patch.approved_price,patch.vehicle_type??quote.vehicle_type,true);
+    if(!preview.allowed||!(preview.driverPay>0))throw httpError(409,"Driver pay cannot be recalculated for this job. Reopen the job before saving.");
+    patch.driver_pay=preview.driverPay;
+  }
   const first=drops[0];
   const map={delivery_address:first.address,delivery_suite_floor:first.suite_floor,delivery_city:first.city,delivery_state:first.state,delivery_zip:first.zip,delivery_business_name:first.business_name,delivery_recipient_name:first.contact_name,delivery_contact_name:first.contact_name,delivery_contact_phone:first.contact_phone,delivery_instructions:first.instructions,preferred_delivery_time:first.deliver_by};
   for(const [k,v] of Object.entries(map))if(Object.hasOwn(quote,k))patch[k]=v;
