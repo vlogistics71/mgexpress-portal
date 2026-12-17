@@ -2181,8 +2181,9 @@
     }
 
     const summary = state.selectedDelivery;
+    const activeDrivers = state.drivers.filter(driverCanBeAssigned).map(driverSummary);
     const drivers = sortDrivers(
-      state.drivers.filter(driverCanBeAssigned).map(driverSummary).filter(driver => {
+      activeDrivers.filter(driver => {
         const search = state.assignSearch.trim().toLowerCase();
         const filter = state.assignFilter;
         if (filter !== "all" && driver.availability !== filter) {
@@ -2214,7 +2215,11 @@
       </div>
     `;
 
-    const recommended = drivers.find(driver => driver.id === String(summary.assigned_driver_id || "")) || drivers.find(driver => driver.availability === "available") || drivers[0] || null;
+    const recommended = activeDrivers.length >= 5 ? (drivers.find(driver => driver.id === String(summary.assigned_driver_id || "")) || drivers.find(driver => driver.availability === "available") || drivers[0] || null) : null;
+    elements.assignRecommendedCard.hidden = !recommended;
+    elements.assignRecommendedCard.closest(".assign-panel-body")?.classList.toggle("mg-no-recommendation", !recommended);
+    const listTitle = elements.assignDriverCards.closest(".assign-list")?.querySelector(".assign-list-title");
+    if (listTitle) listTitle.textContent = `Drivers (${drivers.length})`;
 
     if (recommended) {
       elements.assignRecommendedCard.innerHTML = `
@@ -2317,13 +2322,12 @@
       elements.assignDriverFilter.value = "all";
     }
 
-    if (!state.drivers.length) {
-      try {
-        state.drivers = await loadDrivers();
-      } catch (error) {
-        showToast(error.message || "Unable to load drivers", "error");
-        return;
-      }
+    // Refresh the roster each time so the recommendation threshold follows current active drivers.
+    try {
+      state.drivers = await loadDrivers();
+    } catch (error) {
+      showToast(error.message || "Unable to load drivers", "error");
+      return;
     }
 
     renderAssignModal();
