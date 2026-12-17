@@ -7,7 +7,7 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="assets/js/config.js"></script>
   <script defer src="assets/js/driver-pay-policy.js?v=20261216-pay-sync"></script>
-  <script defer src="assets/js/deliveries-v2.js?v=20261216-pay-sync"></script>
+  <script defer src="assets/js/deliveries-v2.js?v=20261216-driver-threshold"></script>
   <style>
     * { box-sizing: border-box; }
     :root {
@@ -724,7 +724,7 @@
           <div class="assign-job-grid" id="assignJobSummary"></div>
         </section>
 
-        <section class="assign-recommended" id="assignRecommendedCard"></section>
+        <section class="assign-recommended" id="assignRecommendedCard" hidden></section>
 
         <section class="assign-list">
           <div class="assign-controls">
@@ -749,14 +749,7 @@
           <div class="assign-driver-list" id="assignDriverCards"></div>
         </section>
 
-        <section class="assign-future">
-          <div class="assign-section-label">Assignment Notes</div>
-          <ul>
-            <li>Matching is local and fast.</li>
-            <li>Pay is written directly to the quote.</li>
-            <li>Selected assignments reopen the delivery details view.</li>
-          </ul>
-        </section>
+        
 
         <form id="assignForm" class="assign-hidden-form">
           <input type="hidden" id="assignJobId">
@@ -800,5 +793,18 @@
       </div>
     </section>
   </div>
+<style id="mg-assignment-roster-layout">
+#assignModal .assign-panel.mg-steps-ready .assign-panel-body > #assignRecommendedCard[hidden],
+html body #assignModal #assignRecommendedCard[hidden]{display:none!important}
+@media screen and (min-width:851px){
+html body.mg-deliveries-page #assignModal .assign-panel-body{grid-template-areas:'job recommended' 'job drivers'}
+html body.mg-deliveries-page #assignModal .assign-panel-body.mg-no-recommendation{grid-template-areas:'job drivers'!important}
+html body.mg-deliveries-page #assignModal .assign-panel-body.mg-no-recommendation .assign-driver-list{max-height:420px!important}
+}
+@media screen and (min-width:721px) and (max-width:850px){
+html body.mg-deliveries-page #assignModal .assign-panel-body{grid-template-areas:'job' 'recommended' 'drivers'!important}
+html body.mg-deliveries-page #assignModal .assign-panel-body.mg-no-recommendation{grid-template-areas:'job' 'drivers'!important}
+}
+</style>
 </body>
 </html>
