@@ -1195,8 +1195,8 @@
 
   const DEFAULT_DRIVER_PAY_PERCENT = 46;
   const DRIVER_PAY_PRESETS = [46, 50, 55];
-  function getSuggestedDriverPay(customerCharge, percentage = DEFAULT_DRIVER_PAY_PERCENT) {
-    return roundMoney(customerCharge * percentage / 100);
+  function getSuggestedDriverPay(customerCharge, percentage = DEFAULT_DRIVER_PAY_PERCENT, vehicle = state.selectedDelivery?.vehicle_type) {
+    return window.MGDriverPayPolicy.suggested(customerCharge, vehicle, percentage);
   }
 
   function parseCurrencyAmount(value) {
@@ -1372,16 +1372,25 @@
     }
     if (marginEl) {
       marginEl.textContent = margin === null ? "-" : formatMoney(margin);
+      marginEl.classList.toggle("mg-negative-margin", margin !== null && margin < 0);
     }
     if (driverPercentEl) {
       driverPercentEl.textContent = formatPercent(driverPercent);
     }
     if (marginPercentEl) {
       marginPercentEl.textContent = formatPercent(marginPercent);
+      marginPercentEl.classList.toggle("mg-negative-margin", marginPercent !== null && marginPercent < 0);
+    }
+    const warning = document.getElementById("mgAssignPayWarning");
+    if (warning) {
+      const saved = Number(delivery.driver_pay);
+      const corrected = !delivery.assigned_driver_id && saved > customerCharge && validPay !== null && validPay <= customerCharge;
+      warning.textContent = margin !== null && margin < 0 ? "Driver pay exceeds customer charge. Confirm the loss before assigning." : corrected ? `Previously saved pay ${formatMoney(saved)} exceeds the customer charge. Review the suggested amount before assigning.` : "";
+      warning.hidden = !warning.textContent;
     }
     elements.assignJobSummary.querySelectorAll("[data-assign-pay-percent]").forEach(button => {
       const percent = Number(button.dataset.assignPayPercent);
-      button.setAttribute("aria-pressed", String(customerCharge > 0 && validPay !== null && validPay === getSuggestedDriverPay(customerCharge, percent)));
+      button.setAttribute("aria-pressed", String(customerCharge > 0 && validPay !== null && validPay === getSuggestedDriverPay(customerCharge, percent, delivery.vehicle_type)));
       button.disabled = !hasCustomerCharge || customerCharge <= 0;
     });
   }
@@ -2201,6 +2210,7 @@
         <div class="assign-summary-row"><strong>Suggested</strong><span class="assign-summary-value mg-assign-pay-presets" role="group" aria-label="Driver pay percentage">${DRIVER_PAY_PRESETS.map(percent => `<button class="action-btn secondary" data-assign-pay-percent="${percent}" type="button" aria-pressed="false" aria-label="${percent}% driver pay${percent === DEFAULT_DRIVER_PAY_PERCENT ? " (default)" : ""}">${percent}%</button>`).join("")}</span></div>
         <div class="assign-summary-row total"><strong>Estimated Margin</strong><span class="assign-summary-value" id="assignEstimatedMargin">-</span></div>
         <div class="assign-summary-row"><strong>Company %</strong><span class="assign-summary-value" id="assignMarginPercent">-</span></div>
+        <p id="mgAssignPayWarning" role="status" hidden></p>
       </div>
     `;
 
@@ -2291,8 +2301,10 @@
     state.selectedDelivery = delivery;
     state.assignDriverId = String(delivery.assigned_driver_id || "");
     const savedDriverPay = Number(delivery.driver_pay ?? "");
-    const suggestedDriverPay = getSuggestedDriverPay(getCustomerCharge(delivery));
-    state.assignDriverPay = delivery.driver_pay != null && String(delivery.driver_pay).trim() !== "" && Number.isFinite(savedDriverPay) && savedDriverPay > 0
+    const customerCharge = getCustomerCharge(delivery);
+    const suggestedDriverPay = getSuggestedDriverPay(customerCharge, DEFAULT_DRIVER_PAY_PERCENT, delivery.vehicle_type);
+    const staleUnassignedPay = !delivery.assigned_driver_id && customerCharge > 0 && savedDriverPay > customerCharge;
+    state.assignDriverPay = delivery.driver_pay != null && String(delivery.driver_pay).trim() !== "" && Number.isFinite(savedDriverPay) && savedDriverPay > 0 && !staleUnassignedPay
       ? String(roundMoney(savedDriverPay))
       : String(suggestedDriverPay);
     state.assignSearch = "";
@@ -2391,7 +2403,12 @@
       showToast("Driver is inactive or unavailable for assignment. Refresh the driver list.","error");return;
     }
     if (state.isAssigning) return;
-    const confirmed = window.confirm(`Assign ${delivery.job_number || "this delivery"} to the selected driver?`);
+    const latest = await client.from("quotes").select("id,approved_price,customer_charge,driver_pay,assigned_driver_id,status,payment_status").eq("id",delivery.id).maybeSingle();
+    if (latest.error || !latest.data || getCustomerCharge(latest.data) !== getCustomerCharge(delivery) || String(latest.data.assigned_driver_id||"") !== String(delivery.assigned_driver_id||"") || String(latest.data.status||"") !== String(delivery.status||"") || String(latest.data.payment_status||"") !== String(delivery.payment_status||"") || Number(latest.data.driver_pay??0) !== Number(delivery.driver_pay??0)) { showToast("Job changed. Reopen delivery before assigning.","error"); return; }
+    if (state.isAssigning) return;
+    const charge = getCustomerCharge(latest.data);
+    const loss = driverPay > charge;
+    const confirmed = window.confirm(loss ? `Driver pay ${formatMoney(driverPay)} exceeds customer charge ${formatMoney(charge)} by ${formatMoney(driverPay-charge)}. Assign this job at a loss?` : `Assign ${delivery.job_number || "this delivery"} to the selected driver at ${formatMoney(driverPay)}?`);
     if (!confirmed) {
       return;
     }
