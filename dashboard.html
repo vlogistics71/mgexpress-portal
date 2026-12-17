@@ -3005,6 +3005,7 @@ html body.mg-main-dashboard #dispatchPickupMap .mg-map-popup .mg-map-popup-job a
       elements.createJobForm?.dispatchEvent(new Event("mg-job-pricing-updated"));
     }
     let currentPriceBreakdown = null;
+    let autoExtraStops = 0;
     function renderPriceBreakdown(snapshot) {
       currentPriceBreakdown = snapshot;
       const host = document.getElementById("mgPriceBreakdown");
@@ -3085,11 +3086,11 @@ html body.mg-main-dashboard #dispatchPickupMap .mg-map-popup .mg-map-popup-job a
 
       if (!options.automatic || !desktopManualPrice) {
         form.approved_price.value = recommended.toFixed(2);
-        if (desktopAutoPricingActive()) desktopGeneratedPrice = true;
+        desktopGeneratedPrice = true;
       }
       if (!options.automatic || !desktopManualPay) {
         elements.pricingDriverPayInput.value = driverPay.toFixed(2);
-        if (desktopAutoPricingActive()) desktopGeneratedPay = true;
+        desktopGeneratedPay = true;
       }
       elements.pricingRecommended.textContent = money(recommended);
       elements.pricingDriverPay.textContent = money(driverPay);
@@ -3100,7 +3101,7 @@ html body.mg-main-dashboard #dispatchPickupMap .mg-map-popup .mg-map-popup-job a
       ].filter(Boolean).join(" · ");
       const routeDrops = (window.mgCreateJobStops?.count?.() || 0) + 1;
       const approvedNow = parseCurrencyAmount(form.approved_price.value);
-      const priceDiffers = Number.isFinite(approvedNow) && Math.abs(approvedNow - recommended) >= 0.01;
+      const priceDiffers = Number.isFinite(approvedNow) && Math.round(Math.abs(approvedNow - recommended) * 100) >= 1;
       const breakdownLines = [
         `Base rate: ${money(rate.base)}`, `Mileage: ${miles.toFixed(1)} mi × ${money(rate.mileage)} = ${money(mileageCharge)}`,
         `Service multiplier: ×${multiplier.toFixed(2)} (vehicle minimum ${money(rate.minimum)})`,
@@ -5782,7 +5783,6 @@ html body.mg-main-dashboard #dispatchPickupMap .mg-map-popup .mg-map-popup-job a
     syncRequestedJobWindow();
 
     // Multi-stop Create Job: keep route miles and the recommended price in step with the ordered stops.
-    let autoExtraStops = 0;
     function syncExtraStopPricing() {
       const input = document.getElementById("pricingExtraStops");
       const count = window.mgCreateJobStops?.count?.() || 0;
