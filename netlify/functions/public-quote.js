@@ -5,6 +5,7 @@ const {
   toJsonResponse
 } = require("./_shared");
 const routeCore = require("../../assets/js/route-stops-core.js");
+const pricing = require("../../assets/js/customer-pricing-core.js");
 
 const ALLOWED_ORIGINS = new Set([
   "https://migenteexpress.com",
@@ -116,7 +117,7 @@ function describeAddressIssue(found, expected, label) {
   return label + ": The street number or address could not be confirmed. Dispatch will verify it.";
 }
 
-const INTRODUCTORY_DISCOUNT = 0.14;
+const INTRODUCTORY_DISCOUNT = pricing.discount;
 // Primary local coverage: 35-mile radius around downtown Denver.
 const LOCAL_COVERAGE_CENTER = { lat: 39.7392, lon: -104.9903 };
 const LOCAL_COVERAGE_MILES = 35;
@@ -128,22 +129,9 @@ function distanceMiles(a, b) {
   return 3958.8 * 2 * Math.asin(Math.min(1, Math.sqrt(h)));
 }
 
-const PRICE_CHART = Object.freeze({
-  car: { base: 25, mileage: 1.45, minimum: 35 },
-  suv: { base: 25, mileage: 1.45, minimum: 35 },
-  cargo_van: { base: 35, mileage: 1.90, minimum: 50 },
-  sprinter_van: { base: 50, mileage: 2.50, minimum: 75 },
-  box_truck: { base: 75, mileage: 3.25, minimum: 110 }
-});
+const PRICE_CHART = pricing.rates;
 
-const SPEED_MULTIPLIERS = Object.freeze({
-  next_day: 0.90,
-  "6_hr": 0.95,
-  "5_hr": 1,
-  "4_hr": 1,
-  "3_hr": 1.15,
-  "2_hr": 1.30
-});
+const SPEED_MULTIPLIERS = pricing.speeds;
 
 function normalizeToken(value) {
   return clean(value, 100).toLowerCase().replace(/\s+/g, "_");
@@ -301,25 +289,17 @@ async function calculateRouteMiles(start, finish) {
 }
 
 function calculatePackageFees(pieceCount, packageWeight) {
-  const additionalPieces = Math.max(0, pieceCount - 2);
-  const extraPieceFee = additionalPieces * 4;
-  const heavyWeightFee = normalizeToken(packageWeight) === "over_75_lbs" ? 8 : 0;
-  return { additionalPieces, extraPieceFee, heavyWeightFee, total: extraPieceFee + heavyWeightFee };
+  return pricing.packageFees(pieceCount, packageWeight);
 }
 
 function calculatePriceBreakdown({ vehicleType, deliverySpeed, serviceLevel, miles, packageFees, additionalStops = 0 }) {
-  const rate = PRICE_CHART[normalizeToken(vehicleType)];
-  const speedMultiplier = SPEED_MULTIPLIERS[normalizeToken(deliverySpeed)];
-  if (!rate || !speedMultiplier || !Number.isFinite(miles) || miles <= 0) return null;
-  let multiplier = speedMultiplier;
-  if (normalizeToken(serviceLevel) === "stat") multiplier = Math.max(multiplier, 1.50);
-  const round = value => Math.round(value * 100) / 100;
-  const mileageCharge = round(miles * rate.mileage);
-  const deliveryBeforeDiscount = Math.max(rate.minimum, (rate.base + miles * rate.mileage) * multiplier);
-  const discountedDelivery = round(deliveryBeforeDiscount * (1 - INTRODUCTORY_DISCOUNT));
-  const discountAmount = round(deliveryBeforeDiscount - discountedDelivery);
   const extraStops = Number.isInteger(additionalStops) && additionalStops > 0 ? additionalStops : 0;
-  const additionalStopsFee = extraStops * ADDITIONAL_STOP_FEE;
+  const result = pricing.calculate({vehicleType,deliverySpeed,serviceLevel,miles,packageFees,additionalStops:extraStops});
+  if(!result)return null;
+  const {rate,multiplier,discountedDelivery}=result;
+  const round=pricing.round, mileageCharge=round(result.mileageCharge),deliveryBeforeDiscount=result.outboundSubtotal;
+  const discountAmount=round(deliveryBeforeDiscount-discountedDelivery);
+  const additionalStopsFee=extraStops*ADDITIONAL_STOP_FEE;
   const breakdown = {
     pickup_to_delivery_miles: miles,
     mileage_rate: rate.mileage,
@@ -333,7 +313,7 @@ function calculatePriceBreakdown({ vehicleType, deliverySpeed, serviceLevel, mil
     additional_pieces_fee: packageFees.extraPieceFee,
     heavy_weight_fee: packageFees.heavyWeightFee,
     package_fees: packageFees.total,
-    total: round(discountedDelivery + packageFees.total)
+    total: result.total
   };
   if (extraStops) {
     // Multi-stop only, so single-stop breakdowns keep their exact existing shape.
@@ -342,7 +322,7 @@ function calculatePriceBreakdown({ vehicleType, deliverySpeed, serviceLevel, mil
     breakdown.additional_stops = extraStops;
     breakdown.additional_stop_fee = ADDITIONAL_STOP_FEE;
     breakdown.additional_stops_fee = additionalStopsFee;
-    breakdown.total = round(discountedDelivery + additionalStopsFee + packageFees.total);
+    breakdown.total = result.total;
   }
   return breakdown;
 }
@@ -357,7 +337,7 @@ function calculateCustomerPrice(args) {
 // ---------------------------------------------------------------------------
 // Same rule as dispatch Create Job pricing: $12 per drop after the first,
 // added after the introductory discount (dashboard "Additional Stops").
-const ADDITIONAL_STOP_FEE = 12;
+const ADDITIONAL_STOP_FEE = pricing.stopFee;
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 function httpError(statusCode, message, code) {
