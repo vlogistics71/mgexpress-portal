@@ -2601,7 +2601,8 @@ html body.mg-main-dashboard #dispatchPickupMap .mg-map-popup .mg-map-popup-job a
                 <div class="mg-pay-split" aria-hidden="true"><i id="mgDriverShareBar"></i></div>
                 <div id="mgPayWarning" role="status" aria-live="polite" hidden></div>
               </div>
-              <div id="pricingStatus" class="pricing-status mg-pricing-routine">Complete the route and service fields for automatic pricing.</div>
+              <div id="pricingStatus" class="pricing-status mg-pricing-routine" role="status" aria-live="polite">Complete the route and service fields for automatic pricing.</div>
+              <details id="mgPriceBreakdown" class="price-chart-details" hidden><summary><strong>Price breakdown</strong></summary><div id="mgPriceBreakdownText" style="white-space:pre-line;font-size:13px;line-height:1.55;padding:6px 0"></div><button type="button" class="secondary-button" id="mgUseRecommendedPrice" hidden>Use recommended price</button></details>
 
               <details class="pricing-extra-options" id="pricingExtraOptions" open>
                 <summary>Extra Pricing Options</summary>
@@ -2998,10 +2999,23 @@ html body.mg-main-dashboard #dispatchPickupMap .mg-map-popup .mg-map-popup-job a
     let desktopGeneratedPrice = false;
     let desktopGeneratedPay = false;
     function desktopAutoPricingActive() {
-      return document.body.classList.contains("mobile-create-expanded") && !state.submitting && !state.creatingTestJob;
+      return (document.body.classList.contains("mobile-create-expanded") || document.body.classList.contains("desktop-create-expanded")) && !state.submitting && !state.creatingTestJob;
     }
     function notifyJobPriceUpdated() {
       elements.createJobForm?.dispatchEvent(new Event("mg-job-pricing-updated"));
+    }
+    let currentPriceBreakdown = null;
+    let autoExtraStops = 0;
+    function renderPriceBreakdown(snapshot) {
+      currentPriceBreakdown = snapshot;
+      const host = document.getElementById("mgPriceBreakdown");
+      const text = document.getElementById("mgPriceBreakdownText");
+      const use = document.getElementById("mgUseRecommendedPrice");
+      host.hidden = !snapshot;
+      if (!snapshot) { text.textContent = ""; use.hidden = true; host.open = false; return; }
+      text.textContent = snapshot.lines.join("\n");
+      use.hidden = !snapshot.differs;
+      if (snapshot.differs) host.open = true;
     }
     function clearDesktopGeneratedPricing(message) {
       const form = elements.createJobForm;
@@ -3009,6 +3023,7 @@ html body.mg-main-dashboard #dispatchPickupMap .mg-map-popup .mg-map-popup-job a
       if (desktopGeneratedPay && !desktopManualPay) elements.pricingDriverPayInput.value = "";
       desktopGeneratedPrice = false;
       desktopGeneratedPay = false;
+      renderPriceBreakdown(null);
       elements.pricingRecommended.textContent = "—";
       elements.pricingDriverPay.textContent = "—";
       elements.pricingMargin.textContent = "—";
@@ -3039,6 +3054,7 @@ html body.mg-main-dashboard #dispatchPickupMap .mg-map-popup .mg-map-popup-job a
       if (!PRICE_SPEED_MULTIPLIERS[speed]) throw new Error("Choose pickup and delivery times before calculating.");
       if (!Number.isFinite(miles) || miles <= 0) throw new Error("Select both route addresses or enter the driving miles.");
 
+      syncExtraStopPricing();
       const extraStops = Math.max(0, Number(document.getElementById("pricingExtraStops").value) || 0);
       const waitBlocks = Math.max(0, Number(document.getElementById("pricingWaitBlocks").value) || 0);
       const handling = Math.max(0, Number(document.getElementById("pricingSpecialHandling").value) || 0);
@@ -3057,8 +3073,10 @@ html body.mg-main-dashboard #dispatchPickupMap .mg-map-popup .mg-map-popup-job a
       multiplier = Math.min(multiplier, 1.60);
 
       const fees = extraStops * 12 + waitBlocks * 15 + handling + tolls;
-      let deliverySubtotal = Math.max(rate.minimum, (rate.base + miles * rate.mileage) * multiplier);
-      if (clean(form.return_required.value) === "true") deliverySubtotal += Math.max(rate.minimum, rate.base + miles * rate.mileage);
+      const mileageCharge = miles * rate.mileage;
+      const outboundSubtotal = Math.max(rate.minimum, (rate.base + mileageCharge) * multiplier);
+      const returnCharge = clean(form.return_required.value) === "true" ? Math.max(rate.minimum, rate.base + mileageCharge) : 0;
+      const deliverySubtotal = outboundSubtotal + returnCharge;
       let recommended = deliverySubtotal * (1 - INTRODUCTORY_DISCOUNT) + fees;
       recommended = Math.round(recommended * 100) / 100;
       recommended += extraPieceFee + heavyWeightFee;
@@ -3068,11 +3086,11 @@ html body.mg-main-dashboard #dispatchPickupMap .mg-map-popup .mg-map-popup-job a
 
       if (!options.automatic || !desktopManualPrice) {
         form.approved_price.value = recommended.toFixed(2);
-        if (desktopAutoPricingActive()) desktopGeneratedPrice = true;
+        desktopGeneratedPrice = true;
       }
       if (!options.automatic || !desktopManualPay) {
         elements.pricingDriverPayInput.value = driverPay.toFixed(2);
-        if (desktopAutoPricingActive()) desktopGeneratedPay = true;
+        desktopGeneratedPay = true;
       }
       elements.pricingRecommended.textContent = money(recommended);
       elements.pricingDriverPay.textContent = money(driverPay);
@@ -3083,9 +3101,24 @@ html body.mg-main-dashboard #dispatchPickupMap .mg-map-popup .mg-map-popup-job a
       ].filter(Boolean).join(" · ");
       const routeDrops = (window.mgCreateJobStops?.count?.() || 0) + 1;
       const approvedNow = parseCurrencyAmount(form.approved_price.value);
-      const priceDiffers = routeDrops > 1 && Number.isFinite(approvedNow) && Math.abs(approvedNow - recommended) >= 0.01;
+      const priceDiffers = Number.isFinite(approvedNow) && Math.round(Math.abs(approvedNow - recommended) * 100) >= 1;
+      const breakdownLines = [
+        `Base rate: ${money(rate.base)}`, `Mileage: ${miles.toFixed(1)} mi × ${money(rate.mileage)} = ${money(mileageCharge)}`,
+        `Service multiplier: ×${multiplier.toFixed(2)} (vehicle minimum ${money(rate.minimum)})`,
+        `Delivery subtotal: ${money(outboundSubtotal)}`,
+        ...(returnCharge ? [`Return service: ${money(returnCharge)}`] : []),
+        `14% introductory discount: −${money(deliverySubtotal * INTRODUCTORY_DISCOUNT)}`,
+        ...(extraStops ? [`Additional stops: ${extraStops} × $12 = ${money(extraStops * 12)}`] : []),
+        ...(waitBlocks ? [`Wait time: ${waitBlocks} × $15 = ${money(waitBlocks * 15)}`] : []),
+        ...(handling ? [`Special handling: ${money(handling)}`] : []), ...(tolls ? [`Tolls / parking: ${money(tolls)}`] : []),
+        ...(extraPieceFee ? [`Extra pieces: ${money(extraPieceFee)}`] : []), ...(heavyWeightFee ? [`Weight fee: ${money(heavyWeightFee)}`] : []),
+        `Recommended total: ${money(recommended)}`,
+        ...(priceDiffers ? [`Approved price: ${money(approvedNow)} (${money(Math.abs(approvedNow - recommended))} ${approvedNow > recommended ? "above" : "below"} recommendation)`] : [])
+      ];
+      renderPriceBreakdown({recommended, approved:approvedNow, differs:priceDiffers, lines:breakdownLines});
       setPricingStatus(`${miles.toFixed(1)} route miles${routeDrops > 1 ? ` · ${routeDrops}-drop route (${extraStops} additional stop${extraStops === 1 ? "" : "s"} × $12)` : ""} · 14% introductory discount applied${packageFeeSummary ? " · " + packageFeeSummary : ""} · dispatch approval required${options.automatic && (desktopManualPrice || desktopManualPay) ? " · manual amounts preserved" : ""}${priceDiffers ? ` · approved price ${money(approvedNow)} differs from recommended ${money(recommended)}, review before creating` : ""}`, priceDiffers ? "error" : "");
       notifyJobPriceUpdated();
+      return currentPriceBreakdown;
     }
 
     function toCurrencyEditValue(input) {
@@ -3660,7 +3693,7 @@ html body.mg-main-dashboard #dispatchPickupMap .mg-map-popup .mg-map-popup-job a
     async function calculateDrivingMileageIfReady(options = {}) {
       const routeState = state.mileageRouting;
       window.clearTimeout(routeState.timer);
-      if (state.creatingTestJob || state.submitting || routeState.userOverridden) return;
+      if (state.creatingTestJob || (state.submitting && !options.forSubmission) || routeState.userOverridden) return;
       const pickup = typedRouteAddress("pickup"), delivery = typedRouteAddress("delivery");
       if (!pickup || !delivery) {
         if (options.explicit) setMileageStatus("Enter both street addresses and their city or ZIP.", "error");
@@ -4906,6 +4939,10 @@ html body.mg-main-dashboard #dispatchPickupMap .mg-map-popup .mg-map-popup-job a
       driverPayPercent = 46;
       state.creatingTestJob = false;
       elements.createJobForm.reset();
+      for (const id of ["pricingExtraStops","pricingWaitBlocks","pricingSpecialHandling","pricingTolls"]) document.getElementById(id).value = "0";
+      for (const id of ["pricingAfterHours","pricingWeekend"]) document.getElementById(id).value = "no";
+      autoExtraStops = 0;
+      renderPriceBreakdown(null);
       notifyJobPriceUpdated();
 
       if (elements.customerAccountId) {
@@ -5137,8 +5174,9 @@ html body.mg-main-dashboard #dispatchPickupMap .mg-map-popup .mg-map-popup-job a
 
     async function buildInsertPayload(form, { isTestJob = false } = {}) {
       const data = new FormData(form);
-      const columnSupport = await detectQuoteColumnSupport();
       const rawInputValue = String(form?.elements?.approved_price?.value ?? data.get("approved_price") ?? "").trim();
+      const pricingSnapshot = currentPriceBreakdown;
+      const columnSupport = await detectQuoteColumnSupport();
       const parsedCustomerCharge = parseCurrencyAmount(rawInputValue);
       const driverPayRaw = String(data.get("driver_pay") ?? "").trim();
       const parsedDriverPay = driverPayRaw === "" ? NaN : Number(driverPayRaw);
@@ -5192,6 +5230,7 @@ html body.mg-main-dashboard #dispatchPickupMap .mg-map-popup .mg-map-popup-job a
       if (clean(packageWeightSelection) === "over_75_lbs") billingMeta.push("Over-75-lb Fee: $8.00");
       if (packageWeight) billingMeta.push("Weight: " + packageWeight.replaceAll("_", " "));
       if (referenceNumber) billingMeta.push("Reference #: " + referenceNumber);
+      if (!isTestJob && pricingSnapshot) billingMeta.push("Pricing at creation: " + pricingSnapshot.lines.join(" | "));
       if (normalizeCategory(data.get("job_category")) === "auto_parts") {
         billingMeta.push("Service: Auto Parts Delivery");
         if (autoPartsPoRo) billingMeta.push("PO / RO #: " + autoPartsPoRo);
@@ -5404,6 +5443,21 @@ html body.mg-main-dashboard #dispatchPickupMap .mg-map-popup .mg-map-popup-job a
       setCreateJobMessage("", "");
 
       try {
+        if (!isTestJob) {
+          const routeState = state.mileageRouting;
+          if (!routeState.userOverridden && (!(Number(elements.estimatedMiles.value) > 0) || routeState.completedKey !== currentCreateRouteKey() || routeState.pending)) {
+            await calculateDrivingMileageIfReady({explicit:true,forSubmission:true});
+          }
+          if (!(Number(elements.estimatedMiles.value) > 0) || (!routeState.userOverridden && (!currentCreateRouteKey() || routeState.completedKey !== currentCreateRouteKey()))) {
+            throw new Error("Confirm the driving miles for the current route before creating the job. Enter miles manually if lookup is unavailable.");
+          }
+          const pricing = calculateRecommendedJobPrice({automatic:true});
+          if (pricing?.differs && Math.abs(pricing.approved - pricing.recommended) >= Math.max(10, pricing.recommended * 0.20)) {
+            if (!window.confirm(`Approved price ${money(pricing.approved)} differs from the calculated ${money(pricing.recommended)}. Keep the manual price and create this job?`)) {
+              throw new Error("Price not approved. Review the breakdown or select Use recommended price.");
+            }
+          }
+        }
         const payload = await buildInsertPayload(elements.createJobForm, { isTestJob });
         const estimatedMilesValue = payload._estimated_miles_value;
         const rawInputValue = payload._raw_billing_input_value;
@@ -5729,7 +5783,6 @@ html body.mg-main-dashboard #dispatchPickupMap .mg-map-popup .mg-map-popup-job a
     syncRequestedJobWindow();
 
     // Multi-stop Create Job: keep route miles and the recommended price in step with the ordered stops.
-    let autoExtraStops = 0;
     function syncExtraStopPricing() {
       const input = document.getElementById("pricingExtraStops");
       const count = window.mgCreateJobStops?.count?.() || 0;
@@ -5767,7 +5820,7 @@ html body.mg-main-dashboard #dispatchPickupMap .mg-map-popup .mg-map-popup-job a
     function handleDesktopPriceInput(event) {
       if (!desktopAutoPricingActive() || !event.isTrusted) return;
       const id = event.target.id;
-      if (id === "approved_price") { desktopManualPrice = true; updatePayFromApprovedPrice(); return; }
+      if (id === "approved_price") { desktopManualPrice = true; updatePayFromApprovedPrice(); updateDesktopAutomaticPricing(); return; }
       if (id === "pricing_driver_pay") { desktopManualPay = true; updatePricingMargin(); notifyJobPriceUpdated(); return; }
       if (automaticPricingFields.has(id)) updateDesktopAutomaticPricing();
     }
@@ -5788,6 +5841,11 @@ html body.mg-main-dashboard #dispatchPickupMap .mg-map-popup .mg-map-popup-job a
       }
     });
 
+    document.getElementById("mgUseRecommendedPrice").addEventListener("click", () => {
+      if (state.submitting || state.creatingTestJob) return;
+      desktopManualPrice = false;
+      updateDesktopAutomaticPricing();
+    });
     document.getElementById("mgPayPercent").addEventListener("click", event => {
       const button = event.target.closest("button[data-pay-percent]");
       if (!button) return;
