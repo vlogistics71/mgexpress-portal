@@ -66,7 +66,7 @@
     const photoPanel=node("div");photoPanel.append(node("h3",kind==="pod"?"POD evidence selection":"BOL photo selection"));
     const photoHost=node("div");photoPanel.append(photoHost);content.append(photoPanel);
     const invalidateBol=invalidation;
-    window.MGProofPhotos.mount(photoHost,photos,{selectable:true,photoIds:initialPhotoIds,onChange:ids=>{photoIds=ids;invalidateBol.forEach(reset=>reset());}});
+    window.MGProofPhotos.mount(photoHost,photos,{selectable:true,photoIds:initialPhotoIds,documentKind:kind,onChange:ids=>{photoIds=ids;invalidateBol.forEach(reset=>reset());}});
     ready=true;send.disabled=false;message.textContent="Select Preview to view a document without saving it."
 
    } catch(e){if(!settled)message.textContent=e.message;return result;}
