@@ -8,14 +8,15 @@
   if(!response.ok||!data.ok||!Array.isArray(data.photos))throw Error(data.error||"Unable to load proof photos.");
   return data.photos;
  }
- function mount(host,photos,{selectable=false,photoIds,onChange}={}){
+ function mount(host,photos,{selectable=false,photoIds,onChange,documentKind="bol"}={}){
+  const documentLabel=documentKind==="pod"?"POD":"BOL";
   host.replaceChildren();
   const selected=new Set(Array.isArray(photoIds)?photoIds:photos.map(p=>p.id));
   const allowed=new Set(photos.map(p=>p.id));
   for(const id of selected)if(!allowed.has(id))selected.delete(id);
   const grid=el("div");grid.className="mg-proof-gallery";
   const summary=el("p");summary.className="mg-proof-caption mg-proof-screen";
-  function report(){summary.textContent=selectable?selected.size+" of "+photos.length+" proof items included in this BOL. Originals remain saved.":photos.length+" saved proof item"+(photos.length===1?"":"s")+".";
+  function report(){summary.textContent=selectable?selected.size+" of "+photos.length+" proof items included in this "+documentLabel+". Originals remain saved.":photos.length+" saved proof item"+(photos.length===1?"":"s")+".";
    host.classList.toggle("mg-proof-none-selected",selectable&&selected.size===0);onChange?.([...selected]);}
   if(!photos.length){host.append(el("p","No saved proof photos for this job."));report();return {ids:()=>[...selected]};}
   host.append(summary,grid);
@@ -34,7 +35,7 @@
    card.append(slot,caption);
    if(selectable){
     const label=el("label");label.className="mg-proof-select mg-proof-screen";
-    const check=el("input");check.type="checkbox";check.checked=selected.has(photo.id);check.setAttribute("aria-label","Include "+title.textContent+" in BOL");label.append(check,el("span","Include in BOL"));
+    const check=el("input");check.type="checkbox";check.checked=selected.has(photo.id);check.setAttribute("aria-label","Include "+title.textContent+" in "+documentLabel);label.append(check,el("span","Include in "+documentLabel));
     card.classList.toggle("mg-proof-excluded",!check.checked);
     check.onchange=()=>{if(check.checked)selected.add(photo.id);else selected.delete(photo.id);card.classList.toggle("mg-proof-excluded",!check.checked);report();};
     card.append(label);

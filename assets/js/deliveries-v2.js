@@ -902,6 +902,7 @@
       <button class="action-btn secondary${invoiceDisabled}" type="button" data-details-action="invoice" data-delivery-id="${id}">View Invoice</button>
       <button class="action-btn secondary${invoiceDisabled}" type="button" data-details-action="email-documents" data-delivery-id="${id}">Email PDF Package</button>
       <button class="action-btn secondary${bolDisabled}" type="button" data-details-action="view-photos" data-delivery-id="${id}">View Photos</button>
+      ${isComplete(delivery) && !isCancelled(delivery) && delivery.id ? `<button class="action-btn secondary" type="button" data-details-action="view-pod" data-delivery-id="${id}">View POD</button><button class="action-btn secondary" type="button" data-details-action="email-pod" data-delivery-id="${id}">Email POD</button>` : ""}
       ${isComplete(delivery) && !isCancelled(delivery) && delivery.customer_email ? `<button class="action-btn secondary mg-desktop-review-button" type="button" data-details-action="google-review" data-delivery-id="${id}">Send Google Review Email</button>` : ""}
     `;
   }
@@ -3005,6 +3006,47 @@
     await refreshDeliveries({ keepSelection: delivery.id });
   }
 
+  async function viewPod(delivery) {
+    if(!isComplete(delivery)||isCancelled(delivery))return;
+    if(document.getElementById("mgPodDialog"))return;
+    const dialog=document.createElement("dialog");dialog.id="mgPodDialog";
+    dialog.style.cssText="width:min(96vw,1050px);max-height:94vh;overflow:auto;padding:14px;border:1px solid #345b7b;border-radius:12px;background:#161b23;color:#f5faff";
+    const heading=document.createElement("h2");heading.textContent="Proof of Delivery";
+    const actions=document.createElement("div");actions.style.cssText="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:12px";
+    const close=document.createElement("button");close.type="button";close.className="action-btn secondary";close.textContent="Close";
+    const download=document.createElement("a");download.textContent="Download POD";download.className="action-btn secondary";download.hidden=true;
+    const host=document.createElement("div");host.textContent="Preparing proof of delivery…";host.setAttribute("aria-live","polite");
+    actions.append(close,download);dialog.append(heading,actions,host);document.body.append(dialog);
+    let url="";const previousFocus=document.activeElement;
+    close.onclick=()=>dialog.close();
+    dialog.addEventListener("close",()=>{window.MGPdfPreview?.dispose(host);if(url)URL.revokeObjectURL(url);dialog.remove();if(previousFocus?.isConnected)previousFocus.focus();},{once:true});
+    try{dialog.showModal();}catch(e){dialog.remove();throw e;}
+    try{
+      const response=await fetch("/api/send-document-package",{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+await dispatchAccessToken()},body:JSON.stringify({quote_id:delivery.id,preview_document:"pod"})});
+      const data=await response.json();if(!response.ok||!data.ok)throw Error(data.error||"Unable to load POD.");
+      if(!dialog.open||!dialog.isConnected)return;
+      const bytes=Uint8Array.from(atob(data.pdf_base64),c=>c.charCodeAt(0));
+      url=URL.createObjectURL(new Blob([bytes],{type:"application/pdf"}));download.href=url;download.download=data.filename||"MG-Express-POD.pdf";download.hidden=false;
+      if(window.MGPdfPreview)window.MGPdfPreview.show(host,{url,title:"Proof of Delivery"});else{const frame=document.createElement("iframe");frame.src=url;frame.title="Proof of Delivery";frame.style.cssText="width:100%;height:70vh;border:0;background:white";host.replaceChildren(frame);}
+    }catch(error){if(dialog.isConnected)host.textContent=error.message||"Unable to load POD.";}
+  }
+  async function emailPod(delivery,button) {
+    if(!isComplete(delivery)||isCancelled(delivery)||button.disabled)return;
+    button.disabled=true;
+    try{
+      const chosen=window.prompt("Email Proof of Delivery only. Edit or add recipients (separate with commas).",String(delivery.customer_email||"").trim());
+      if(chosen===null)return;
+      const recipient=chosen.trim();if(!recipient)throw Error("Enter at least one email address.");
+      const token=await dispatchAccessToken();
+      const copyDispatch=window.confirm("Include a copy to dispatch? OK = include a copy; Cancel = customer only. You will review before sending.");
+      const review=await window.MGDocumentReview.review({quoteId:delivery.id,token,recipient,kind:"pod",copyDispatch});
+      if(!review)return;
+      const response=await fetch("/api/send-document-package",{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+token},body:JSON.stringify({quote_id:delivery.id,pod_only:true,to_email:recipient,photo_ids:review.photoIds,copy_dispatch:copyDispatch,send_request_id:crypto.randomUUID()})});
+      const data=await response.json();if(!response.ok||!data.ok)throw Error(data.error||"Unable to email POD.");
+      showToast("POD accepted by email service for "+(data.sent_to||recipient)+".","success");
+    }finally{button.disabled=false;}
+  }
+
   async function emailDocumentPackage(delivery) {
     const chosen = window.prompt("Edit or add email recipients for the invoice, BOL and delivery label (separate with commas). Your saved customer record will not change.", String(delivery.customer_email || "").trim());
     if(chosen===null)return;
@@ -3195,6 +3237,12 @@
       const deliveryId = String(actionButton.getAttribute("data-delivery-id") || state.selectedDelivery?.id || "");
       const delivery = String(state.selectedDelivery?.id || "") === deliveryId ? state.selectedDelivery : state.deliveries.find(item => String(item.id || "") === deliveryId);
       const action = String(actionButton.getAttribute("data-details-action") || "");
+      if (action === "view-pod" || action === "email-pod") {
+        if (!delivery || !isComplete(delivery) || isCancelled(delivery) || actionButton.disabled) return;
+        const task=action==="view-pod"?viewPod(delivery):emailPod(delivery,actionButton);
+        task.catch(error=>showToast(error.message||"Unable to process POD.","error"));
+        return;
+      }
       if (action === "google-review") {
         if (!delivery || actionButton.disabled || !isComplete(delivery) || isCancelled(delivery)) return;
         const recipient = String(delivery.customer_email || "").trim();
