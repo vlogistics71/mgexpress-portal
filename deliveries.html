@@ -39,7 +39,8 @@
   <title>Deliveries | MG Express Dispatch</title>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="assets/js/config.js"></script>
-  <script defer src="assets/js/deliveries-v2.js?v=20261216-driver-pay-presets"></script>
+  <script defer src="assets/js/driver-pay-policy.js?v=20261216-pay-sync"></script>
+  <script defer src="assets/js/deliveries-v2.js?v=20261216-pay-sync"></script>
   <link rel="stylesheet" href="/assets/css/mobile-delivery-details-steps.css?v=20261116-overview2">
   <style>
     * { box-sizing: border-box; }
@@ -859,7 +860,13 @@ html body.mg-deliveries-page #assignModal .mg-assign-pay-presets button[aria-pre
 html body.mg-deliveries-page #assignModal .mg-assign-pay-presets button:focus-visible{outline:2px solid #38bdf8!important;outline-offset:2px}
 </style>
 <style id="mg-route-mode-ui">.mg-rs-mode{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;margin:6px 0;font-size:12px}.mg-rs-mode strong{color:#38bdf8}</style>
-</head>
+<style id="mg-pay-sync-style">
+html body.mg-deliveries-page.mg-deliveries-page.mg-deliveries-page.mg-deliveries-page #assignModal #assignEstimatedMargin.mg-negative-margin,html body.mg-deliveries-page.mg-deliveries-page.mg-deliveries-page.mg-deliveries-page #assignModal #assignMarginPercent.mg-negative-margin,html body.mg-deliveries-page #editJobModal .mg-negative-margin{color:#ff8585!important;-webkit-text-fill-color:#ff8585!important}
+#mgAssignPayWarning{grid-column:1/-1;color:#ffb38a;font-size:12px;margin:6px 0;line-height:1.4}
+#mgAssignPayWarning[hidden],#editJobModal .mg-edit-pay-recalc[hidden]{display:none!important}
+#editJobModal .mg-edit-pay-recalc{grid-column:1/-1;display:flex;align-items:center;gap:8px;font-size:12px}
+#editJobModal .mg-edit-pay-recalc input{width:16px!important;height:16px!important;min-height:0!important;flex:none}
+</style></head>
 <body class="mg-deliveries-page">
   <div class="deliveries-brand-row">
     <div class="topbar-inner">
@@ -3060,7 +3067,7 @@ html body.mg-deliveries-page #mgJobPhotosDialog{box-sizing:border-box;width:min(
 @media(max-width:480px){html body.mg-deliveries-page #mgJobPhotosDialog{padding:14px;width:94vw;max-width:94vw}#mgJobPhotosDialog .mg-proof-gallery{grid-template-columns:1fr}#mgJobPhotosDialog .mg-proof-image-slot img{height:200px}}
 </style>
 <script src="/assets/js/route-stops-core.js?v=20261216-route-modes"></script>
-<script src="/assets/js/edit-job-compact.js?v=20261215-compact-edit"></script>
+<script src="/assets/js/edit-job-compact.js?v=20261216-pay-sync"></script>
 <link rel="stylesheet" href="/assets/css/edit-job-compact.css?v=20261215-compact-edit">
 
 <style id="mg-reschedule-graphite">

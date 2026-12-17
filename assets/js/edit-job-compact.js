@@ -46,6 +46,8 @@ billingGrid.append(charges);
 const driverSummary=el("div","mg-edit-finance-summary");
 const pay=el("span","","Driver pay —"),margin=el("span","","Delivery margin —");
 driverSummary.append(pay,margin);billingGrid.append(driverSummary);
+const recalcLabel=el("label","mg-edit-pay-recalc");const recalc=document.createElement("input");recalc.type="checkbox";recalcLabel.append(recalc,document.createTextNode(" Recalculate driver pay when price changes"));recalcLabel.hidden=true;billingGrid.append(recalcLabel);
+recalc.addEventListener("change",()=>updateFinance());
 const addSection=el("section","edit-section mg-edit-wide mg-edit-add-stops");
 const stopList=el("div","mg-edit-extra-list");
 const add=el("button","mg-edit-route-button","+ Add Delivery Address");add.type="button";
@@ -69,9 +71,13 @@ let mileageKey="";
 function updateFinance(){
  const raw=read("editApprovedPrice").replace(/[^0-9.-]/g,"");
  const amount=raw!==""?Number(raw):NaN;
- const driverRaw=context?.quote?.driver_pay,driver=driverRaw==null?NaN:Number(driverRaw);
+ const quote=context?.quote;
+ const preview=window.MGDriverPayPolicy.preview(quote,amount,read("editVehicleType"),recalc.checked);
+ recalcLabel.hidden=!preview.allowed;recalc.disabled=!preview.allowed;
+ const driver=preview.driverPay==null?NaN:preview.driverPay;
  const money=v=>Number.isFinite(v)?v.toLocaleString("en-US",{style:"currency",currency:"USD"}):"—";
- pay.textContent="Driver pay "+money(driver);margin.textContent="Delivery margin "+money(Number.isFinite(amount)&&Number.isFinite(driver)?amount-driver:NaN);
+ pay.textContent=(preview.allowed&&recalc.checked?"Updated driver pay ":"Driver pay ")+money(driver);margin.textContent="Delivery margin "+money(Number.isFinite(amount)&&Number.isFinite(driver)?amount-driver:NaN);
+ margin.classList.toggle("mg-negative-margin",Number.isFinite(amount)&&Number.isFinite(driver)&&amount-driver<0);
  customerSummary.textContent="Customer · "+(read("editCustomerName")||"Enter name");
 }
 function updateCount(){
@@ -134,7 +140,7 @@ async function open(job,populate){
  try{
   const data=await request("GET",{quote_id:job.id});
   if(v!==loadVersion||!modal.classList.contains("open"))return;
-  context=data;lockFields(false);populate(data.quote);
+  context=data;lockFields(false);populate(data.quote);recalc.checked=window.MGDriverPayPolicy.inferredPercent(data.quote)!==null;
   $("editSpecialInstructions").value=core.stripRouteSummary($("editSpecialInstructions").value);
   const saved=(data.stops||[]).filter(s=>s.stop_type==="drop");
   if(saved.length){applyFirst(saved[0]);legMiles=saved.map(s=>s.leg_miles);renderExtras(saved.slice(1));}
@@ -154,7 +160,7 @@ async function open(job,populate){
 add.onclick=()=>{if(busy||!context||context.locked_reason)return;const a=readExtras();if(a.length+1>=core.MAX_DROPS)return;a.push({state:"CO"});invalidate();renderExtras(a,true);};
 form.addEventListener("input",event=>{
  const t=event.target;if(t.matches("[data-stop-field=address],[data-stop-field=city],[data-stop-field=state],[data-stop-field=zip]")||/^edit(Pickup|Delivery)(Address|City|State|Zip)$/.test(t.id)){if(routeKey()!==mileageKey)invalidate();}
- if(["editCustomerName","editApprovedPrice"].includes(t.id))updateFinance();
+ if(["editCustomerName","editApprovedPrice","editVehicleType"].includes(t.id))updateFinance();
 });
 $("editCalculatePriceBtn").addEventListener("click",()=>queueMicrotask(updateFinance));
 form.addEventListener("invalid",event=>{let n=event.target;while(n&&n!==form){if(n.tagName==="DETAILS")n.open=true;n=n.parentElement;}},true);
@@ -190,7 +196,7 @@ async function saveJob(id,patch){
  if(core.totalMiles(checked.drops)===null&&checked.drops.length>1&&manual===""&&!window.confirm("Route miles have not been calculated. Save addresses without a mileage estimate?"))throw Error("Save cancelled.");
  if(Object.hasOwn(context.quote,"quoted_route_miles"))patch.quoted_route_miles=manual!==""?Number(manual):null;
  busy=true;save.disabled=true;updateCount();
- try{return await request("POST",{action:"edit_job",quote_id:id,revision:context.revision,patch,pickup:pickupValue(),drops:checked.drops});}
+ try{return await request("POST",{action:"edit_job",quote_id:id,revision:context.revision,patch,recalculate_driver_pay:recalc.checked&&!recalc.disabled,pickup:pickupValue(),drops:checked.drops});}
  finally{busy=false;save.disabled=false;updateCount();}
 }
 window.MGCompactEdit={open,saveJob};
