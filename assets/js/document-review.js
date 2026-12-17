@@ -53,16 +53,17 @@
    }catch(e){if(!settled)message.textContent=e.message;}
   }else{
    const invalidation=[];
-   const types=kind==="bol"?[["bol","BOL + proof photos"]]:[["invoice","Invoice PDF"],["bol","BOL + proof photos"],["label","Delivery label PDF"]];
+   const types=kind==="pod"?[["pod","Proof of Delivery PDF"]]:kind==="bol"?[["bol","BOL + proof photos"]]:[["invoice","Invoice PDF"],["bol","BOL + proof photos"],["label","Delivery label PDF"]];
    message.textContent="Checking email recipients…";
    try {
-    const envelope=await request("/api/send-document-package",token,{quote_id:quoteId,to_email:recipient,preview_email:true,bol_only:kind==="bol",copy_dispatch:copyDispatch});
+    const envelope=await request("/api/send-document-package",token,{quote_id:quoteId,to_email:recipient,preview_email:true,bol_only:kind==="bol",pod_only:kind==="pod",copy_dispatch:copyDispatch});
     if(settled)return result;
     to.textContent="To: "+envelope.to.join(", ");cc.textContent="CC: "+(envelope.cc?.join(", ")||"None");
     content.append(node("p","Subject: "+envelope.subject));
-    const photos=await window.MGProofPhotos.list(quoteId,token);
+    const allPhotos=await window.MGProofPhotos.list(quoteId,token);
+    const photos=kind==="pod"?allPhotos.filter(p=>["delivery_photo","delivery_signature"].includes(p.type)):allPhotos;
     if(settled)return result;
-    const photoPanel=node("div");photoPanel.append(node("h3","BOL photo selection"));
+    const photoPanel=node("div");photoPanel.append(node("h3",kind==="pod"?"POD evidence selection":"BOL photo selection"));
     const photoHost=node("div");photoPanel.append(photoHost);content.append(photoPanel);
     const invalidateBol=invalidation;
     window.MGProofPhotos.mount(photoHost,photos,{selectable:true,photoIds:initialPhotoIds,onChange:ids=>{photoIds=ids;invalidateBol.forEach(reset=>reset());}});
@@ -99,7 +100,7 @@
     window.MGPdfPreview.show(frameHost,{url:item.url,title:label+" inline preview"});
     openTab.href=item.url;download.href=item.url;download.download=item.filename;
     buttons.forEach((b,key)=>b.setAttribute("aria-pressed",String(key===type)));
-    message.textContent=type==="bol"?"BOL preview · "+item.photos+" photos included.":"Preview ready. No file needs to be saved.";
+    message.textContent=type==="pod"?"POD preview · "+item.photos+" proof items included.":type==="bol"?"BOL preview · "+item.photos+" photos included.":"Preview ready. No file needs to be saved.";
     preview.scrollIntoView({block:"nearest"});
    }
    function removeCached(type){
@@ -111,14 +112,14 @@
     const row=node("div","","mg-review-file");row.append(node("span",label));
     const btn=node("button","Preview");btn.type="button";btn.setAttribute("aria-pressed","false");row.append(btn);content.append(row);buttons.set(type,btn);
     let version=0;
-    if(type==="bol")invalidation.push(()=>{version++;removeCached(type);});
+    if(type==="bol"||type==="pod")invalidation.push(()=>{version++;removeCached(type);});
     btn.onclick=async()=>{
      if(loading||settled)return;
      const existing=cache.get(type);
      if(existing){showPreview(type,label,existing);return;}
      const requestVersion=version;loading++;send.disabled=true;btn.disabled=true;btn.textContent="Loading…";message.textContent="Preparing "+label+"…";
      try{
-      const data=await request("/api/send-document-package",token,{quote_id:quoteId,preview_document:type,...(type==="bol"?{photo_ids:photoIds}:{})});
+      const data=await request("/api/send-document-package",token,{quote_id:quoteId,preview_document:type,...((type==="bol"||type==="pod")?{photo_ids:photoIds}:{})});
       if(settled||requestVersion!==version)return;
       const bytes=Uint8Array.from(atob(data.pdf_base64),c=>c.charCodeAt(0));
       const url=URL.createObjectURL(new Blob([bytes],{type:"application/pdf"}));urls.add(url);
