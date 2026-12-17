@@ -15,13 +15,13 @@
   for(const id of selected)if(!allowed.has(id))selected.delete(id);
   const grid=el("div");grid.className="mg-proof-gallery";
   const summary=el("p");summary.className="mg-proof-caption mg-proof-screen";
-  function report(){summary.textContent=selectable?selected.size+" of "+photos.length+" photos included in this BOL. Originals remain saved.":photos.length+" saved proof photo"+(photos.length===1?"":"s")+".";
+  function report(){summary.textContent=selectable?selected.size+" of "+photos.length+" proof items included in this BOL. Originals remain saved.":photos.length+" saved proof item"+(photos.length===1?"":"s")+".";
    host.classList.toggle("mg-proof-none-selected",selectable&&selected.size===0);onChange?.([...selected]);}
   if(!photos.length){host.append(el("p","No saved proof photos for this job."));report();return {ids:()=>[...selected]};}
   host.append(summary,grid);
   for(const photo of photos){
    const card=el("div");card.className="mg-proof-card";
-   const title=el("strong",photo.type==="pickup_photo"?"Pickup photo":"Delivery photo");card.append(title);
+   const title=el("strong",photo.type==="delivery_signature"?"Customer signature":photo.type==="pickup_photo"?"Pickup photo":"Delivery photo");card.append(title);
    const caption=el("p",photo.at?new Date(photo.at).toLocaleString("en-US",{timeZone:"America/Denver"})+" MT":"Upload time not recorded");caption.className="mg-proof-caption";
    const slot=el("div");slot.className="mg-proof-image-slot";
    if(photo.path){
