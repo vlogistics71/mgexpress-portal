@@ -166,6 +166,15 @@ function displayPreferredTime(value) {
   return `${hour % 12 || 12}:${minute} ${hour >= 12 ? "PM" : "AM"}`;
 }
 
+function publicDeliveryWindowMinutes(pickupTime, deliveryTime) {
+  const pickup = normalizePreferredTime(pickupTime);
+  const delivery = normalizePreferredTime(deliveryTime);
+  if (!pickup || !delivery) return NaN;
+  const [ph, pm] = pickup.split(':').map(Number);
+  const [dh, dm] = delivery.split(':').map(Number);
+  return dh * 60 + dm - ph * 60 - pm;
+}
+
 function deliverySpeedFromWindow(pickupTime, deliveryTime) {
   const pickup = normalizePreferredTime(pickupTime);
   const delivery = normalizePreferredTime(deliveryTime);
@@ -689,7 +698,10 @@ exports.handler = async function handler(event) {
     }
     const preferredPickupTime = normalizePreferredTime(input.preferred_pickup_time);
     const preferredDeliveryTime = normalizePreferredTime(input.preferred_delivery_time);
-    const deliverySpeed = normalizeToken(input.delivery_speed) || deliverySpeedFromWindow(preferredPickupTime, preferredDeliveryTime);
+    if (!preferredPickupTime || !preferredDeliveryTime || !(publicDeliveryWindowMinutes(preferredPickupTime, preferredDeliveryTime) >= 60)) {
+      return response(400, { error: 'Choose a delivery deadline at least 1 hour after pickup.' }, origin);
+    }
+    const deliverySpeed = deliverySpeedFromWindow(preferredPickupTime, preferredDeliveryTime);
     // Multi-stop: drops[] lists every delivery in order, including Stop 1 (= delivery_*).
     let multiDrops = null;
     try {
@@ -699,6 +711,9 @@ exports.handler = async function handler(event) {
       return response(error.statusCode || 400, { error: error.message }, origin);
     }
     const multiStop = Array.isArray(multiDrops);
+    if (multiStop && multiDrops.some(drop => drop.deliver_by && !(publicDeliveryWindowMinutes(preferredPickupTime, drop.deliver_by) >= 60))) {
+      return response(400, { error: 'Every delivery stop deadline must be at least 1 hour after pickup.' }, origin);
+    }
     const requestKey = multiStop ? clean(input.request_key, 80) : "";
     if (multiStop && !UUID_PATTERN.test(requestKey)) {
       return response(400, { error: "A valid request_key is required for multi-stop quotes." }, origin);
