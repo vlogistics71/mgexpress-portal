@@ -62,15 +62,22 @@ function driverPhotoPath(value, quote, type) {
   }
   const parts = path.split("/");
   if (parts.length !== 3 || !quote.assigned_driver_id || parts[0] !== String(quote.assigned_driver_id) || parts[1] !== String(quote.id)) return "";
-  if (!["pickup","delivery"].includes(type) || !new RegExp("^"+type+"-\\d{13}\\.jpg$").test(parts[2])) return "";
+  if (!["pickup","delivery","signature"].includes(type) || !new RegExp("^"+type+"-\\d{13}\\.jpg$").test(parts[2])) return "";
   return path;
 }
 function driverEvidenceRows(quote) {
-  return ["pickup","delivery"].filter(stage=>quote[stage+"_photo_url"]).map(stage=>{
+  const photos = ["pickup","delivery"].filter(stage=>quote[stage+"_photo_url"]).map(stage=>{
     const path=driverPhotoPath(quote[stage+"_photo_url"],quote,stage);
     const at=uploadedAt({created_at:quote[stage+"_photo_uploaded_at"],storage_path:path.split("/").pop().replace(/^(pickup|delivery)-(\d{13})\.jpg$/,"$2-photo.jpg")});
     return {id:"driver:"+stage+":"+path,type:stage+"_photo",bucket:"delivery-photos",path,...at,note:path?"":"Photo reference could not be verified for this job."};
   });
+  if (quote.delivery_signature_url) {
+    const path=driverPhotoPath(quote.delivery_signature_url,quote,"signature");
+    photos.push({id:"driver:signature:"+path,type:"delivery_signature",bucket:"delivery-photos",path,
+      ...uploadedAt({created_at:quote.delivery_signature_uploaded_at,storage_path:path.split("/").pop().replace(/^signature-(\d{13})\.jpg$/,"$1-photo.jpg")}),
+      note:path?"":"Signature reference could not be verified for this job."});
+  }
+  return photos;
 }
 // Discover photos saved by the multi-stop driver workflow without a main-job reference.
 async function listStoredDriverEvidence(quote,storageList) {
@@ -228,7 +235,7 @@ async function appendEvidencePages(pdfBytes, { quote, stops = [], evidence = [] 
     const slotHeight = 285;
     for (const item of evidence) {
       if (y - slotHeight < 40) newPage("PROOF PHOTOS (CONTINUED)");
-      const label = item.type === "pickup_photo" ? "Pickup photo" : "Delivery photo";
+      const label = item.type === "delivery_signature" ? "Customer signature" : item.type === "pickup_photo" ? "Pickup photo" : "Delivery photo";
       textLine(`${label} - ${fmt(item.at)}${item.source === "upload" ? " (device upload time)" : ""}`, { bold: true });
       if (item.bytes) {
         try {
