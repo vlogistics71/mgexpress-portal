@@ -750,12 +750,12 @@ exports.handler = async function handler(event) {
     const approximateRoute = multi
       ? multi.approximateStops.length > 0 || addressNeedsVerification
       : !!(start?.approximate || finish?.approximate || addressNeedsVerification);
-    const needsCustomReview = outsideServiceArea || addressNeedsVerification || routeMiles == null || !!multi?.priceWithheld;
+    const needsCustomReview = returnRequired || outsideServiceArea || addressNeedsVerification || routeMiles == null || !!multi?.priceWithheld;
     const additionalStops = multi ? multiDrops.length - 1 : 0;
     // A preliminary estimate is still helpful when the map returns driving miles
     // but address components or the service area require dispatch approval.
     // Never treat this estimated amount as payment approval.
-    const priceBreakdown = calculatePriceBreakdown({
+    const priceBreakdown = returnRequired ? null : calculatePriceBreakdown({
       vehicleType: input.vehicle_type,
       deliverySpeed,
       serviceLevel,
@@ -765,6 +765,7 @@ exports.handler = async function handler(event) {
     });
     // Only price a complete ordered route. Approximate map points yield a tentative estimate requiring dispatch verification; never price a partial route.
     const customerPrice = priceBreakdown?.total ?? null;
+    if(returnRequired) instructionParts.push("CUSTOM QUOTE REQUIRED: Return service requested; verify the complete return route and calculate final price before payment.");
     const multiStopRows = multi ? publicMultiStopRows(pickupLocation, {
       suite_floor: input.pickup_suite_floor,
       business_name: deliveryType?.startsWith("business_to_") ? pickupBusinessName : null,
@@ -1084,7 +1085,7 @@ exports.handler = async function handler(event) {
       checkout_url: null,
       review_token: quote?.id ? createReviewToken(quote.id) : null,
       customer_email_sent: customerEmailSent,
-      message: multi
+      message: returnRequired ? "Your return-service quote request was received. Dispatch will calculate the complete route including the return leg, confirm availability and send a payment link only after approval. No payment has been taken." : multi
         ? (customerPrice != null
           ? `Your ${approximateRoute ? "tentative estimate uses approximate mapped mileage (street, ZIP or city-level locations may have been used):" : "preliminary estimate uses"} ${routeMiles} driving miles from pickup through all ${multiDrops.length} delivery stops in the order entered, ${additionalStops} additional stop${additionalStops === 1 ? "" : "s"} at $${ADDITIONAL_STOP_FEE} each and the 14% introductory delivery discount. ${needsCustomReview ? verificationIssues.join(" ") + (outsideServiceArea ? " Part of this route is outside our standard Denver metro coverage. " : " ") : ""}Dispatch will confirm the final price and send a secure payment link only after approval. No payment has been taken.`
           : `We could not calculate reliable driving miles for every stop on this route, so dispatch will prepare your estimate. ${verificationIssues.join(" ")} Dispatch will confirm the route and price before requesting payment. No payment has been taken.`)
