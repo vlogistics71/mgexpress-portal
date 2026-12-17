@@ -378,6 +378,9 @@ begin
   select * into v_job from public.quotes where id=p_job_id for update;
   if not found then raise exception 'Job not found'; end if;
   if v_job.test_archived_at is not null then return jsonb_build_object('ok',true,'job_number',v_job.job_number); end if;
+  if coalesce(lower(v_job.job_category),'general') <> 'general' or v_job.customer_account_id is not null then
+    raise exception 'Only standalone general-delivery test jobs are supported. Review other jobs with dispatch.';
+  end if;
   if v_job.status='awaiting_reschedule' or exists(select 1 from public.delivery_reschedule_offers where quote_id=p_job_id and state not in ('withdrawn','expired')) then
     raise exception 'Withdraw or review the delivery offer before archiving.';
   end if;
