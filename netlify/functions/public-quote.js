@@ -5,6 +5,7 @@ const {
   toJsonResponse
 } = require("./_shared");
 const routeCore = require("../../assets/js/route-stops-core.js");
+const pricing = require("../../assets/js/customer-pricing-core.js");
 
 const ALLOWED_ORIGINS = new Set([
   "https://migenteexpress.com",
@@ -116,7 +117,7 @@ function describeAddressIssue(found, expected, label) {
   return label + ": The street number or address could not be confirmed. Dispatch will verify it.";
 }
 
-const INTRODUCTORY_DISCOUNT = 0.14;
+const INTRODUCTORY_DISCOUNT = pricing.discount;
 // Primary local coverage: 35-mile radius around downtown Denver.
 const LOCAL_COVERAGE_CENTER = { lat: 39.7392, lon: -104.9903 };
 const LOCAL_COVERAGE_MILES = 35;
@@ -128,22 +129,9 @@ function distanceMiles(a, b) {
   return 3958.8 * 2 * Math.asin(Math.min(1, Math.sqrt(h)));
 }
 
-const PRICE_CHART = Object.freeze({
-  car: { base: 25, mileage: 1.45, minimum: 35 },
-  suv: { base: 25, mileage: 1.45, minimum: 35 },
-  cargo_van: { base: 35, mileage: 1.90, minimum: 50 },
-  sprinter_van: { base: 50, mileage: 2.50, minimum: 75 },
-  box_truck: { base: 75, mileage: 3.25, minimum: 110 }
-});
+const PRICE_CHART = pricing.rates;
 
-const SPEED_MULTIPLIERS = Object.freeze({
-  next_day: 0.90,
-  "6_hr": 0.95,
-  "5_hr": 1,
-  "4_hr": 1,
-  "3_hr": 1.15,
-  "2_hr": 1.30
-});
+const SPEED_MULTIPLIERS = pricing.speeds;
 
 function normalizeToken(value) {
   return clean(value, 100).toLowerCase().replace(/\s+/g, "_");
@@ -301,25 +289,17 @@ async function calculateRouteMiles(start, finish) {
 }
 
 function calculatePackageFees(pieceCount, packageWeight) {
-  const additionalPieces = Math.max(0, pieceCount - 2);
-  const extraPieceFee = additionalPieces * 4;
-  const heavyWeightFee = normalizeToken(packageWeight) === "over_75_lbs" ? 8 : 0;
-  return { additionalPieces, extraPieceFee, heavyWeightFee, total: extraPieceFee + heavyWeightFee };
+  return pricing.packageFees(pieceCount, packageWeight);
 }
 
 function calculatePriceBreakdown({ vehicleType, deliverySpeed, serviceLevel, miles, packageFees, additionalStops = 0 }) {
-  const rate = PRICE_CHART[normalizeToken(vehicleType)];
-  const speedMultiplier = SPEED_MULTIPLIERS[normalizeToken(deliverySpeed)];
-  if (!rate || !speedMultiplier || !Number.isFinite(miles) || miles <= 0) return null;
-  let multiplier = speedMultiplier;
-  if (normalizeToken(serviceLevel) === "stat") multiplier = Math.max(multiplier, 1.50);
-  const round = value => Math.round(value * 100) / 100;
-  const mileageCharge = round(miles * rate.mileage);
-  const deliveryBeforeDiscount = Math.max(rate.minimum, (rate.base + miles * rate.mileage) * multiplier);
-  const discountedDelivery = round(deliveryBeforeDiscount * (1 - INTRODUCTORY_DISCOUNT));
-  const discountAmount = round(deliveryBeforeDiscount - discountedDelivery);
   const extraStops = Number.isInteger(additionalStops) && additionalStops > 0 ? additionalStops : 0;
-  const additionalStopsFee = extraStops * ADDITIONAL_STOP_FEE;
+  const result = pricing.calculate({vehicleType,deliverySpeed,serviceLevel,miles,packageFees,additionalStops:extraStops});
+  if(!result)return null;
+  const {rate,multiplier,discountedDelivery}=result;
+  const round=pricing.round, mileageCharge=round(result.mileageCharge),deliveryBeforeDiscount=result.outboundSubtotal;
+  const discountAmount=round(deliveryBeforeDiscount-discountedDelivery);
+  const additionalStopsFee=extraStops*ADDITIONAL_STOP_FEE;
   const breakdown = {
     pickup_to_delivery_miles: miles,
     mileage_rate: rate.mileage,
@@ -333,7 +313,7 @@ function calculatePriceBreakdown({ vehicleType, deliverySpeed, serviceLevel, mil
     additional_pieces_fee: packageFees.extraPieceFee,
     heavy_weight_fee: packageFees.heavyWeightFee,
     package_fees: packageFees.total,
-    total: round(discountedDelivery + packageFees.total)
+    total: result.total
   };
   if (extraStops) {
     // Multi-stop only, so single-stop breakdowns keep their exact existing shape.
@@ -342,7 +322,7 @@ function calculatePriceBreakdown({ vehicleType, deliverySpeed, serviceLevel, mil
     breakdown.additional_stops = extraStops;
     breakdown.additional_stop_fee = ADDITIONAL_STOP_FEE;
     breakdown.additional_stops_fee = additionalStopsFee;
-    breakdown.total = round(discountedDelivery + additionalStopsFee + packageFees.total);
+    breakdown.total = result.total;
   }
   return breakdown;
 }
@@ -357,7 +337,7 @@ function calculateCustomerPrice(args) {
 // ---------------------------------------------------------------------------
 // Same rule as dispatch Create Job pricing: $12 per drop after the first,
 // added after the introductory discount (dashboard "Additional Stops").
-const ADDITIONAL_STOP_FEE = 12;
+const ADDITIONAL_STOP_FEE = pricing.stopFee;
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 function httpError(statusCode, message, code) {
@@ -770,12 +750,12 @@ exports.handler = async function handler(event) {
     const approximateRoute = multi
       ? multi.approximateStops.length > 0 || addressNeedsVerification
       : !!(start?.approximate || finish?.approximate || addressNeedsVerification);
-    const needsCustomReview = outsideServiceArea || addressNeedsVerification || routeMiles == null || !!multi?.priceWithheld;
+    const needsCustomReview = returnRequired || outsideServiceArea || addressNeedsVerification || routeMiles == null || !!multi?.priceWithheld;
     const additionalStops = multi ? multiDrops.length - 1 : 0;
     // A preliminary estimate is still helpful when the map returns driving miles
     // but address components or the service area require dispatch approval.
     // Never treat this estimated amount as payment approval.
-    const priceBreakdown = calculatePriceBreakdown({
+    const priceBreakdown = returnRequired ? null : calculatePriceBreakdown({
       vehicleType: input.vehicle_type,
       deliverySpeed,
       serviceLevel,
@@ -785,6 +765,7 @@ exports.handler = async function handler(event) {
     });
     // Only price a complete ordered route. Approximate map points yield a tentative estimate requiring dispatch verification; never price a partial route.
     const customerPrice = priceBreakdown?.total ?? null;
+    if(returnRequired) instructionParts.push("CUSTOM QUOTE REQUIRED: Return service requested; verify the complete return route and calculate final price before payment.");
     const multiStopRows = multi ? publicMultiStopRows(pickupLocation, {
       suite_floor: input.pickup_suite_floor,
       business_name: deliveryType?.startsWith("business_to_") ? pickupBusinessName : null,
@@ -1104,7 +1085,7 @@ exports.handler = async function handler(event) {
       checkout_url: null,
       review_token: quote?.id ? createReviewToken(quote.id) : null,
       customer_email_sent: customerEmailSent,
-      message: multi
+      message: returnRequired ? "Your return-service quote request was received. Dispatch will calculate the complete route including the return leg, confirm availability and send a payment link only after approval. No payment has been taken." : multi
         ? (customerPrice != null
           ? `Your ${approximateRoute ? "tentative estimate uses approximate mapped mileage (street, ZIP or city-level locations may have been used):" : "preliminary estimate uses"} ${routeMiles} driving miles from pickup through all ${multiDrops.length} delivery stops in the order entered, ${additionalStops} additional stop${additionalStops === 1 ? "" : "s"} at $${ADDITIONAL_STOP_FEE} each and the 14% introductory delivery discount. ${needsCustomReview ? verificationIssues.join(" ") + (outsideServiceArea ? " Part of this route is outside our standard Denver metro coverage. " : " ") : ""}Dispatch will confirm the final price and send a secure payment link only after approval. No payment has been taken.`
           : `We could not calculate reliable driving miles for every stop on this route, so dispatch will prepare your estimate. ${verificationIssues.join(" ")} Dispatch will confirm the route and price before requesting payment. No payment has been taken.`)

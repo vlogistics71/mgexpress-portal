@@ -130,24 +130,11 @@
     return String(value || "").trim().toLowerCase();
   }
 
-  const INTRODUCTORY_DISCOUNT = 0.14;
+  const INTRODUCTORY_DISCOUNT = window.MGCustomerPricing.discount;
 
-  const EDIT_PRICE_CHART = Object.freeze({
-    car: { base: 25, mileage: 1.45, minimum: 35 },
-    suv: { base: 25, mileage: 1.45, minimum: 35 },
-    cargo_van: { base: 35, mileage: 1.90, minimum: 50 },
-    sprinter_van: { base: 50, mileage: 2.50, minimum: 75 },
-    box_truck: { base: 75, mileage: 3.25, minimum: 110 }
-  });
+  const EDIT_PRICE_CHART = window.MGCustomerPricing.rates;
 
-  const EDIT_SPEED_MULTIPLIERS = Object.freeze({
-    next_day: 0.90,
-    "6_hr": 0.95,
-    "5_hr": 1,
-    "4_hr": 1,
-    "3_hr": 1.15,
-    "2_hr": 1.30
-  });
+  const EDIT_SPEED_MULTIPLIERS = window.MGCustomerPricing.speeds;
 
   function normalizePriceToken(value) {
     return String(value || "").trim().toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "");
@@ -287,24 +274,11 @@
 
     if (elements.editDeliverySpeed && !elements.editDeliverySpeed.value) elements.editDeliverySpeed.value = speed;
     const serviceLevel = normalizePriceToken(elements.editServiceLevel?.value);
-    let multiplier = serviceLevel === "stat" ? Math.max(speedMultiplier, 1.50) : speedMultiplier;
-    if (elements.editPriceAfterHours?.value === "true") multiplier += 0.20;
-    if (elements.editPriceWeekend?.value === "true") multiplier += 0.15;
-    multiplier = Math.min(multiplier, 1.60);
-
-    const stops = Math.max(0, Number(elements.editPriceAdditionalStops?.value) || 0) * 12;
-    const wait = Math.max(0, Number(elements.editPriceWaitBlocks?.value) || 0) * 15;
-    const handling = Math.max(0, Number(elements.editPriceHandlingFee?.value) || 0);
-    const tolls = Math.max(0, Number(elements.editPriceTolls?.value) || 0);
-    const pieceFee = Math.max(0, pieces - 2) * 4;
-    const weightFee = normalizeEditWeight(elements.editPackageWeight?.value) === "over_75_lbs" ? 8 : 0;
-
-    let deliverySubtotal = Math.max(rate.minimum, (rate.base + miles * rate.mileage) * multiplier);
-    if (elements.editReturnRequired?.value === "true") {
-      deliverySubtotal += Math.max(rate.minimum, rate.base + miles * rate.mileage);
-    }
-    const discountedDeliverySubtotal = deliverySubtotal * (1 - INTRODUCTORY_DISCOUNT);
-    const recommended = Math.round((discountedDeliverySubtotal + stops + wait + handling + tolls + pieceFee + weightFee) * 100) / 100;
+    const pkg=window.MGCustomerPricing.packageFees(pieces,normalizeEditWeight(elements.editPackageWeight?.value));
+    const extraStops=Math.max(0,Number(elements.editPriceAdditionalStops?.value)||0);
+    const result=window.MGCustomerPricing.calculate({vehicleType:vehicle,deliverySpeed:speed,serviceLevel,miles,packageFees:pkg,additionalStops:extraStops,waitBlocks:elements.editPriceWaitBlocks?.value,handling:elements.editPriceHandlingFee?.value,tolls:elements.editPriceTolls?.value,afterHours:elements.editPriceAfterHours?.value==="true",weekend:elements.editPriceWeekend?.value==="true",returnRequired:elements.editReturnRequired?.value==="true"});
+    if(!result){elements.editPriceResult.textContent="Unable to calculate price.";return;}
+    const recommended=result.total,stops=extraStops*window.MGCustomerPricing.stopFee,pieceFee=pkg.extraPieceFee,weightFee=pkg.heavyWeightFee;
     elements.editApprovedPrice.value = recommended.toFixed(2);
     elements.editPriceResult.textContent = "Recommended customer price: $" + recommended.toFixed(2) + " (14% introductory discount; $" + stops.toFixed(2) + " additional stops, $" + pieceFee.toFixed(2) + " piece fee, $" + weightFee.toFixed(2) + " weight fee).";
   }

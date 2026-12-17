@@ -42,6 +42,7 @@
   >
 
   <title>MG Express Dispatch</title>
+  <script src="/assets/js/customer-pricing-core.js?v=20261216-shared"></script>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="anonymous">
@@ -2844,17 +2845,11 @@ html body.mg-main-dashboard #dispatchPickupMap .mg-map-popup .mg-map-popup-job a
       format: "json"
     });
 
-    const INTRODUCTORY_DISCOUNT = 0.14;
+    const INTRODUCTORY_DISCOUNT = window.MGCustomerPricing.discount;
 
-    const PRICE_CHART = Object.freeze({
-      car: { base: 25, mileage: 1.45, minimum: 35, driverMinimum: 20 },
-      suv: { base: 25, mileage: 1.45, minimum: 35, driverMinimum: 20 },
-      cargo_van: { base: 35, mileage: 1.90, minimum: 50, driverMinimum: 28 },
-      sprinter_van: { base: 50, mileage: 2.50, minimum: 75, driverMinimum: 38 },
-      box_truck: { base: 75, mileage: 3.25, minimum: 110, driverMinimum: 60 }
-    });
+    const PRICE_CHART = window.MGCustomerPricing.rates;
 
-    const PRICE_SPEED_MULTIPLIERS = Object.freeze({ next_day: 0.90, "6_hr": 0.95, "5_hr": 1, "4_hr": 1, "3_hr": 1.15, "2_hr": 1.30 });
+    const PRICE_SPEED_MULTIPLIERS = window.MGCustomerPricing.speeds;
 
     function escapeHtml(value) {
       const element = document.createElement("div");
@@ -3063,23 +3058,11 @@ html body.mg-main-dashboard #dispatchPickupMap .mg-map-popup .mg-map-popup-job a
       if (!Number.isInteger(pieceCount) || pieceCount < 1 || pieceCount > 100) {
         throw new Error("Number of pieces must be a whole number from 1 to 100.");
       }
-      const additionalPieces = Math.max(0, pieceCount - 2);
-      const extraPieceFee = additionalPieces * 4;
-      const heavyWeightFee = clean(form.package_weight.value) === "over_75_lbs" ? 8 : 0;
-      let multiplier = PRICE_SPEED_MULTIPLIERS[speed];
-      if (clean(form.service_level.value) === "stat") multiplier = Math.max(multiplier, 1.50);
-      if (document.getElementById("pricingAfterHours").value === "yes") multiplier += 0.20;
-      if (document.getElementById("pricingWeekend").value === "yes") multiplier += 0.15;
-      multiplier = Math.min(multiplier, 1.60);
-
-      const fees = extraStops * 12 + waitBlocks * 15 + handling + tolls;
-      const mileageCharge = miles * rate.mileage;
-      const outboundSubtotal = Math.max(rate.minimum, (rate.base + mileageCharge) * multiplier);
-      const returnCharge = clean(form.return_required.value) === "true" ? Math.max(rate.minimum, rate.base + mileageCharge) : 0;
-      const deliverySubtotal = outboundSubtotal + returnCharge;
-      let recommended = deliverySubtotal * (1 - INTRODUCTORY_DISCOUNT) + fees;
-      recommended = Math.round(recommended * 100) / 100;
-      recommended += extraPieceFee + heavyWeightFee;
+      const pkg=window.MGCustomerPricing.packageFees(pieceCount,form.package_weight.value);
+      const {additionalPieces,extraPieceFee,heavyWeightFee}=pkg;
+      const result=window.MGCustomerPricing.calculate({vehicleType:form.vehicle_type.value,deliverySpeed:speed,serviceLevel:form.service_level.value,miles,packageFees:pkg,additionalStops:extraStops,waitBlocks,handling,tolls,afterHours:document.getElementById("pricingAfterHours").value==="yes",weekend:document.getElementById("pricingWeekend").value==="yes",returnRequired:clean(form.return_required.value)==="true"});
+      if(!result)throw new Error("Unable to calculate price.");
+      const {multiplier,fees,mileageCharge,outboundSubtotal,returnCharge,deliverySubtotal,total:recommended}=result;
       const approved = parseCurrencyAmount(form.approved_price.value);
       const payBasis = options.automatic && desktopManualPrice && Number.isFinite(approved) && approved > 0 ? approved : recommended;
       const driverPay = suggestedDriverPay(payBasis, rate.driverMinimum, driverPayPercent);

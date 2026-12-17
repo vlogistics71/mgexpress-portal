@@ -50,16 +50,20 @@ function normalizeVehicle(value) {
   if (!text) return "Car";
   if (text.includes("box")) return "Box Truck";
   if (text.includes("sprinter")) return "Sprinter Van";
-  if (text.includes("cargo") || text.includes("van")) return "Sprinter Van";
+  if (text.includes("cargo")) return "Cargo Van";
+  if (text.includes("van")) return "Sprinter Van";
   if (text.includes("suv")) return "SUV";
   return "Car";
 }
 
 function normalizeWeight(value) {
-  const text = words(value);
+  const text = words(value).replace(/_/g," ");
   const number = Number((text.match(/\d+(?:\.\d+)?/) || [])[0]);
   if (text.includes("over 75") || (Number.isFinite(number) && number > 75)) return "over_75_lbs";
   if (text.includes("50") && text.includes("75")) return "50_to_75_lbs";
+  if (text.includes("2") && text.includes("20")) return "2_to_20_lbs";
+  if (Number.isFinite(number)&&number>50) return "50_to_75_lbs";
+  if (Number.isFinite(number)&&number>=2&&number<=20) return "2_to_20_lbs";
   return "under_50_lbs";
 }
 
@@ -79,7 +83,7 @@ function parseClock(value) {
 }
 
 function normalizeSpeed(value, pickupTime, deliveryTime) {
-  const text = words(value);
+  const text = words(value).replace(/_/g," ");
   const aliases = [
     [/next\s*day|tomorrow/, "next_day"],
     [/(^|\D)2\s*(hour|hr)|two\s*hour/, "2_hr"],
@@ -102,6 +106,12 @@ function normalizeSpeed(value, pickupTime, deliveryTime) {
   return "4_hr";
 }
 
+function normalizeClock(value){
+  const parsed=parseClock(value);
+  if(parsed===null)return value;
+  return String(Math.floor(parsed/60)).padStart(2,"0")+":"+String(parsed%60).padStart(2,"0");
+}
+
 function normalizeInput(raw) {
   const input = { ...raw };
   const pickupTime = input.preferred_pickup_time || input.pickup_time || input.requested_pickup_time;
@@ -113,8 +123,8 @@ function normalizeInput(raw) {
     customer_phone: input.customer_phone || input.phone,
     pickup_address: input.pickup_address || input.pickup,
     delivery_address: input.delivery_address || input.delivery,
-    preferred_pickup_time: pickupTime,
-    preferred_delivery_time: deliveryTime,
+    preferred_pickup_time: normalizeClock(pickupTime),
+    preferred_delivery_time: normalizeClock(deliveryTime),
     vehicle_type: normalizeVehicle(input.vehicle_type || input.vehicle),
     delivery_speed: normalizeSpeed(input.delivery_speed || input.speed || input.service_speed, pickupTime, deliveryTime),
     service_level: input.service_level || "on_demand",
