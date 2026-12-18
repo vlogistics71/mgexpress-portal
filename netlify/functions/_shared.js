@@ -250,7 +250,7 @@ async function sendResendEmail({ to, cc, subject, html, text, from, attachments,
       ...(idempotencyKey ? { "Idempotency-Key": idempotencyKey } : {})
     },
     body: JSON.stringify({
-      from: String(from || process.env.RESEND_FROM_EMAIL || "MG Express <billing@mignexpress.com>"),
+      from: String(from || process.env.RESEND_FROM_EMAIL || "MG Express <billing@notify.migenteexpress.com>"),
       to,
       ...(Array.isArray(cc) && cc.length ? { cc } : {}),
       subject,
