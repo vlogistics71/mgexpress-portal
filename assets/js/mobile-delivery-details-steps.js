@@ -261,6 +261,18 @@
     const speed=[...more.querySelectorAll(".details-kv")].find(n=>rowKey(n)==="delivery speed");
     move(speed,mainGrid);
     // Keep the four primary package fields in the summary; every other field stays in Order Information.
+    // Keep shipment description and operational instructions visible above the route.
+    const shipment=add(document.createElement("section"));
+    shipment.className="mg-mobile-shipment";
+    const shipmentHeading=document.createElement("h4");
+    shipmentHeading.textContent="Shipment details";
+    shipment.append(shipmentHeading);
+    move(row(mainGrid,"picking up"),shipment);
+    const primaryNotes=notes.querySelector(".compact-detail-grid");
+    for(const key of ["pickup instructions","delivery instructions","pickup contact"]){
+      move(row(primaryNotes,key),shipment);
+    }
+    if(shipment.querySelector(".details-kv"))hero.insertBefore(shipment,pricing.nextSibling);
     const primary=["vehicle","pieces","weight","delivery speed"];
     if(moreGrid){
       for(const field of [...mainGrid.querySelectorAll(":scope > .details-kv")])if(!primary.includes(rowKey(field)))move(field,moreGrid,moreGrid.firstChild);
