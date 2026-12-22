@@ -727,6 +727,54 @@ async function buildLabel(q) {
   return Buffer.from(await pdf.save());
 }
 
+const CUSTOMER_EMAIL_ITEMS = ["invoice","pod","bol","review"];
+const CUSTOMER_EMAIL_LABELS = {invoice:"Invoice PDF",pod:"Proof of Delivery PDF",bol:"Bill of Lading PDF",review:"Google review link"};
+const CUSTOMER_REVIEW_URL = "https://g.page/r/CQkt0J2Z5Q1-ECE/review";
+function customerEmailItems(value) {
+  if(!Array.isArray(value)||!value.length||value.length>4||value.some(v=>!CUSTOMER_EMAIL_ITEMS.includes(v))||new Set(value).size!==value.length)
+    throw Object.assign(Error("Select at least one valid customer email item."),{statusCode:400});
+  return CUSTOMER_EMAIL_ITEMS.filter(v=>value.includes(v));
+}
+function customerEmailContent(q,items) {
+  const docs=items.filter(v=>v!=="review");
+  const escape=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+  const name=String(q.customer_name||"Customer").trim()||"Customer";
+  const job=jobNumber(q);
+  const subject="MG Express — Delivery completed — "+job;
+  const intro="Your MG Express delivery is complete. Thank you for choosing us!";
+  const feedback="If you have a moment, we would appreciate an honest Google review of your experience.";
+  const text=["Hello "+name+",","",intro,"Job: "+job,...(docs.length?["","Attached for your records:",...docs.map(v=>"- "+CUSTOMER_EMAIL_LABELS[v])]:[]),...(items.includes("review")?["",feedback,CUSTOMER_REVIEW_URL]:[]),"","Thank you for supporting MG Express. Reply to this email if you have any questions."].join("\n");
+  const html='<div style="font-family:Arial,sans-serif;font-size:14px;line-height:1.6;color:#17221e;max-width:600px;padding:12px"><p style="font-weight:bold">MG EXPRESS</p><h2 style="color:#0e4032">Delivery completed</h2><p>Hello '+escape(name)+',</p><p>'+intro+'</p><p><strong>Job:</strong> '+escape(job)+'</p>'+(docs.length?'<p>Attached for your records:</p><ul>'+docs.map(v=>'<li>'+CUSTOMER_EMAIL_LABELS[v]+'</li>').join("")+'</ul>':"")+(items.includes("review")?'<p>'+feedback+'</p><p><a href="'+CUSTOMER_REVIEW_URL+'" style="display:inline-block;background:#0e4032;color:#fff;padding:12px 18px;border-radius:7px;text-decoration:none;font-weight:bold">Leave a Google Review</a></p>':"")+'<p>Thank you for supporting MG Express. Reply to this email if you have any questions.</p></div>';
+  return {subject,text,html};
+}
+async function handleCustomerEmail(event,body,quote,user) {
+  if(!canIssuePod(quote))return toJsonResponse(409,{error:"Customer completion emails are only available after successful delivery."});
+  const items=customerEmailItems(body.customer_items);
+  const {to,cc}=documentRecipients(body,quote.customer_email,user);
+  const email=customerEmailContent(quote,items);
+  if(body.preview_email===true)return toJsonResponse(200,{ok:true,preview:true,to,cc,subject:email.subject,text:email.text,html:email.html,items});
+  if(!isProductionRequest(event))return toJsonResponse(409,{error:"Preview deploy: customer emails are disabled."});
+  const requestId=body.send_request_id;
+  if(typeof requestId!=="string"||!/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(requestId))return toJsonResponse(400,{error:"Invalid customer email send request ID."});
+  if((items.includes("pod")||items.includes("bol"))&&!Array.isArray(body.photo_ids))return toJsonResponse(400,{error:"Review the proof photo selection before sending."});
+  const job=jobNumber(quote).replace(/[^a-zA-Z0-9_-]/g,"-");
+  const attachments=[];
+  for(const item of items){
+    let bytes;
+    if(item==="invoice")bytes=await buildInvoice(quote,await loadSingleInvoice(quote));
+    else if(item==="pod")bytes=await buildPod(quote,await loadPodExtras(quote,body.photo_ids));
+    else if(item==="bol")bytes=await buildBol(quote,await loadBolExtras(quote,body.photo_ids));
+    else continue;
+    const label={invoice:"Invoice",pod:"POD",bol:"BOL"}[item];
+    attachments.push({filename:"MG-Express-"+label+"-"+job+".pdf",content:bytes.toString("base64"),content_type:"application/pdf"});
+  }
+  if(attachments.reduce((n,a)=>n+a.content.length,0)>30*1024*1024)return toJsonResponse(413,{error:"The combined attachments are too large. Select fewer proof photos or documents. No email was sent."});
+  const idempotencyKey="customer-"+createHash("sha256").update(JSON.stringify([String(user.id),String(quote.id),requestId])).digest("hex");
+  const result=await sendResendEmail({from:"MG Express Documents <documents@notify.migenteexpress.com>",to,cc,...email,attachments,idempotencyKey});
+  if(!result.configured||!result.data?.id)return toJsonResponse(503,{error:"Email service is not available."});
+  return toJsonResponse(200,{ok:true,sent_to:to.join(", "),cc,items,attachments:attachments.length});
+}
+
 exports.handler = async event => {
   if (event.httpMethod !== "POST") return toJsonResponse(405, { error: "Method not allowed" });
   try {
@@ -738,6 +786,7 @@ exports.handler = async event => {
     if (!quoteId) return toJsonResponse(400, { error: "Missing quote_id" });
     const quote = await loadQuoteById(quoteId, "*");
     if (!quote) return toJsonResponse(404, { error: "Delivery not found" });
+    if (body.customer_items !== undefined) return await handleCustomerEmail(event,body,quote,auth.user);
     const podOnly = body.pod_only === true;
     const wantsPod = podOnly || body.preview_document === "pod";
     if (wantsPod && !canIssuePod(quote)) return toJsonResponse(409,{error:"Proof of Delivery is available only for completed deliveries."});
@@ -796,4 +845,4 @@ exports.handler = async event => {
 
 exports.buildInvoice = buildInvoice;
 exports.loadSingleInvoice = loadSingleInvoice;
-exports._test = { buildInvoice, buildBol, buildLabel, buildPod, canIssuePod, podEvidenceOnly };
+exports._test = { customerEmailItems, customerEmailContent, buildInvoice, buildBol, buildLabel, buildPod, canIssuePod, podEvidenceOnly };
