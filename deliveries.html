@@ -40,7 +40,7 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="assets/js/config.js"></script>
   <script defer src="assets/js/driver-pay-policy.js?v=20261216-pay-sync"></script>
-  <script defer src="assets/js/deliveries-v2.js?v=20261217-archive-test"></script>
+  <script defer src="assets/js/deliveries-v2.js?v=20261222-shipment-details"></script>
   <link rel="stylesheet" href="/assets/css/mobile-delivery-details-steps.css?v=20261116-overview2">
   <style>
     * { box-sizing: border-box; }
@@ -866,7 +866,17 @@ html body.mg-deliveries-page.mg-deliveries-page.mg-deliveries-page.mg-deliveries
 #mgAssignPayWarning[hidden],#editJobModal .mg-edit-pay-recalc[hidden]{display:none!important}
 #editJobModal .mg-edit-pay-recalc{grid-column:1/-1;display:flex;align-items:center;gap:8px;font-size:12px}
 #editJobModal .mg-edit-pay-recalc input{width:16px!important;height:16px!important;min-height:0!important;flex:none}
-</style></head>
+</style><style>
+  #deliveryDetailsModal .mg-shipment-description {grid-column:1/-1!important;min-width:0}
+  #deliveryDetailsModal .mg-shipment-description span {white-space:pre-wrap;overflow-wrap:anywhere}
+  @media(max-width:720px){
+    html body.mg-deliveries-page #deliveryDetailsModal .mg-mobile-shipment {display:grid;gap:6px;margin:10px 0 6px;min-width:0}
+    html body.mg-deliveries-page #deliveryDetailsModal .mg-mobile-shipment h4 {margin:0;font-size:14px!important}
+    html body.mg-deliveries-page #deliveryDetailsModal .mg-mobile-shipment .details-kv {width:100%;box-sizing:border-box;min-width:0;display:grid!important;grid-template-columns:minmax(90px, 32%) minmax(0,1fr);gap:8px!important;align-items:start!important}
+    html body.mg-deliveries-page #deliveryDetailsModal .mg-mobile-shipment .details-kv span {white-space:pre-wrap;overflow-wrap:anywhere;text-align:right}
+  }
+</style>
+</head>
 <body class="mg-deliveries-page">
   <div class="deliveries-brand-row">
     <div class="topbar-inner">
@@ -1031,7 +1041,7 @@ html body.mg-deliveries-page.mg-deliveries-page.mg-deliveries-page.mg-deliveries
               <input id="editDeliverySpeed" name="delivery_speed" type="hidden">
               <div class="edit-field"><label for="editDeliveryType">Delivery Type</label><select id="editDeliveryType" name="delivery_type"><option value="">Choose type</option><option value="business_to_business">Business to Business</option><option value="business_to_residential">Business to Residential</option><option value="residential_to_business">Residential to Business</option><option value="residential_to_residential">Residential to Residential</option></select></div>
               <input id="editServiceLevel" name="service_level" type="hidden" value="">
-              <div class="edit-field"><label for="editPackageType">Package Type</label><input id="editPackageType" name="package_type" placeholder="Example: 1 box, 5 × 5 × 5 in"></div>
+              <div class="edit-field"><label for="editPackageType">Package Description</label><input id="editPackageType" name="package_type" placeholder="Example: 1 box, 5 × 5 × 5 in"></div>
               <div class="edit-field"><label for="editPackageWeight">Estimated Total Weight</label><select id="editPackageWeight" name="package_weight"><option value="2_to_20_lbs">2–20 lbs</option><option value="25_to_50_lbs">25–50 lbs</option><option value="55_to_75_lbs">55–75 lbs</option><option value="over_75_lbs">75–100 lbs (+$8)</option><option value="custom">Custom / Needs Review</option></select></div>\n              <div class="edit-field"><label for="editPieceCount">Pieces / Boxes</label><input id="editPieceCount" type="number" min="1" max="100" step="1" value="1"></div>
               <div class="edit-field full"><label for="editSpecialInstructions">Special Instructions</label><textarea id="editSpecialInstructions" name="special_instructions" rows="4"></textarea></div>
             </div>
@@ -1163,7 +1173,7 @@ html body.mg-deliveries-page.mg-deliveries-page.mg-deliveries-page.mg-deliveries
     </section>
   </div>
 
-  <script src="/assets/js/mobile-delivery-details-steps.js?v=20261215-mobile-details-v5"></script>
+  <script src="/assets/js/mobile-delivery-details-steps.js?v=20261222-shipment-details"></script>
   <script src="/assets/js/mobile-delivery-workflows.js?v=20261215-compact-edit"></script>
   <script src="/dispatch-menu.js?v=20261201-mobile-more-v1"></script>
   <link rel="stylesheet" href="/assets/css/dispatch-multistop-payments.css?v=20261215-compact-payment">
