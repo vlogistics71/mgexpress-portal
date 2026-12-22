@@ -97,6 +97,9 @@ function customerAmount(q) { return q.customer_charge ?? q.approved_price ?? q.p
 // Single-delivery invoice. The separate biweekly statement workflow is unchanged.
 async function buildInvoice(q, invoice=null) {
   const pdf=await PDFDocument.create();
+  const recordedAt=new Date(invoice?.created_at||q.created_at||"2000-01-01T00:00:00Z");
+  const metadataDate=Number.isNaN(recordedAt.getTime())?new Date("2000-01-01T00:00:00Z"):recordedAt;
+  pdf.setCreationDate(metadataDate);pdf.setModificationDate(metadataDate);
   const regular=await pdf.embedFont(StandardFonts.Helvetica),bold=await pdf.embedFont(StandardFonts.HelveticaBold);
   const W=612,H=792,M=34,CW=W-2*M,ink=rgb(.06,.10,.14),gray=rgb(.30,.36,.42),rule=rgb(.76,.80,.83),pale=rgb(.93,.95,.96),white=rgb(1,1,1);
   const val=v=>clean(v,"").replace(/\s+/g," ").trim();
@@ -791,4 +794,6 @@ exports.handler = async event => {
   }
 };
 
+exports.buildInvoice = buildInvoice;
+exports.loadSingleInvoice = loadSingleInvoice;
 exports._test = { buildInvoice, buildBol, buildLabel, buildPod, canIssuePod, podEvidenceOnly };
