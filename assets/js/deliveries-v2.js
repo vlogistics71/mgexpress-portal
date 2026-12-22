@@ -1331,7 +1331,7 @@
     elements.editDeliverySpeed.value = "";
     elements.editDeliveryType.value = delivery.delivery_type || "";
     elements.editServiceLevel.value = delivery.service_level || "";
-    elements.editPackageType.value = instruction("Package description", "Shipment description", "What are you shipping") || delivery.package_description || delivery.package_type || "";
+    elements.editPackageType.value = structuredNotesForDelivery(delivery).description || "";
     const normalizedWeight = normalizeEditWeight(delivery.package_weight || delivery.weight || instruction("Estimated total weight", "Weight"));
     elements.editPackageWeight.value = normalizedWeight;
     elements.editPieceCount.value = String(Math.max(1, Number.parseInt(delivery.piece_count || delivery.package_quantity || delivery.quantity || instruction("Pieces / boxes", "Pieces / Boxes") || "1", 10) || 1));
@@ -1792,18 +1792,6 @@
         <div id="mgPayOptionsPanel" class="mg-pay-resend" data-pay-panel="${escapeHtml(String(delivery.id))}" hidden></div>` : ""}
       </section>
 
-      <section class="details-card ios-order-card">
-        <h4>Shipment details</h4>
-        <div class="details-card-body compact-detail-grid">
-          ${detailsBlock("Customer", delivery.customer_name || delivery.company_name || "Not provided", "detail-wide")}
-          ${detailsBlock("Picking up", structuredNotes.description || "Not specified — confirm with customer", "detail-wide")}
-          ${optionalDetailsBlock("Pieces / Boxes", structuredNotes.pieces)}
-          ${optionalDetailsBlock("Weight", structuredNotes.weight)}
-          ${optionalDetailsBlock("Reference / PO", structuredNotes.reference, "detail-wide")}
-          ${notesMarkup || '<div class="sheet-note">No additional instructions.</div>'}
-        </div>
-      </section>
-
       <section class="details-card ios-route-card">
         <h4>Route</h4>
         <div class="ios-stop ios-stop-pickup">
@@ -1844,10 +1832,14 @@
       </section>
 
       <section class="details-card ios-order-card">
-        <h4>Order details</h4>
+        <h4>Shipment details</h4>
         <div class="details-card-body compact-detail-grid">
+          ${detailsBlock("Picking up", structuredNotes.description || "Not specified — confirm with customer", "detail-wide mg-shipment-description")}
           ${detailsBlock("Category", getCategoryLabel(delivery.job_category))}
           ${detailsBlock("Vehicle", delivery.vehicle_type || "-")}
+          ${optionalDetailsBlock("Pieces", structuredNotes.pieces)}
+          ${optionalDetailsBlock("Weight", structuredNotes.weight)}
+          ${optionalDetailsBlock("Reference", structuredNotes.reference)}
           ${optionalDetailsBlock("Driving miles", delivery.quoted_route_miles != null ? Number(delivery.quoted_route_miles).toFixed(1) + " mi" : "")}
           ${scheduledBlocks}
         </div>
@@ -1873,6 +1865,13 @@
           ${detailsBlock("Acceptance", delivery.driver_acceptance_status || "-")}
           ${completeMode ? optionalDetailsBlock("Completed", formatDateTime(delivery.completed_at || delivery.delivery_photo_uploaded_at)) : ""}
           ${completeMode ? optionalDetailsBlock("POD recipient", delivery.pod_recipient_name) : ""}
+        </div>
+      </section>
+
+      <section class="details-card details-notes-card">
+        <h4>Instructions & job notes</h4>
+        <div class="details-card-body compact-detail-grid">
+          ${notesMarkup || '<div class="sheet-note">No additional instructions.</div>'}
         </div>
       </section>
 
