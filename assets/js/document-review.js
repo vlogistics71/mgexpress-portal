@@ -44,11 +44,27 @@
     to.textContent="To: "+data.to.join(", ");cc.textContent="CC: "+(data.cc?.join(", ")||"None");
     content.append(node("p","Subject: "+data.subject));
     // Sandbox the exact email body; no script, network, forms or navigation.
-    const frame=node("iframe");frame.setAttribute("sandbox","");frame.title="Outgoing invoice email preview";frame.tabIndex=-1;frame.style.pointerEvents="none";
-    frame.srcdoc='<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; style-src \'unsafe-inline\'; img-src data:; form-action \'none\'; base-uri \'none\'">'+data.html;
+    const frame=node("iframe");frame.setAttribute("sandbox","");frame.title="Outgoing invoice email preview";frame.tabIndex=0;frame.style.height="min(62vh,670px)";frame.style.minHeight="280px";frame.style.display="block";
+    frame.srcdoc='<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; style-src \'unsafe-inline\'; img-src data:; form-action \'none\'; base-uri \'none\'">'+data.html.replace(/\shref="[^"]*"/gi, ' aria-disabled="true"');
     content.append(frame);
     const details=node("details");details.append(node("summary","Plain-text email"),node("pre",data.text));content.append(details);
-    message.textContent="This standalone invoice email contains payment information; it does not attach a PDF.";
+    if(!data.pdf_base64||!data.filename)throw Error("Invoice PDF is missing. No email was sent.");
+    const bytes=Uint8Array.from(atob(data.pdf_base64),c=>c.charCodeAt(0));
+    const pdfUrl=URL.createObjectURL(new Blob([bytes],{type:"application/pdf"}));urls.add(pdfUrl);
+    const file=node("div","","mg-review-file");file.append(node("span",data.filename));
+    const toggle=node("button","Preview PDF");toggle.type="button";toggle.setAttribute("aria-expanded","false");
+    const save=node("a","Download PDF");save.href=pdfUrl;save.download=data.filename;
+    file.append(toggle,save);content.append(file);
+    const pdfPanel=node("section","","mg-review-preview");pdfPanel.hidden=true;const host=node("div");pdfPanel.append(host);content.append(pdfPanel);
+    releasePreview=()=>window.MGPdfPreview?.dispose(host);
+    toggle.onclick=()=>{
+      if(!pdfPanel.hidden){releasePreview();host.replaceChildren();pdfPanel.hidden=true;toggle.textContent="Preview PDF";toggle.setAttribute("aria-expanded","false");dialog.classList.remove("mg-review-expanded");return;}
+      pdfPanel.hidden=false;dialog.classList.add("mg-review-expanded");toggle.textContent="Close PDF";toggle.setAttribute("aria-expanded","true");
+      if(window.MGPdfPreview)window.MGPdfPreview.show(host,{url:pdfUrl,title:"Invoice PDF attachment"});
+      else{const link=node("a","Open invoice PDF");link.href=pdfUrl;link.target="_blank";link.rel="noopener noreferrer";host.append(link);}
+      pdfPanel.scrollIntoView({block:"nearest"});
+    };
+    message.textContent="Scroll the email above to review it. The official invoice PDF will be attached when you send.";
     ready=true;send.disabled=false;
    }catch(e){if(!settled)message.textContent=e.message;}
   }else{
