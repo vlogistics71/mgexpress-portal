@@ -27,13 +27,13 @@
   const send=node("button","Send Email");send.type="button";send.disabled=true;
   actions.append(cancel,send);dialog.append(style,title,to,cc,notice,content,message,actions);document.body.append(dialog);
   const urls=new Set();
-  let settled=false,ready=false,loading=0,photoIds;
+  let settled=false,ready=false,loading=0,photoIds,customerItems=[];
   let releasePreview=()=>{};
   function finish(value){if(settled)return;settled=true;releasePreview();dialog.close();dialog.remove();active=false;for(const url of urls)setTimeout(()=>URL.revokeObjectURL(url),10000);urls.clear();return value;}
   const result=new Promise(resolve=>{
    cancel.onclick=()=>resolve(finish(false));
    dialog.addEventListener("cancel",e=>{e.preventDefault();resolve(finish(false));});
-   send.onclick=()=>{if(ready&&loading===0)resolve(finish(kind==="invoice"?true:{photoIds:[...photoIds]}));};
+   send.onclick=()=>{if(ready&&loading===0)resolve(finish(kind==="invoice"?true:kind==="customer"?{items:[...customerItems],photoIds:[...(photoIds||[])]}:{photoIds:[...photoIds]}));};
   });
   dialog.showModal();
   if(kind==="invoice"){
@@ -67,6 +67,80 @@
     message.textContent="Scroll the email above to review it. The official invoice PDF will be attached when you send.";
     ready=true;send.disabled=false;
    }catch(e){if(!settled)message.textContent=e.message;}
+  }else if(kind==="customer"){
+   const choices=[["invoice","Invoice PDF"],["pod","Proof of Delivery PDF"],["bol","Bill of Lading PDF"],["review","Google review link"]];
+   const checks=new Map();
+   const selection=node("div");
+   selection.append(node("h3","Choose what to include"));
+   const preview=node("section","","mg-review-preview");preview.hidden=true;
+   const previewTitle=node("strong","","mg-review-preview-title");
+   const closePdf=node("button","Close PDF");closePdf.type="button";
+   const head=node("div","","mg-review-preview-head");head.append(previewTitle,closePdf);
+   const host=node("div");preview.append(head,host);
+   releasePreview=()=>window.MGPdfPreview?.dispose(host);
+   function hidePdf(){releasePreview();host.replaceChildren();preview.hidden=true;dialog.classList.remove("mg-review-expanded");}
+   closePdf.onclick=hidePdf;
+   const evidence=node("details");evidence.append(node("summary","Choose proof photos / signatures"));
+   const photoHost=node("div");evidence.append(photoHost);
+   const summary=node("pre");
+   const subject=node("p");
+   const emailDetails=node("details");emailDetails.append(node("summary","Preview email text"),summary);emailDetails.open=true;
+   let photosReady=false,revision=0,requestVersion=0;
+   const pdfButtons=new Map();
+   async function refreshEmail(){
+    const version=++requestVersion;ready=false;send.disabled=true;
+    customerItems=choices.map(x=>x[0]).filter(key=>checks.get(key).checked);
+    const hasProof=customerItems.includes("pod")||customerItems.includes("bol");
+    evidence.hidden=!hasProof;
+    pdfButtons.forEach((btn,key)=>{btn.disabled=!customerItems.includes(key);});
+    hidePdf();revision++;
+    if(!customerItems.length){summary.textContent="Select at least one item.";message.textContent="No email will be sent.";return;}
+    message.textContent="Checking selected items…";
+    try{
+     const data=await request("/api/send-document-package",token,{quote_id:quoteId,to_email:recipient,preview_email:true,copy_dispatch:copyDispatch,customer_items:customerItems});
+     if(settled||version!==requestVersion)return;
+     to.textContent="To: "+data.to.join(", ");cc.textContent="CC: "+(data.cc?.join(", ")||"None");
+     subject.textContent="Subject: "+data.subject;summary.textContent=data.text;
+     ready=!hasProof||photosReady;send.disabled=!ready||loading>0;
+     message.textContent=ready?"Only selected items will be sent in one email.":"Proof photos are not ready. Deselect POD and BOL or reopen this review.";
+    }catch(e){if(!settled&&version===requestVersion)message.textContent=e.message;}
+   }
+   for(const [key,label] of choices){
+    const row=node("div","","mg-review-file");
+    const lab=node("label");lab.style.cssText="display:flex;align-items:center;gap:8px;flex:1;cursor:pointer;";
+    const check=node("input");check.type="checkbox";check.checked=true;check.style.cssText="width:20px;height:20px;flex:none;accent-color:#38bdf8;";
+    lab.append(check,node("span",label));row.append(lab);checks.set(key,check);
+    check.onchange=()=>{refreshEmail();};
+    if(key!=="review"){
+     const btn=node("button","Preview PDF");btn.type="button";pdfButtons.set(key,btn);row.append(btn);
+     btn.onclick=async()=>{
+      if(settled||loading||!check.checked)return;
+      if((key==="bol"||key==="pod")&&!photosReady){message.textContent="Proof photos are not ready.";return;}
+      const v=revision;loading++;send.disabled=true;btn.disabled=true;message.textContent="Preparing "+label+"…";
+      try{
+       const data=await request("/api/send-document-package",token,{quote_id:quoteId,preview_document:key,...(key==="invoice"?{}:{photo_ids:photoIds})});
+       if(settled||revision!==v)return;
+       hidePdf();const bytes=Uint8Array.from(atob(data.pdf_base64),c=>c.charCodeAt(0));
+       const url=URL.createObjectURL(new Blob([bytes],{type:"application/pdf"}));urls.add(url);
+       previewTitle.textContent=label;preview.hidden=false;dialog.classList.add("mg-review-expanded");
+       if(window.MGPdfPreview)window.MGPdfPreview.show(host,{url,title:label});else{const link=node("a","Open PDF");link.href=url;link.target="_blank";link.rel="noopener noreferrer";host.append(link);}
+       preview.scrollIntoView({block:"nearest"});message.textContent="PDF preview ready. Only selected items will be sent.";
+      }catch(e){if(!settled)message.textContent=e.message;}
+      finally{loading--;btn.disabled=!check.checked;send.disabled=!ready||loading>0;}
+     };
+    }
+    selection.append(row);
+   }
+   content.append(selection,evidence,subject,emailDetails,preview);
+   message.textContent="Loading saved proof photos…";
+   try{
+    const all=await window.MGProofPhotos.list(quoteId,token);
+    if(settled)return result;
+    window.MGProofPhotos.mount(photoHost,all,{selectable:true,onChange:ids=>{photoIds=ids;revision++;hidePdf();},documentKind:"bol"});
+    photosReady=true;
+    evidence.append(node("p","Selected delivery photos and signatures are included in POD; selected pickup and delivery evidence is included in BOL."));
+   }catch(e){if(settled)return result;photoHost.textContent="Unable to load proof photos. You can still send invoice or Google review only.";}
+   await refreshEmail();
   }else{
    const invalidation=[];
    const types=kind==="pod"?[["pod","Proof of Delivery PDF"]]:kind==="bol"?[["bol","BOL + proof photos"]]:[["invoice","Invoice PDF"],["bol","BOL + proof photos"],["label","Delivery label PDF"]];
