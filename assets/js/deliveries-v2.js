@@ -901,10 +901,9 @@
     return `
       <button class="action-btn secondary${bolDisabled}" type="button" data-details-action="bol" data-delivery-id="${id}">View BOL</button>
       <button class="action-btn secondary${invoiceDisabled}" type="button" data-details-action="invoice" data-delivery-id="${id}">View Invoice</button>
-      <button class="action-btn secondary${invoiceDisabled}" type="button" data-details-action="email-documents" data-delivery-id="${id}">Email PDF Package</button>
+      ${isComplete(delivery) && !isCancelled(delivery) && delivery.id ? `<button class="action-btn secondary" type="button" data-details-action="email-customer" data-delivery-id="${id}">Email Customer</button>` : `<button class="action-btn secondary${invoiceDisabled}" type="button" data-details-action="email-documents" data-delivery-id="${id}">Email PDF Package</button>`}
       <button class="action-btn secondary${bolDisabled}" type="button" data-details-action="view-photos" data-delivery-id="${id}">View Photos</button>
-      ${isComplete(delivery) && !isCancelled(delivery) && delivery.id ? `<button class="action-btn secondary" type="button" data-details-action="view-pod" data-delivery-id="${id}">View POD</button><button class="action-btn secondary" type="button" data-details-action="email-pod" data-delivery-id="${id}">Email POD</button>` : ""}
-      ${isComplete(delivery) && !isCancelled(delivery) && delivery.customer_email ? `<button class="action-btn secondary mg-desktop-review-button" type="button" data-details-action="google-review" data-delivery-id="${id}">Send Google Review Email</button>` : ""}
+      ${isComplete(delivery) && !isCancelled(delivery) && delivery.id ? `<button class="action-btn secondary" type="button" data-details-action="view-pod" data-delivery-id="${id}">View POD</button>` : ""}
     `;
   }
 
@@ -3063,6 +3062,29 @@
     }finally{button.disabled=false;}
   }
 
+  const customerSendRequests=new Map();
+  async function emailCustomer(delivery,button){
+    if(!isComplete(delivery)||isCancelled(delivery)||button.disabled)return;
+    button.disabled=true;
+    try{
+      const chosen=window.prompt("Email customer. Edit or add recipients separated by commas.",String(delivery.customer_email||"").trim());
+      if(chosen===null)return;
+      const recipient=chosen.trim();if(!recipient)throw Error("Enter at least one email address.");
+      const token=await dispatchAccessToken();
+      const copyDispatch=window.confirm("Include a copy to dispatch? OK = include a copy; Cancel = customer only. You will review before sending.");
+      const review=await window.MGDocumentReview.review({quoteId:delivery.id,token,recipient,kind:"customer",copyDispatch});
+      if(!review)return;
+      const signature=JSON.stringify([delivery.id,recipient,copyDispatch,review.items,[...review.photoIds].sort()]);
+      let requestId=customerSendRequests.get(signature);
+      if(!requestId){requestId=crypto.randomUUID();customerSendRequests.set(signature,requestId);}
+      const response=await fetch("/api/send-document-package",{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+token},body:JSON.stringify({quote_id:delivery.id,to_email:recipient,copy_dispatch:copyDispatch,customer_items:review.items,photo_ids:review.photoIds,send_request_id:requestId})});
+      const data=await response.json().catch(()=>({}));
+      if(!response.ok||!data.ok)throw Error(data.error||"Unable to send customer email.");
+      customerSendRequests.delete(signature);
+      showToast("One customer email accepted for "+(data.sent_to||recipient)+". "+data.attachments+" PDF attachment(s).","success");
+    }finally{button.disabled=false;}
+  }
+
   async function emailDocumentPackage(delivery) {
     const chosen = window.prompt("Edit or add email recipients for the invoice, BOL and delivery label (separate with commas). Your saved customer record will not change.", String(delivery.customer_email || "").trim());
     if(chosen===null)return;
@@ -3253,6 +3275,10 @@
       const deliveryId = String(actionButton.getAttribute("data-delivery-id") || state.selectedDelivery?.id || "");
       const delivery = String(state.selectedDelivery?.id || "") === deliveryId ? state.selectedDelivery : state.deliveries.find(item => String(item.id || "") === deliveryId);
       const action = String(actionButton.getAttribute("data-details-action") || "");
+      if (action === "email-customer") {
+        if(delivery&&!actionButton.disabled)emailCustomer(delivery,actionButton).catch(error=>showToast(error.message||"Unable to send customer email.","error"));
+        return;
+      }
       if (action === "view-pod" || action === "email-pod") {
         if (!delivery || !isComplete(delivery) || isCancelled(delivery) || actionButton.disabled) return;
         const task=action==="view-pod"?viewPod(delivery):emailPod(delivery,actionButton);
