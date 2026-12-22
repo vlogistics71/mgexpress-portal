@@ -243,6 +243,7 @@
     const normalized = String(line || "").trim().toLowerCase();
     const labels = [
       "company", "pickup business", "delivery business", "reference number",
+      "package description", "shipment description", "what are you shipping",
       "preferred pickup time", "pickup time", "deliver by time", "deliver by",
       "pieces / boxes", "pieces/boxes", "pieces", "estimated total weight", "estimated weight",
       "weight", "additional-piece fee", "additional piece fee", "over-75-lb fee",
@@ -1044,6 +1045,8 @@
 
   function parseLabeledNotes(value) {
     const result = {
+      description: "",
+      reference: "",
       deliveryInstructions: "",
       pickupInstructions: "",
       pickupContact: "",
@@ -1056,6 +1059,12 @@
     };
 
     const keyMap = new Map([
+      ["package description", "description"],
+      ["shipment description", "description"],
+      ["what are you shipping", "description"],
+      ["reference number", "reference"],
+      ["reference", "reference"],
+      ["po number", "reference"],
       ["delivery instructions", "deliveryInstructions"],
       ["pickup instructions", "pickupInstructions"],
       ["pickup contact", "pickupContact"],
@@ -1100,15 +1109,21 @@
   function structuredNotesForDelivery(delivery) {
     const primary = parseLabeledNotes(delivery.special_instructions);
     const billing = parseLabeledNotes(delivery.billing_notes);
-
-    const firstValue = (...values) => values.find(hasDetailValue) || "";
-
+    const visible = parseLabeledNotes(delivery.customer_visible_notes);
+    const driver = parseLabeledNotes(delivery.dispatch_notes);
+    const firstValue = (...values) => values.find(hasDetailValue) ?? "";
+    const description = firstValue(driver.description, primary.description, visible.description, delivery.package_description, delivery.package_type, billing.description);
+    const weight = String(firstValue(primary.weight, visible.weight, driver.weight, billing.weight, delivery.weight, delivery.package_weight, delivery.estimated_weight))
+      .replace(/^(\d+)[_ ]to[_ ](\d+)[_ ]lbs$/i, "$1–$2 lbs")
+      .replace(/^over[_ ](\d+)[_ ]lbs$/i, "Over $1 lbs");
     return {
-      deliveryInstructions: firstValue(primary.deliveryInstructions, delivery.delivery_instructions),
-      pickupInstructions: firstValue(primary.pickupInstructions, delivery.pickup_instructions),
-      pickupContact: firstValue(primary.pickupContact, billing.pickupContact),
-      weight: firstValue(primary.weight, billing.weight, delivery.weight),
-      pieces: firstValue(primary.pieces, billing.pieces),
+      description: /^[a-z0-9]+(?:_[a-z0-9]+)+$/i.test(String(description)) ? String(description).replace(/_/g," ").replace(/\b\w/g,c=>c.toUpperCase()) : description,
+      reference: firstValue(primary.reference, visible.reference, driver.reference, delivery.reference_number, delivery.po_number),
+      deliveryInstructions: firstValue(delivery.delivery_instructions, primary.deliveryInstructions, visible.deliveryInstructions, driver.deliveryInstructions, delivery.delivery_notes, billing.deliveryInstructions),
+      pickupInstructions: firstValue(delivery.pickup_instructions, primary.pickupInstructions, visible.pickupInstructions, driver.pickupInstructions, delivery.pickup_notes, billing.pickupInstructions),
+      pickupContact: firstValue(delivery.pickup_contact_name, primary.pickupContact, visible.pickupContact, driver.pickupContact, billing.pickupContact),
+      weight,
+      pieces: firstValue(primary.pieces, visible.pieces, driver.pieces, billing.pieces, delivery.piece_count, delivery.pieces, delivery.pieces_count, delivery.number_of_pieces, delivery.boxes, delivery.package_quantity, delivery.quantity),
       pickupTime: firstValue(primary.pickupTime),
       deliverBy: firstValue(primary.deliverBy),
       company: firstValue(delivery.company, primary.company),
@@ -1116,7 +1131,9 @@
       // Older web orders may contain system text in customer/dispatch note columns.
       other: [...new Set([
         ...primary.other,
-        ...[delivery.notes, delivery.customer_notes]
+        ...visible.other,
+        ...driver.other,
+        ...[delivery.notes, delivery.customer_notes, delivery.driver_notes]
           .filter(hasDetailValue)
           .flatMap(value => displayNoteText(value).split(/\r?\n/))
           .map(line => line.trim())
@@ -1299,7 +1316,7 @@
     elements.editPickupState.value = String(delivery.pickup_state || "").trim().toUpperCase() || "CO";
     elements.editPickupContactName.value = delivery.pickup_contact_name || instruction("Pickup contact", "Pickup Contact") || "";
     elements.editPickupContactPhone.value = delivery.pickup_contact_phone || instruction("Pickup contact phone", "Pickup Contact Phone") || "";
-    elements.editPickupInstructions.value = delivery.pickup_instructions || instruction("Pickup instructions", "Pickup Instructions") || "";
+    elements.editPickupInstructions.value = structuredNotesForDelivery(delivery).pickupInstructions || "";
     elements.editDeliveryAddress.value = delivery.delivery_address || "";
     elements.editDeliveryBusinessName.value = delivery.delivery_business_name || "";
     elements.editDeliverySuiteFloor.value = delivery.delivery_suite_floor || "";
@@ -1308,13 +1325,13 @@
     elements.editDeliveryState.value = String(delivery.delivery_state || "").trim().toUpperCase() || "CO";
     elements.editDeliveryContactName.value = delivery.delivery_contact_name || delivery.delivery_recipient_name || delivery.pod_recipient_name || instruction("Delivery contact", "Delivery Contact") || "";
     elements.editDeliveryContactPhone.value = delivery.delivery_contact_phone || instruction("Delivery contact phone", "Delivery Contact Phone") || "";
-    elements.editDeliveryInstructions.value = delivery.delivery_instructions || instruction("Delivery instructions", "Delivery Instructions") || "";
+    elements.editDeliveryInstructions.value = structuredNotesForDelivery(delivery).deliveryInstructions || "";
     elements.editJobCategory.value = clean(delivery.job_category) || "general";
     elements.editVehicleType.value = delivery.vehicle_type || "";
     elements.editDeliverySpeed.value = "";
     elements.editDeliveryType.value = delivery.delivery_type || "";
     elements.editServiceLevel.value = delivery.service_level || "";
-    elements.editPackageType.value = delivery.package_type || "";
+    elements.editPackageType.value = instruction("Package description", "Shipment description", "What are you shipping") || delivery.package_description || delivery.package_type || "";
     const normalizedWeight = normalizeEditWeight(delivery.package_weight || delivery.weight || instruction("Estimated total weight", "Weight"));
     elements.editPackageWeight.value = normalizedWeight;
     elements.editPieceCount.value = String(Math.max(1, Number.parseInt(delivery.piece_count || delivery.package_quantity || delivery.quantity || instruction("Pieces / boxes", "Pieces / Boxes") || "1", 10) || 1));
@@ -1475,6 +1492,7 @@
     updatedInstructions = replaceInstructionLine(updatedInstructions, "Company", companyName);
     updatedInstructions = replaceInstructionLine(updatedInstructions, "Deliver by time", elements.editPreferredDeliveryTime?.value ? editTimeLabel(elements.editPreferredDeliveryTime.value) : "");
     updatedInstructions = replaceInstructionLine(updatedInstructions, "Preferred pickup time", elements.editPreferredPickupTime?.value ? editTimeLabel(elements.editPreferredPickupTime.value) : "");
+    updatedInstructions = replaceInstructionLine(updatedInstructions, "Package description", String(elements.editPackageType?.value || "").trim());
     updatedInstructions = replaceInstructionLine(updatedInstructions, "Pieces / boxes", String(pieceCount));
     updatedInstructions = replaceInstructionLine(updatedInstructions, "Estimated total weight", packageWeight ? packageWeight.replaceAll("_", " ") : "");
     updatedInstructions = replaceInstructionLine(updatedInstructions, "Pickup contact", pickupContactName);
@@ -1722,8 +1740,6 @@
       optionalDetailsBlock("Pickup Instructions", structuredNotes.pickupInstructions, "detail-wide note-item"),
       optionalDetailsBlock("Delivery Instructions", structuredNotes.deliveryInstructions, "detail-wide note-item"),
       optionalDetailsBlock("Pickup Contact", structuredNotes.pickupContact, "note-item"),
-      optionalDetailsBlock("Estimated Weight", structuredNotes.weight, "note-item"),
-      optionalDetailsBlock("Pieces / Boxes", structuredNotes.pieces, "note-item"),
       structuredNotes.other.length ? detailsBlockMarkup("Additional Notes", structuredNotes.other.map(line => escapeHtml(line)).join("<br>"), "detail-wide note-item") : ""
     ].join("");
 
@@ -1776,6 +1792,18 @@
         <div id="mgPayOptionsPanel" class="mg-pay-resend" data-pay-panel="${escapeHtml(String(delivery.id))}" hidden></div>` : ""}
       </section>
 
+      <section class="details-card ios-order-card">
+        <h4>Shipment details</h4>
+        <div class="details-card-body compact-detail-grid">
+          ${detailsBlock("Customer", delivery.customer_name || delivery.company_name || "Not provided", "detail-wide")}
+          ${detailsBlock("Picking up", structuredNotes.description || "Not specified — confirm with customer", "detail-wide")}
+          ${optionalDetailsBlock("Pieces / Boxes", structuredNotes.pieces)}
+          ${optionalDetailsBlock("Weight", structuredNotes.weight)}
+          ${optionalDetailsBlock("Reference / PO", structuredNotes.reference, "detail-wide")}
+          ${notesMarkup || '<div class="sheet-note">No additional instructions.</div>'}
+        </div>
+      </section>
+
       <section class="details-card ios-route-card">
         <h4>Route</h4>
         <div class="ios-stop ios-stop-pickup">
@@ -1820,10 +1848,7 @@
         <div class="details-card-body compact-detail-grid">
           ${detailsBlock("Category", getCategoryLabel(delivery.job_category))}
           ${detailsBlock("Vehicle", delivery.vehicle_type || "-")}
-          ${optionalDetailsBlock("Pieces", structuredNotes.pieces)}
-          ${optionalDetailsBlock("Weight", structuredNotes.weight)}
           ${optionalDetailsBlock("Driving miles", delivery.quoted_route_miles != null ? Number(delivery.quoted_route_miles).toFixed(1) + " mi" : "")}
-          ${optionalDetailsBlock("Reference", delivery.reference_number)}
           ${scheduledBlocks}
         </div>
         <details class="ios-more-details">
@@ -1848,13 +1873,6 @@
           ${detailsBlock("Acceptance", delivery.driver_acceptance_status || "-")}
           ${completeMode ? optionalDetailsBlock("Completed", formatDateTime(delivery.completed_at || delivery.delivery_photo_uploaded_at)) : ""}
           ${completeMode ? optionalDetailsBlock("POD recipient", delivery.pod_recipient_name) : ""}
-        </div>
-      </section>
-
-      <section class="details-card details-notes-card">
-        <h4>Instructions & job notes</h4>
-        <div class="details-card-body compact-detail-grid">
-          ${notesMarkup || '<div class="sheet-note">No additional instructions.</div>'}
         </div>
       </section>
 
