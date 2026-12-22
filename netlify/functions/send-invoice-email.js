@@ -2,12 +2,13 @@ const { documentRecipients } = require("./_document-recipients");
 const { createHash } = require("node:crypto");
 const { isProductionRequest } = require("./_payment-environment");
 const {
-  getSiteUrl,
   loadQuoteById,
   sendResendEmail,
   supabaseRequest,
   toJsonResponse
 } = require("./_shared");
+
+const { buildInvoice, loadSingleInvoice } = require("./send-document-package");
 
 const INVOICE_SENDER = "MG Express Billing <billing@notify.migenteexpress.com>";
 const DISPATCH_ROLES = new Set(["admin", "staff", "dispatcher"]);
@@ -138,11 +139,14 @@ function resolveInvoiceTotal(quote, invoice) {
     return approvedPrice;
   }
 
-  return 0;
+  const fallback = Number(quote?.price);
+  if (hasValue(quote?.price) && Number.isFinite(fallback)) return fallback;
+  return null;
 }
 
 function money(value) {
-  return Number(value || 0).toLocaleString("en-US", {
+  if (value === null || !Number.isFinite(value) || value < 0) return "Not recorded";
+  return Number(value).toLocaleString("en-US", {
     style: "currency",
     currency: "USD"
   });
@@ -163,17 +167,32 @@ function formatDate(value) {
   }).format(date);
 }
 
-function normalizePaymentStatusLabel(value) {
+function normalizePaymentStatusLabel(value, quote) {
   const token = clean(value);
-  if (token === "paid") {
-    return "PAID";
-  }
+  if (["cancelled","canceled"].includes(clean(quote?.status))) return "CANCELLED";
+  if (token === "paid") return "PAID IN FULL";
+  if (token === "refunded") return "REFUNDED";
+  if (token === "partially_refunded") return "PARTIAL REFUND";
+  if (["biweekly","account","biweekly_account"].includes(token) || (quote?.customer_account_id && token === "account_billing")) return "ACCOUNT BILLING";
+  if (["unpaid","waiting_payment","pending","payment_sent","sent","invoiced","open","overdue"].includes(token)) return "UNPAID";
+  return "REVIEW REQUIRED";
+}
 
-  if (["pending", "payment_sent", "sent"].includes(token)) {
-    return "PENDING";
-  }
-
-  return "UNPAID";
+function escapeHtml(value) {
+  return String(value ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+}
+function safeHttps(value) {
+  try { const url = new URL(value); return url.protocol === "https:" && !url.username && !url.password ? url.href : ""; }
+  catch (_) { return ""; }
+}
+async function loadEmailLogo() {
+  try {
+    const response = await fetch("https://portal.migenteexpress.com/assets/images/mg-express-logo-2026.svg",{signal:AbortSignal.timeout(5000)});
+    if (!response.ok) return "";
+    const match = (await response.text()).match(/href=["']data:image\/jpeg;base64,([^"']+)["']/i);
+    const content = match?.[1]?.replace(/\s+/g,"") || "";
+    return content.length <= 2000000 && /^[A-Za-z0-9+/]+={0,2}$/.test(content) ? content : "";
+  } catch (_) { return ""; }
 }
 
 function resolveInvoiceLinks(quote, invoice) {
@@ -203,71 +222,32 @@ function resolveInvoiceLinks(quote, invoice) {
   };
 }
 
-function buildInvoiceEmail({ quote, invoice, invoiceNumber, serviceDate, invoiceTotal, paymentStatusLabel, actionUrl, siteUrl }) {
-  const customerName = firstPresentValue([quote?.customer_name, invoice?.customer_name, "Customer"]);
+function buildInvoiceEmail({ quote, invoice, invoiceNumber, serviceDate, invoiceTotal, paymentStatusLabel, actionUrl, logoSrc }) {
+  const customerName = firstPresentValue([invoice?.customer_name, quote?.customer_name, "Customer"]);
   const jobNumber = firstPresentValue([quote?.job_number, quote?.id, "Delivery"]);
-  const pickupLocation = firstPresentValue([quote?.pickup_address, "Not provided"]);
-  const deliveryLocation = firstPresentValue([quote?.delivery_address, "Not provided"]);
-  const contactLine = firstPresentValue([siteUrl, "https://portal.migenteexpress.com"]);
-
-  const actionButton = actionUrl
-    ? `<p style="margin:20px 0;"><a href="${actionUrl}" style="display:inline-block;background:#0f6a4f;color:#ffffff;text-decoration:none;font-weight:700;padding:12px 18px;border-radius:8px;">View / Pay Invoice</a></p>`
-    : "";
-
-  const html = `
-    <div style="font-family:Arial,sans-serif;line-height:1.5;color:#17221e;max-width:640px;">
-      <p style="margin:0 0 10px;font-size:14px;font-weight:700;letter-spacing:0.04em;">MG EXPRESS</p>
-      <h2 style="margin:0 0 14px;color:#0e4032;">Invoice Ready</h2>
-      <p style="margin:0 0 12px;">Hello ${customerName},</p>
-      <p style="margin:0 0 14px;">Your MG Express invoice is ready.</p>
-      <table style="width:100%;border-collapse:collapse;margin:0 0 14px;">
-        <tr><td style="padding:6px 0;color:#6a776f;font-weight:700;">Invoice Number</td><td style="padding:6px 0;text-align:right;">${invoiceNumber}</td></tr>
-        <tr><td style="padding:6px 0;color:#6a776f;font-weight:700;">Job Number</td><td style="padding:6px 0;text-align:right;">${jobNumber}</td></tr>
-        <tr><td style="padding:6px 0;color:#6a776f;font-weight:700;">Pickup</td><td style="padding:6px 0;text-align:right;">${pickupLocation}</td></tr>
-        <tr><td style="padding:6px 0;color:#6a776f;font-weight:700;">Delivery</td><td style="padding:6px 0;text-align:right;">${deliveryLocation}</td></tr>
-        <tr><td style="padding:6px 0;color:#6a776f;font-weight:700;">Service Date</td><td style="padding:6px 0;text-align:right;">${serviceDate}</td></tr>
-        <tr><td style="padding:6px 0;color:#6a776f;font-weight:700;">Invoice Total</td><td style="padding:6px 0;text-align:right;">${invoiceTotal}</td></tr>
-        <tr><td style="padding:6px 0;color:#6a776f;font-weight:700;">Payment Status</td><td style="padding:6px 0;text-align:right;">${paymentStatusLabel}</td></tr>
-      </table>
-      ${actionButton}
-      <p style="margin:14px 0 0;">If you need help with this invoice, reply to this email or contact MG Express through the portal.</p>
-      <p style="margin:8px 0 0;color:#44524b;">${contactLine}</p>
-    </div>
-  `;
-
-  const textLines = [
-    "MG EXPRESS",
-    "",
-    `Hello ${customerName},`,
-    "",
-    "Your MG Express invoice is ready.",
-    "",
-    `Invoice Number: ${invoiceNumber}`,
-    `Job Number: ${jobNumber}`,
-    `Pickup: ${pickupLocation}`,
-    `Delivery: ${deliveryLocation}`,
-    `Service Date: ${serviceDate}`,
-    `Invoice Total: ${invoiceTotal}`,
-    `Payment Status: ${paymentStatusLabel}`
+  const address = prefix => [quote?.[prefix+"_address"],quote?.[prefix+"_city"],[quote?.[prefix+"_state"],quote?.[prefix+"_zip"]].filter(Boolean).join(" ")].filter(Boolean).join(", ") || "Not provided";
+  const paid = paymentStatusLabel === "PAID IN FULL";
+  const rows = [
+    ["Invoice Number",invoiceNumber],["Job Number",jobNumber],["Pickup",address("pickup")],
+    ["Delivery",address("delivery")],["Service Date",serviceDate],["Invoice Total",invoiceTotal],
+    ["Payment Status",paymentStatusLabel],...(paid?[["Amount Due","$0.00"]]:[])
   ];
-
-  if (actionUrl) {
-    textLines.push("", `View / Pay Invoice: ${actionUrl}`);
-  }
-
-  textLines.push("", "If you need help with this invoice, reply to this email or contact MG Express through the portal.", contactLine);
-
-  return {
-    subject: `MG Express Invoice — ${invoiceNumber}`,
-    html,
-    text: textLines.join("\n")
-  };
-}
-
-async function loadLatestInvoiceForJob(quoteId) {
-  const encoded = encodeURIComponent(`eq.${quoteId}`);
-  const data = await supabaseRequest(`invoices?select=*&job_id=${encoded}&order=created_at.desc&limit=1`);
-  return Array.isArray(data) ? data[0] || null : null;
+  const title = paid ? "Paid Invoice" : "Invoice Ready";
+  const intro = paid ? "Thank you for your payment. Your invoice PDF is attached for your records." : "Your MG Express invoice PDF is attached for your records.";
+  const url = paymentStatusLabel === "UNPAID" ? safeHttps(actionUrl) : "";
+  const button = url ? '<p style="margin:18px 0;"><a href="'+escapeHtml(url)+'" style="display:inline-block;background:#0f6a4f;color:#ffffff;text-decoration:none;font-weight:700;padding:12px 18px;border-radius:8px;">View / Pay Invoice</a></p>' : "";
+  const logo = logoSrc ? '<img src="'+escapeHtml(logoSrc)+'" alt="MG Express logo" width="88" style="display:block;width:88px;max-width:100%;height:auto;margin:0 0 10px;">' : "";
+  const rowHtml = rows.map(([label,value]) => {
+    const indicator = paid && label === "Payment Status";
+    return '<tr><td style="padding:7px 8px 7px 0;color:#53635c;font-weight:700;vertical-align:top;border-bottom:1px solid #e5ebe8;width:40%;">'+escapeHtml(label)+'</td><td style="padding:7px 0;text-align:right;vertical-align:top;border-bottom:1px solid #e5ebe8;overflow-wrap:anywhere;">'+(indicator?'<span style="display:inline-block;background:#e5f4e9;color:#116534;border-radius:5px;font-weight:700;padding:4px 7px;">'+escapeHtml(value)+'</span>':escapeHtml(value))+'</td></tr>';
+  }).join("");
+  const html = '<div style="font-family:Arial,sans-serif;font-size:14px;line-height:1.5;color:#17221e;max-width:640px;margin:0 auto;padding:12px;box-sizing:border-box;">'+logo+
+    '<p style="margin:0 0 8px;font-size:14px;font-weight:700;letter-spacing:.04em;">MG EXPRESS</p>'+
+    '<h2 style="margin:0 0 12px;color:#0e4032;font-size:24px;">'+title+'</h2><p>Hello '+escapeHtml(customerName)+',</p><p>'+intro+'</p>'+
+    '<table style="width:100%;table-layout:fixed;border-collapse:collapse;margin:0 0 14px;font-size:14px;">'+rowHtml+'</table>'+button+
+    '<p>Thank you for choosing MG Express.</p><p style="color:#53635c;">Questions about your invoice? Reply to this email.</p></div>';
+  const text = ["MG EXPRESS",title,"","Hello "+customerName+",","",intro,"",...rows.map(([label,value])=>label+": "+value),...(url?["","View / Pay Invoice: "+url]:[]),"","Thank you for choosing MG Express.","Questions about your invoice? Reply to this email."].join("\n");
+  return {subject:"MG Express Invoice — "+invoiceNumber,html,text};
 }
 
 async function tryPatchSingleColumn(path, fieldName, value) {
@@ -350,7 +330,7 @@ exports.handler = async function handler(event) {
     }
 
     if(quote.status==="awaiting_reschedule"&&body.preview_email!==true)return toJsonResponse(409,{error:"Send the revised schedule offer instead of an invoice until the customer confirms."});
-    const invoice = await loadLatestInvoiceForJob(quote.id);
+    const invoice = await loadSingleInvoice(quote);
     const {to,cc} = documentRecipients(body, quote.customer_email || invoice?.customer_email, user);
     const customerEmail = to.join(", ");
     const invoiceNumber = resolveInvoiceNumber(quote, invoice);
@@ -365,12 +345,15 @@ exports.handler = async function handler(event) {
       invoice?.created_at
     ]));
     const paymentStatusLabel = normalizePaymentStatusLabel(firstPresentValue([
-      invoice?.payment_status,
       quote.payment_status,
-      "unpaid"
-    ]));
+      invoice?.payment_status
+    ]), quote);
 
     const links = resolveInvoiceLinks(quote, invoice);
+    const logoContent = await loadEmailLogo();
+    const pdf = await buildInvoice(quote, invoice);
+    const filename = "MG-Express-Invoice-"+String(quote.job_number||quote.id).replace(/[^a-zA-Z0-9_-]/g,"-")+".pdf";
+    const pdfContent = pdf.toString("base64");
     const email = buildInvoiceEmail({
       quote,
       invoice,
@@ -379,10 +362,13 @@ exports.handler = async function handler(event) {
       invoiceTotal,
       paymentStatusLabel,
       actionUrl: links.actionUrl,
-      siteUrl: getSiteUrl()
+      logoSrc: logoContent ? (body.preview_email === true ? "data:image/jpeg;base64,"+logoContent : "cid:mg-express-logo") : ""
     });
 
-    if (body.preview_email === true) return toJsonResponse(200,{ok:true,preview:true,subject:email.subject,text:email.text,html:email.html,to,cc});
+    if (body.preview_email === true) {
+      if (pdfContent.length + logoContent.length + email.html.length > 5 * 1024 * 1024) return toJsonResponse(413,{error:"Invoice preview is too large. No email was sent."});
+      return toJsonResponse(200,{ok:true,preview:true,subject:email.subject,text:email.text,html:email.html,to,cc,filename,pdf_base64:pdfContent});
+    }
 
     const requestId=body.send_request_id;
     if(requestId!==undefined&&(typeof requestId!=="string"||!/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(requestId)))return toJsonResponse(400,{error:"Invalid invoice send request ID."});
@@ -394,6 +380,7 @@ exports.handler = async function handler(event) {
       subject: email.subject,
       html: email.html,
       text: email.text,
+      attachments: [{filename,content:pdfContent,content_type:"application/pdf"},...(logoContent?[{filename:"mg-express-logo.jpg",content:logoContent,content_type:"image/jpeg",content_id:"mg-express-logo"}]:[])],
       idempotencyKey
     });
 
@@ -415,6 +402,7 @@ exports.handler = async function handler(event) {
       quote_id: quote.id,
       invoice_id: invoice?.id || null,
       invoice_number: invoiceNumber,
+      attachment_filename: filename,
       sent_at: sentAt,
       customer_email: customerEmail,
       cc
@@ -431,3 +419,5 @@ exports.handler = async function handler(event) {
     });
   }
 };
+
+exports._test = { buildInvoiceEmail, normalizePaymentStatusLabel, safeHttps, resolveInvoiceTotal };
