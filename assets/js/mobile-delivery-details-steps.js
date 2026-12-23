@@ -42,9 +42,10 @@
     bol:'<path d="M6 3h8l4 4v14H6zM14 3v5h4M9 12h6m-6 4h6"/>',
     invoice:'<path d="M5 3h14v18l-3-2-4 2-4-2-3 2zM8 8h8m-8 4h8m-8 4h5"/>',
     "view-photos":'<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8" cy="8" r="1.5"/><path d="m3 17 6-6 4 4 3-3 5 5"/>',
+    "email-customer":'<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/>',
     "email-documents":'<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/>'
   };
-  const shortLabels = {"unassign-problem":"Manage Job",bol:"BOL",invoice:"Invoice","email-documents":"Email PDF","view-photos":"Photos"};
+  const shortLabels = {"unassign-problem":"Manage Job",bol:"BOL",invoice:"Invoice","email-customer":"Email Customer","email-documents":"Email PDF","view-photos":"Photos"};
   const dangerActions = new Set(["cancel","refund","retry-cancellation-email"]);
   function svg(paths) {
     return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+paths+'</svg>';
