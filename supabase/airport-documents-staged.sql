@@ -39,6 +39,7 @@ begin
  select * into a from public.airport_pickups where token_hash=p_hash for update;
  if not found or a.token_expires_at is null or a.token_expires_at<=now() or a.verified_at is not null then raise exception 'Upload link expired or invalid'; end if;
  if not p_kind=any(a.requested_kinds) then raise exception 'Document type not requested'; end if;
+ if exists(select 1 from public.quotes q where q.id=a.quote_id and lower(coalesce(q.status,'')) in ('cancelled','canceled','completed','delivered','closed')) then raise exception 'Job is closed'; end if;
  path:=a.quote_id::text||'/'||p_id::text;
  insert into public.airport_documents(id,quote_id,kind,storage_path,mime,size_bytes) values(p_id,a.quote_id,p_kind,path,p_mime,p_size);
  return query select a.quote_id,path;
@@ -77,6 +78,9 @@ begin
    update public.airport_pickups set verified_at=null,verified_by=null,verification=null,token_hash=null,token_expires_at=null where quote_id=new.id;
    a.verified_at:=null;
   end if;
+ end if;
+ if tg_op='UPDATE' and new.status is distinct from old.status and lower(coalesce(new.status,'')) in ('cancelled','canceled','completed','delivered','closed') then
+  update public.airport_pickups set token_hash=null,token_expires_at=null where quote_id=new.id;
  end if;
  if release_attempt and a.verified_at is null then raise exception 'Airport pickup release must be verified by dispatch before assigning or dispatching a driver'; end if;
  return new;
