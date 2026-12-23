@@ -20,8 +20,8 @@ async function open(job){
  const button=(label,fn)=>{const b=el("button",label);b.type="button";b.onclick=()=>run(fn);return b;};
  async function load(){
   const data=await api("status");if(!d.isConnected)return;
-  body.replaceChildren();status.textContent="Offer and driver selection only — no driver dispatch or payroll change.";
-  body.append(el("p","Pilot: paid, unassigned general or auto-parts deliveries within the contractor's registered pickup city and state. Airport, return and other specialty jobs are excluded. Verify vehicle capability and all delivery requirements before sending."));
+  body.replaceChildren();status.textContent="Offer and driver selection only — a separate proposed contractor payout is recorded; no driver dispatch or payable earnings.";
+  body.append(el("p","Pilot: paid, unassigned general or auto-parts deliveries within the contractor's registered pickup city and state. Airport, return, multi-stop and other specialty jobs are excluded. Verify vehicle capability and all delivery requirements before sending."));
   const q=el("select");q.setAttribute("aria-label","Select master contractor");const empty=el("option","Select master contractor");empty.value="";q.append(empty);
   const eligible=data.partners.filter(c=>String(c.state).toUpperCase()===String(job.pickup_state||"").trim().toUpperCase()&&String(c.market).trim().toLowerCase()===String(job.pickup_city||"").trim().toLowerCase());
   for(const c of eligible){const opt=el("option","MC-"+c.contractor_number+" · "+c.company_name+" · "+c.payout_percent+"%");opt.value=c.id;q.append(opt);}
