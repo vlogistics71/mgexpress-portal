@@ -57,7 +57,7 @@ create function public.mc_offer_list(p_session text) returns jsonb language sql 
  from public.master_contractor_access a join public.master_contractor_offers o on o.contractor_id=a.contractor_id join public.quotes q on q.id=o.quote_id left join public.drivers d on d.id=o.selected_driver_id
  where a.session_hash=p_session and public.mc_portal_snapshot(p_session) is not null and o.status in ('offered','accepted','driver_selected') and o.expires_at>now() and o.quote_fingerprint=md5(to_jsonb(q)::text) and public.mc_offer_eligible(q)
  and exists(select 1 from public.master_contractors c where c.id=o.contractor_id and c.state=upper(trim(q.pickup_state)) and lower(trim(c.market))=lower(trim(q.pickup_city)) and c.payout_percent=o.rate);
-$;
+$$;
 create function public.mc_offer_drivers(p_session text) returns jsonb language sql stable security invoker set search_path='' as $$
  select coalesce(jsonb_agg(jsonb_build_object('id',d.id,'name',d.full_name,'vehicle',d.vehicle_type) order by d.full_name),'[]'::jsonb)
  from public.master_contractor_access a join public.master_contractor_roster r on r.contractor_id=a.contractor_id join public.drivers d on d.id=r.driver_id
@@ -108,19 +108,19 @@ alter table public.master_contractor_payouts enable row level security;
 revoke all on public.master_contractor_payouts from public,anon,authenticated;
 grant select,insert on public.master_contractor_payouts to service_role;
 
-create function mg_internal.mc_record_planned_payout() returns trigger language plpgsql security invoker set search_path='' as $
+create function mg_internal.mc_record_planned_payout() returns trigger language plpgsql security invoker set search_path='' as $$
 begin
  if new.status='driver_selected' and old.status='accepted' then
   insert into public.master_contractor_payouts(offer_id,quote_id,contractor_id,amount,rate)
   values(new.id,new.quote_id,new.contractor_id,new.proposed_pay,new.rate) on conflict(offer_id) do nothing;
  end if;
  return new;
-end; $;
+end; $$;
 revoke all on function mg_internal.mc_record_planned_payout() from public,anon,authenticated;
 grant execute on function mg_internal.mc_record_planned_payout() to service_role;
 create trigger mc_record_planned_payout after update of status on public.master_contractor_offers for each row execute function mg_internal.mc_record_planned_payout();
 
-create function public.mc_planned_payout_rows(p_contractor uuid default null) returns jsonb language sql stable security invoker set search_path='' as $
+create function public.mc_planned_payout_rows(p_contractor uuid default null) returns jsonb language sql stable security invoker set search_path='' as $$
  select coalesce(jsonb_agg(jsonb_build_object('id',p.id,'job_number',q.job_number,'contractor_number',c.contractor_number,'company',c.company_name,'amount',p.amount,'rate',p.rate,'created_at',p.created_at,'status',
  case when o.status='driver_selected' and o.expires_at>now() and o.quote_fingerprint=md5(to_jsonb(q)::text) and public.mc_offer_eligible(q)
  and a.enabled and a.email=lower(trim(c.email)) and c.status='active' and c.w9_verified and c.insurance_verified and c.agreement_verified and c.insurance_expires>=(now() at time zone 'America/Denver')::date
@@ -129,12 +129,12 @@ create function public.mc_planned_payout_rows(p_contractor uuid default null) re
  then 'planned' else 'void' end) order by p.created_at desc),'[]'::jsonb)
  from public.master_contractor_payouts p join public.master_contractor_offers o on o.id=p.offer_id join public.quotes q on q.id=p.quote_id join public.master_contractors c on c.id=p.contractor_id left join public.master_contractor_access a on a.contractor_id=c.id
  where p_contractor is null or p.contractor_id=p_contractor;
-$;
+$$;
 
-create function public.mc_my_planned_payouts(p_session text) returns jsonb language sql stable security invoker set search_path='' as $
+create function public.mc_my_planned_payouts(p_session text) returns jsonb language sql stable security invoker set search_path='' as $$
  select public.mc_planned_payout_rows(a.contractor_id)
  from public.master_contractor_access a where a.session_hash=p_session and public.mc_portal_snapshot(p_session) is not null;
-$;
+$$;
 revoke all on function public.mc_planned_payout_rows(uuid),public.mc_my_planned_payouts(text) from public,anon,authenticated;
 grant execute on function public.mc_planned_payout_rows(uuid),public.mc_my_planned_payouts(text) to service_role;
 commit;
