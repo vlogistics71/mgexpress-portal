@@ -1798,6 +1798,7 @@
         <div class="ios-price">${visibleTotal != null ? formatMoney(visibleTotal) : "Pricing pending"}</div>
         <div class="ios-payment-line">${paymentBadgeMarkup(delivery.payment_status)} <span>${paymentCopy}${!hasApprovedPrice ? " · Quote not yet approved" : ""}</span></div>
         ${needsReview && reviewCopy ? `<div class="ios-review-alert">${escapeHtml(reviewCopy)}</div>` : ""}
+        ${String(delivery.special_instructions||"").includes("AIRPORT PICKUP — DISPATCH VERIFICATION REQUIRED") ? `<div class="ios-review-alert">Airport pickup · confirm release and document status before assigning a driver. <button type="button" class="action-btn secondary" data-details-action="airport-documents" data-delivery-id="${escapeHtml(String(delivery.id))}">Airport Documents</button></div>` : ""}
         ${!readOnlyMode && clean(delivery.status)==="awaiting_reschedule" ? `<div class="ios-review-alert">Revised schedule awaiting confirmation · Withdraw the offer before editing or sending a regular payment link.</div>
         <div class="mg-held-offer-actions"><button type="button" class="action-btn secondary" data-details-action="edit-held-offer" data-delivery-id="${escapeHtml(String(delivery.id))}">Edit Job</button><button type="button" class="action-btn secondary" data-details-action="manage-held-offer" data-delivery-id="${escapeHtml(String(delivery.id))}">Manage Offer</button></div>` : ""}
         ${!readOnlyMode && quotePaymentAction(delivery) ? `<div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:12px;">
@@ -3290,6 +3291,10 @@
       const deliveryId = String(actionButton.getAttribute("data-delivery-id") || state.selectedDelivery?.id || "");
       const delivery = String(state.selectedDelivery?.id || "") === deliveryId ? state.selectedDelivery : state.deliveries.find(item => String(item.id || "") === deliveryId);
       const action = String(actionButton.getAttribute("data-details-action") || "");
+      if (action === "airport-documents") {
+        if(delivery&&window.MGAirportDocuments)window.MGAirportDocuments.open(delivery);
+        return;
+      }
       if (action === "email-customer") {
         if(delivery&&!actionButton.disabled)emailCustomer(delivery,actionButton).catch(error=>showToast(error.message||"Unable to send customer email.","error"));
         return;

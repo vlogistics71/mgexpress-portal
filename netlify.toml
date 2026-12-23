@@ -2,6 +2,11 @@
   functions = "netlify/functions"
   publish = "."
 
+# Run the isolated airport API regression checks in deploy previews before any live release.
+# Tests stub authentication and external storage; no customer emails or DB writes.
+[context.deploy-preview]
+  command = "node --test tests/airport-documents.test.js"
+
 [functions."daily-visitor-summary"]
   schedule = "0 12 * * *"
 
