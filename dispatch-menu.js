@@ -581,13 +581,24 @@
     more.setAttribute("aria-expanded","false");
     menu.id = "mgDispatchSideMenu";
     more.setAttribute("aria-controls",menu.id);
-    if (currentPage === "settings.html") more.setAttribute("aria-current","page");
+    if (["settings.html","master-contractors.html","finances.html"].includes(currentPage)) more.setAttribute("aria-current","page");
     more.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg><span>More</span>';
-    const revenue = document.createElement("section");
+    const revenue = document.createElement("a");
+    revenue.href = routeUrl("/finances.html");
     revenue.id = "mgMobileRevenue";
     revenue.setAttribute("aria-label","Today's revenue");
     revenue.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v5c0 4 16 4 16 0V5M4 10v5c0 4 16 4 16 0v-5M4 15v4c0 4 16 4 16 0v-4"/></svg><span class="mg-revenue-label">Today’s Revenue</span><strong aria-live="polite">—</strong>';
-    menu.querySelector(".dispatch-menu-links").prepend(revenue);
+    const mobileLinks = document.createElement("div");
+    mobileLinks.id = "mgMobileMoreLinks";
+    for (const path of ["/master-contractors.html", "/settings.html"]) {
+      const original = [...menu.querySelectorAll("a.dispatch-menu-link")].find(link => fileName(link.href) === fileName(path));
+      if (original) {
+        const link = original.cloneNode(true);
+        link.classList.add("mg-mobile-more-link");
+        mobileLinks.appendChild(link);
+      }
+    }
+    menu.querySelector(".dispatch-menu-links").prepend(revenue, mobileLinks);
     let revenueLoading = false;
     async function refreshMobileRevenue() {
       if (revenueLoading || !window.matchMedia("(max-width:720px)").matches) return;
@@ -766,6 +777,35 @@ html body #mgDispatchSideMenu.dispatch-side-menu .dispatch-menu-signout{min-heig
 }
 `;
   document.head.appendChild(graphiteMenuStyle);
+  // The phone More sheet is intentionally independent of the full desktop menu.
+  const mobileMoreStyle = document.createElement("style");
+  mobileMoreStyle.id = "mg-mobile-more-graphite";
+  mobileMoreStyle.textContent = `
+    #mgMobileMoreLinks{display:none!important}
+    @media screen and (max-width:720px){
+      html body.mg-mobile-nav-enabled #mgDispatchSideMenu.dispatch-side-menu{background:#15191f!important;background-image:none!important;border:1px solid #354657!important;box-shadow:0 12px 34px #0009!important;color:#f5faff!important;color-scheme:dark}
+      html body.mg-mobile-nav-enabled #mgDispatchSideMenu.dispatch-side-menu .dispatch-menu-header{background:#15191f!important;background-image:none!important;border:0!important;box-shadow:none!important;min-height:56px!important;padding:12px 56px 9px 14px!important}
+      html body.mg-mobile-nav-enabled #mgDispatchSideMenu.dispatch-side-menu .dispatch-menu-brand{font:750 21px/1.2 system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif!important;background:none!important;color:#f5faff!important;-webkit-text-fill-color:#f5faff!important;text-shadow:none!important;text-transform:none!important;letter-spacing:-.02em!important;text-align:left!important}
+      html body.mg-mobile-nav-enabled #mgDispatchSideMenu.dispatch-side-menu .dispatch-menu-close{width:36px!important;height:36px!important;min-height:36px!important;border:1px solid #435364!important;border-radius:9px!important;background:#20262e!important;background-image:none!important;color:#cbd5e1!important;-webkit-text-fill-color:#cbd5e1!important;box-shadow:none!important;text-shadow:none!important}
+      html body.mg-mobile-nav-enabled #mgDispatchSideMenu.dispatch-side-menu .dispatch-menu-links{padding:5px 12px 0!important;background:none!important;overflow:auto!important}
+      html body.mg-mobile-nav-enabled #mgDispatchSideMenu.dispatch-side-menu .dispatch-menu-links > .dispatch-menu-group{display:none!important}
+      html body.mg-mobile-nav-enabled #mgDispatchSideMenu.dispatch-side-menu #mgMobileMoreLinks{display:grid!important;grid-template-columns:1fr;gap:8px}
+      html body.mg-mobile-nav-enabled #mgDispatchSideMenu.dispatch-side-menu #mgMobileRevenue{display:grid!important;grid-template-columns:26px minmax(0,1fr) auto 8px;align-items:center;gap:9px;min-height:62px;padding:11px 12px!important;margin:0 0 9px;border:1px solid #365267!important;border-radius:11px!important;background:#1c252e!important;background-image:none!important;box-shadow:none!important;text-decoration:none!important;color:#f5faff!important;-webkit-text-fill-color:#f5faff!important;text-shadow:none!important}
+      html body.mg-mobile-nav-enabled #mgDispatchSideMenu.dispatch-side-menu #mgMobileRevenue svg{width:24px;height:24px;stroke:#38bdf8!important}
+      html body.mg-mobile-nav-enabled #mgDispatchSideMenu.dispatch-side-menu #mgMobileRevenue .mg-revenue-label{font:650 11px/1.25 system-ui,sans-serif!important;color:#c2cfdb!important;-webkit-text-fill-color:#c2cfdb!important;letter-spacing:.03em}
+      html body.mg-mobile-nav-enabled #mgDispatchSideMenu.dispatch-side-menu #mgMobileRevenue strong{font:750 clamp(16px,5vw,23px)/1.2 system-ui,sans-serif!important;color:#4ade80!important;-webkit-text-fill-color:#4ade80!important;text-shadow:none!important}
+      html body.mg-mobile-nav-enabled #mgDispatchSideMenu.dispatch-side-menu #mgMobileMoreLinks a.dispatch-menu-link{display:flex!important;align-items:center!important;min-height:49px!important;padding:10px 12px!important;gap:10px!important;border:1px solid #35424e!important;border-radius:10px!important;background:#20262e!important;background-image:none!important;color:#f5faff!important;-webkit-text-fill-color:#f5faff!important;font:650 15px/1.2 system-ui,sans-serif!important;text-transform:none!important;text-shadow:none!important;box-shadow:none!important;filter:none!important;transform:none!important}
+      html body.mg-mobile-nav-enabled #mgDispatchSideMenu.dispatch-side-menu #mgMobileMoreLinks a.dispatch-menu-link .dispatch-menu-icon{color:#38bdf8!important;width:23px!important;height:23px!important;flex:0 0 23px!important}
+      html body.mg-mobile-nav-enabled #mgDispatchSideMenu.dispatch-side-menu #mgMobileMoreLinks a[href="/settings.html"] .dispatch-menu-icon{color:#a8b5c4!important}
+      html body.mg-mobile-nav-enabled #mgDispatchSideMenu.dispatch-side-menu #mgMobileMoreLinks a.dispatch-menu-link.active{border-color:#38bdf8!important}
+      html body.mg-mobile-nav-enabled #mgDispatchSideMenu.dispatch-side-menu :is(#mgMobileRevenue,#mgMobileMoreLinks a.dispatch-menu-link)::after{content:''!important;display:block!important;width:6px;height:6px;flex:none;margin-left:auto;border-right:1.5px solid #8797a8;border-top:1.5px solid #8797a8;transform:rotate(45deg)}
+      html body.mg-mobile-nav-enabled #mgDispatchSideMenu.dispatch-side-menu .dispatch-menu-footer{display:flex!important;justify-content:center!important;margin:9px 12px 0!important;padding:5px 0 10px!important;border-top:1px solid #303b46!important;background:none!important}
+      html body.mg-mobile-nav-enabled #mgDispatchSideMenu.dispatch-side-menu .dispatch-menu-signout{width:auto!important;min-height:44px!important;min-width:100px!important;padding:7px 16px!important;border:0!important;background:none!important;background-image:none!important;box-shadow:none!important;color:#f87171!important;-webkit-text-fill-color:#f87171!important;font:650 14px/1.2 system-ui,sans-serif!important;text-shadow:none!important}
+      html body.mg-mobile-nav-enabled #mgDispatchSideMenu.dispatch-side-menu :is(a,button):focus-visible{outline:2px solid #38bdf8!important;outline-offset:2px!important}
+      html body.mg-mobile-nav-enabled .dispatch-menu-overlay{background:#05080cab!important}
+    }
+  `;
+  document.head.appendChild(mobileMoreStyle);
 
   // One desktop Home shortcut per dispatch workspace, independent of the menu.
   const homePages = new Set([...compactWorkspacePages, "deliveries", "inbound-calls", "job"]);
