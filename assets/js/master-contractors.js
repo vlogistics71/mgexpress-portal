@@ -76,6 +76,18 @@ function open(c=null){
   if(eligible(c))access.append(button("Email sign-in link",()=>run(async()=>{if(!confirm("Email a private, 30-minute sign-in link to "+c.email+"? This ends any previous session."))return;const result=await portal("admin_invite");await reloadAccess();status.textContent="Sign-in link email accepted for "+result.sent_to+".";}),"mc-primary"));
   access.append(button("Revoke portal access",()=>run(async()=>{if(!confirm("Revoke this contractor’s portal access and sign-in links?"))return;await portal("admin_revoke");await reloadAccess();})),requests);
   root.append(access);
+  const payout=el("section");
+  payout.append(el("h3","Contractor payouts"),el("p","Separate from direct-driver payroll. These are planned amounts, not earned or payable."));
+  const payoutRows=el("div");
+  payout.append(button("View payout planning",()=>run(async()=>{
+   const result=await portal("admin_payout_planning");
+   const money=n=>new Intl.NumberFormat("en-US",{style:"currency",currency:"USD"}).format(n);
+   const rows=result.rows||[],planned=rows.filter(r=>r.status==="planned").reduce((n,r)=>n+Math.round(Number(r.amount)*100),0)/100;
+   payoutRows.replaceChildren(el("p","Proposed: "+money(planned)+" · Payable: "+money(result.payable)));
+   if(!rows.length)payoutRows.append(el("p","No planned contractor payouts yet."));
+   for(const row of rows)payoutRows.append(el("p",String(row.job_number||"Job")+" · "+money(row.amount)+" · "+(row.status==="planned"?"Proposed, not earned":"Void")));
+  })),payoutRows);
+  root.append(payout);
  }
  }
  if(!dialog.open)dialog.showModal();

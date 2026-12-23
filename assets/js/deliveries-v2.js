@@ -1798,6 +1798,7 @@
         <div class="ios-price">${visibleTotal != null ? formatMoney(visibleTotal) : "Pricing pending"}</div>
         <div class="ios-payment-line">${paymentBadgeMarkup(delivery.payment_status)} <span>${paymentCopy}${!hasApprovedPrice ? " · Quote not yet approved" : ""}</span></div>
         ${needsReview && reviewCopy ? `<div class="ios-review-alert">${escapeHtml(reviewCopy)}</div>` : ""}
+        ${!readOnlyMode && !isCancelled(delivery) && !isComplete(delivery) ? `<button type="button" class="action-btn secondary" data-details-action="contractor-offers" data-delivery-id="${escapeHtml(String(delivery.id))}">Master Contractor Offers</button>` : ""}
         ${String(delivery.special_instructions||"").includes("AIRPORT PICKUP — DISPATCH VERIFICATION REQUIRED") ? `<div class="ios-review-alert"><strong>Airport pickup — manual release review required</strong><br>Before approving payment or assigning a driver, confirm the exact facility, shipment availability, carrier authorization and any applicable customs release and cargo charges. Contact the customer for missing paperwork. Do not dispatch until verified. Secure document upload is not yet enabled.</div>` : ""}
         ${!readOnlyMode && clean(delivery.status)==="awaiting_reschedule" ? `<div class="ios-review-alert">Revised schedule awaiting confirmation · Withdraw the offer before editing or sending a regular payment link.</div>
         <div class="mg-held-offer-actions"><button type="button" class="action-btn secondary" data-details-action="edit-held-offer" data-delivery-id="${escapeHtml(String(delivery.id))}">Edit Job</button><button type="button" class="action-btn secondary" data-details-action="manage-held-offer" data-delivery-id="${escapeHtml(String(delivery.id))}">Manage Offer</button></div>` : ""}
@@ -3291,6 +3292,10 @@
       const deliveryId = String(actionButton.getAttribute("data-delivery-id") || state.selectedDelivery?.id || "");
       const delivery = String(state.selectedDelivery?.id || "") === deliveryId ? state.selectedDelivery : state.deliveries.find(item => String(item.id || "") === deliveryId);
       const action = String(actionButton.getAttribute("data-details-action") || "");
+      if (action === "contractor-offers") {
+        if(delivery&&window.MGContractorOffers)window.MGContractorOffers.open(delivery);
+        return;
+      }
       if (action === "email-customer") {
         if(delivery&&!actionButton.disabled)emailCustomer(delivery,actionButton).catch(error=>showToast(error.message||"Unable to send customer email.","error"));
         return;

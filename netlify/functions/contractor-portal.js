@@ -31,6 +31,39 @@ exports.handler=async event=>{
   if(!b||typeof b!=="object"||Array.isArray(b))throw fail("Invalid request.");
   if(typeof b.action==="string"&&b.action.startsWith("admin_")){
    const user=await admin(event);
+   if(b.action==="admin_payout_planning"){
+    if(process.env.CONTRACTOR_JOB_OFFERS_ENABLED!=="true")throw fail("Contractor payout planning is not enabled.",503);
+    if(!UUID.test(String(b.contractor_id||"")))throw fail("Invalid contractor ID.");
+    const rows=await rpc("mc_planned_payout_rows",{p_contractor:b.contractor_id});
+    return reply(200,{ok:true,rows:rows||[],payable:0});
+   }
+   if(b.action.startsWith("admin_offer_")){
+    if(process.env.CONTRACTOR_JOB_OFFERS_ENABLED!=="true")throw fail("Contractor job offers are not enabled.",503);
+    if(!UUID.test(String(b.quote_id||"")))throw fail("Invalid job ID.");
+    const quoteId=b.quote_id;
+    if(b.action==="admin_offer_status"){
+     const [rows,partners]=await Promise.all([
+      supabaseRequest("master_contractor_offers?select=id,contractor_id,status,selected_driver_id,proposed_pay,expires_at,created_at&quote_id=eq."+quoteId+"&order=created_at.desc&limit=30"),
+      supabaseRequest("master_contractors?select=id,contractor_number,company_name,market,state,payout_percent,status,insurance_expires&status=eq.active&order=contractor_number.asc&limit=1000")
+     ]);
+     const driverIds=[...new Set((rows||[]).map(x=>x.selected_driver_id).filter(x=>UUID.test(String(x))))];
+     const drivers=driverIds.length?await supabaseRequest("drivers?select=id,full_name&id=in.("+driverIds.join(",")+")"):[];
+     return reply(200,{ok:true,offers:rows||[],partners:partners||[],drivers:drivers||[]});
+    }
+    if(b.action==="admin_offer_create"){
+     if(!UUID.test(String(b.contractor_id||"")))throw fail("Invalid contractor ID.");
+     const id=await rpc("mc_create_offer",{p_quote:quoteId,p_contractor:b.contractor_id,p_actor:user.id});
+     if(!UUID.test(String(id||"")))throw fail("Offer could not be confirmed.",503);
+     return reply(200,{ok:true,offer_id:id});
+    }
+    if(b.action==="admin_offer_withdraw"){
+     if(!UUID.test(String(b.offer_id||"")))throw fail("Invalid offer ID.");
+     const rows=await patch("master_contractor_offers?id=eq."+b.offer_id+"&quote_id=eq."+quoteId+"&status=in.(offered,accepted,driver_selected)",{status:"withdrawn",updated_at:new Date().toISOString()});
+     if(!rows?.length)throw fail("Offer is no longer open.",409);
+     return reply(200,{ok:true});
+    }
+    throw fail("Unknown action.");
+   }
    if(!UUID.test(String(b.contractor_id||"")))throw fail("Invalid contractor ID.");
    const id=b.contractor_id;
    if(b.action==="admin_status"){
@@ -75,6 +108,26 @@ exports.handler=async event=>{
    if(!data?.contractor)throw fail("Session expired or contractor access is inactive.",401);
    return reply(200,{ok:true,...data});
   }
+  if(b.action==="payout_planning"){
+   if(process.env.CONTRACTOR_JOB_OFFERS_ENABLED!=="true")throw fail("Contractor payout planning is not enabled.",503);
+   const rows=await rpc("mc_my_planned_payouts",{p_session:hash(session)});
+   if(rows===null)throw fail("Session expired or contractor access is inactive.",401);
+   return reply(200,{ok:true,rows:rows||[],payable:0});
+  }
+  if(b.action==="job_offers"||b.action==="respond_offer"){
+   if(process.env.CONTRACTOR_JOB_OFFERS_ENABLED!=="true")throw fail("Contractor job offers are not enabled.",503);
+   const sessionHash=hash(session);
+   if(!await rpc("mc_portal_snapshot",{p_session:sessionHash}))throw fail("Session expired or contractor access is inactive.",401);
+   if(b.action==="job_offers"){
+    const [offers,drivers]=await Promise.all([rpc("mc_offer_list",{p_session:sessionHash}),rpc("mc_offer_drivers",{p_session:sessionHash})]);
+    return reply(200,{ok:true,offers:offers||[],drivers:drivers||[]});
+   }
+   if(!UUID.test(String(b.offer_id||""))||!["accept","decline","select_driver"].includes(b.response))throw fail("Invalid offer response.");
+   if(b.response==="select_driver"&&!UUID.test(String(b.driver_id||"")))throw fail("Select an approved driver.");
+   const ok=await rpc("mc_respond_offer",{p_session:sessionHash,p_offer:b.offer_id,p_action:b.response,p_driver:b.response==="select_driver"?b.driver_id:null});
+   if(ok!==true)throw fail("Offer is no longer available or this driver is not eligible.",409);
+   return reply(200,{ok:true});
+  }
   if(b.action==="request_driver"){
    const d=driverInput(b),ok=await rpc("mc_request_driver",{p_session:hash(session),p_name:d.name,p_email:d.email,p_vehicle:d.vehicle});
    if(ok!==true)throw fail("Session expired or contractor access is inactive.",401);
@@ -83,7 +136,7 @@ exports.handler=async event=>{
   throw fail("Unknown action.");
  }catch(e){
   const status=e.data?.code==="23505"?409:e.statusCode>=400&&e.statusCode<500?e.statusCode:503;
-  const message=status===409?"An identical request is already pending.":status===503?"Contractor portal unavailable. Contact MG Express.":e.data?"Request could not be completed. Check eligibility or contact dispatch.":e.message;
+  const message=status===409?"This request conflicts with an existing or changed record. Refresh and try again.":status===503?"Contractor portal unavailable. Contact MG Express.":e.data?"Request could not be completed. Check eligibility or contact dispatch.":e.message;
   return reply(status,{error:message},status===401?cookieFor("",0):undefined);
  }
 };
