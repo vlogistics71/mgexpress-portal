@@ -5960,12 +5960,12 @@ html body.mg-main-dashboard #dispatchPickupMap .mg-map-popup .mg-map-popup-job a
       });
     })();
   </script>
-  <script src="/dispatch-menu.js?v=20261204-mobile-revenue-more-v1"></script>
+  <script src="/dispatch-menu.js?v=20261222-simple-more-v1"></script>
   <script>
     // Recover a failed navigation script request without duplicating an initialized menu.
     if (matchMedia("(max-width:720px)").matches && !document.getElementById("mgMobileNav") && !document.querySelector(".dispatch-side-menu")) {
       const retry = document.createElement("script");
-      retry.src = "/dispatch-menu.js?v=20261204-mobile-revenue-more-v1-retry";
+      retry.src = "/dispatch-menu.js?v=20261222-simple-more-v1";
       document.body.appendChild(retry);
     }
   </script>
