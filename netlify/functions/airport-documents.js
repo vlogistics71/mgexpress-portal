@@ -37,6 +37,8 @@ async function tokenRow(token){
  if(typeof token!=="string"||!TOKEN.test(token))throw fail("Invalid or expired upload link.",403);
  const a=first(await supabaseRequest("airport_pickups?select=quote_id,requested_kinds,token_expires_at,verified_at&token_hash=eq."+hash(token)));
  if(!a||a.verified_at||!a.token_expires_at||Date.parse(a.token_expires_at)<=Date.now())throw fail("Invalid or expired upload link. Contact MG Express for a new link.",403);
+ const quote=await loadQuoteById(a.quote_id,"id,status");
+ if(!quote||["cancelled","canceled","completed","delivered","closed"].includes(String(quote.status||"").toLowerCase()))throw fail("Upload link is no longer active.",403);
  return a;
 }
 const DRIVER_ORIGIN="https://drivers.migenteexpress.com";
@@ -88,7 +90,8 @@ async function handle(event){
    try{
     const res=await storage(reserved.storage_path,"POST",bytes,mime);
     if(!res.ok)throw fail("Unable to save file.",503);
-    await patch("airport_documents?id=eq."+id+"&state=eq.pending",{state:"ready"});
+    const confirmed=await patch("airport_documents?id=eq."+id+"&state=eq.pending",{state:"ready"});
+    if(!Array.isArray(confirmed)||confirmed.length!==1)throw fail("Upload could not be confirmed.",503);
    }catch(e){
     // Keep an uncertain reservation pending, never falsely confirm or allow verification.
     throw fail("Upload could not be confirmed. Contact dispatch; do not repeatedly submit.",503);
