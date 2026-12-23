@@ -30,8 +30,15 @@ async function loadOffers(){
   }
  }catch(e){if(e.status===401)login();root.append(el("p",e.message));}
 }
+async function loadPayouts(){
+ const root=$("payout-list");root.replaceChildren();$("planned-total").textContent="—";$("payable-total").textContent="—";
+ if(preview){root.append(el("p","Design preview only. No actual payout records."));return;}
+ const money=n=>new Intl.NumberFormat("en-US",{style:"currency",currency:"USD"}).format(n);
+ try{const data=await api("payout_planning");const rows=data.rows||[];$("planned-total").textContent=money(rows.filter(x=>x.status==="planned").reduce((n,x)=>n+Math.round(Number(x.amount)*100),0)/100);$("payable-total").textContent=money(data.payable);list("payout-list",rows,"No contractor payout planning records yet.",r=>[String(r.job_number||"Job")+" · "+money(r.amount),r.status==="planned"?"Proposed — awaiting final assignment":"Void — offer no longer eligible"]);}catch(e){if(e.status===401)login();root.append(el("p",e.message));}
+}
+$("refresh-payouts").onclick=loadPayouts;
 $("refresh-offers").onclick=loadOffers;
-document.querySelectorAll("[data-tab]").forEach(b=>b.onclick=()=>{document.querySelectorAll("[data-tab]").forEach(x=>x.setAttribute("aria-pressed",String(x===b)));document.querySelectorAll("[data-panel]").forEach(x=>x.hidden=x.dataset.panel!==b.dataset.tab);if(b.dataset.tab==="jobs")loadOffers();});
+document.querySelectorAll("[data-tab]").forEach(b=>b.onclick=()=>{document.querySelectorAll("[data-tab]").forEach(x=>x.setAttribute("aria-pressed",String(x===b)));document.querySelectorAll("[data-panel]").forEach(x=>x.hidden=x.dataset.panel!==b.dataset.tab);if(b.dataset.tab==="jobs")loadOffers();if(b.dataset.tab==="pay")loadPayouts();});
 $("redeem").onclick=async()=>{const b=$("redeem");b.disabled=true;try{await api("redeem",{token});token="";await refresh();}catch(e){say(e.message);}finally{b.disabled=false;}};
 $("sign-out").onclick=async()=>{try{await api("logout");token="";login();say("Signed out.");}catch(e){say("Sign-out could not be confirmed. "+e.message);}};
 $("refresh").onclick=refresh;
