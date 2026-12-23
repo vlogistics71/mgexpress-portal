@@ -31,6 +31,12 @@ exports.handler=async event=>{
   if(!b||typeof b!=="object"||Array.isArray(b))throw fail("Invalid request.");
   if(typeof b.action==="string"&&b.action.startsWith("admin_")){
    const user=await admin(event);
+   if(b.action==="admin_payout_planning"){
+    if(process.env.CONTRACTOR_JOB_OFFERS_ENABLED!=="true")throw fail("Contractor payout planning is not enabled.",503);
+    if(!UUID.test(String(b.contractor_id||"")))throw fail("Invalid contractor ID.");
+    const rows=await rpc("mc_planned_payout_rows",{p_contractor:b.contractor_id});
+    return reply(200,{ok:true,rows:rows||[],payable:0});
+   }
    if(b.action.startsWith("admin_offer_")){
     if(process.env.CONTRACTOR_JOB_OFFERS_ENABLED!=="true")throw fail("Contractor job offers are not enabled.",503);
     if(!UUID.test(String(b.quote_id||"")))throw fail("Invalid job ID.");
@@ -101,6 +107,12 @@ exports.handler=async event=>{
    const data=await rpc("mc_portal_snapshot",{p_session:hash(session)});
    if(!data?.contractor)throw fail("Session expired or contractor access is inactive.",401);
    return reply(200,{ok:true,...data});
+  }
+  if(b.action==="payout_planning"){
+   if(process.env.CONTRACTOR_JOB_OFFERS_ENABLED!=="true")throw fail("Contractor payout planning is not enabled.",503);
+   const rows=await rpc("mc_my_planned_payouts",{p_session:hash(session)});
+   if(rows===null)throw fail("Session expired or contractor access is inactive.",401);
+   return reply(200,{ok:true,rows:rows||[],payable:0});
   }
   if(b.action==="job_offers"||b.action==="respond_offer"){
    if(process.env.CONTRACTOR_JOB_OFFERS_ENABLED!=="true")throw fail("Contractor job offers are not enabled.",503);
