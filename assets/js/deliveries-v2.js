@@ -1156,6 +1156,21 @@
   }
 
 
+  // Google Maps universal links open the installed app when supported, otherwise the browser.
+  function mapsAddressLink(label, destination) {
+    const text=String(label||"").trim();
+    const address=String(destination||"").trim();
+    if(!address)return escapeHtml(text);
+    const href="https://www.google.com/maps/search/?api=1&query="+encodeURIComponent(address);
+    return '<a class="mg-map-address-link" href="'+href+'" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer" title="Open address in Google Maps">'+escapeHtml(text)+'</a>';
+  }
+  function routeAddressLink(delivery,type) {
+    const get=field=>String(delivery?.[type+"_"+field]||"").trim();
+    const street=get("address"),city=get("city"),state=get("state"),zip=get("zip");
+    const query=street&&(city||zip)?[street,city,[state,zip].filter(Boolean).join(" ")].filter(Boolean).join(", "):"";
+    return mapsAddressLink(displayFullAddress(delivery,type),query);
+  }
+
   function displayFullAddress(delivery, type) {
     const line = String(delivery?.[type + "_address"] || "").trim();
     const suite = String(delivery?.[type + "_suite_floor"] || "").trim();
@@ -1798,7 +1813,7 @@
           <div class="ios-stop-info">
             <span class="ios-stop-label">PICKUP</span>
             ${delivery.pickup_business_name ? `<div class="ios-stop-business">${escapeHtml(delivery.pickup_business_name)}</div>` : ""}
-            <div class="ios-stop-address">${escapeHtml(displayFullAddress(delivery, "pickup"))}</div>
+            <div class="ios-stop-address">${routeAddressLink(delivery, "pickup")}</div>
             ${routePickupTime ? `<div class="ios-stop-time">Pickup · ${escapeHtml(routePickupTime)}</div>` : ""}
             ${[delivery.pickup_contact_name,delivery.pickup_contact_phone].filter(Boolean).length ? `<div class="ios-stop-time">Contact · ${escapeHtml([delivery.pickup_contact_name,delivery.pickup_contact_phone].filter(Boolean).join(" · "))}</div>` : ""}
           </div>
@@ -1809,12 +1824,12 @@
           <div class="ios-stop-info">
             <span class="ios-stop-label">DROP-OFF</span>
             ${delivery.delivery_business_name ? `<div class="ios-stop-business">${escapeHtml(delivery.delivery_business_name)}</div>` : ""}
-            <div class="ios-stop-address">${escapeHtml(displayFullAddress(delivery, "delivery"))}</div>
+            <div class="ios-stop-address">${routeAddressLink(delivery, "delivery")}</div>
             ${routeDeliveryTime ? `<div class="ios-stop-time">Deliver by · ${escapeHtml(routeDeliveryTime)}</div>` : ""}
             ${[delivery.delivery_contact_name,delivery.delivery_contact_phone].filter(Boolean).length ? `<div class="ios-stop-time">Contact · ${escapeHtml([delivery.delivery_contact_name,delivery.delivery_contact_phone].filter(Boolean).join(" · "))}</div>` : ""}
           </div>
         </div>
-        ${showReturnService ? `<div class="ios-return-route"><strong>Return service requested</strong><div>${escapeHtml(delivery.return_address || "Return address not provided")}</div></div>` : ""}
+        ${showReturnService ? `<div class="ios-return-route"><strong>Return service requested</strong><div>${mapsAddressLink(delivery.return_address || "Return address not provided",delivery.return_address)}</div></div>` : ""}
         <div class="mg-route-stops" data-mg-route-stops="${escapeHtml(String(delivery.id))}" data-readonly="${readOnlyMode ? "1" : "0"}" hidden></div>
       </section>
 

@@ -21,6 +21,13 @@
     if (hide) node.style.setProperty("display", "none", "important"); else node.style.removeProperty("display");
   };
   const line = stop => [stop.address, stop.suite_floor, stop.city, [stop.state && stop.state !== "CO" ? stop.state : "", stop.zip].filter(Boolean).join(" ")].filter(Boolean).join(", ");
+  function dropAddressLink(stop) {
+    const street=String(stop.address||"").trim(),city=String(stop.city||"").trim(),zip=String(stop.zip||"").trim();
+    if(!street||(!city&&!zip))return esc(line(stop));
+    const query=[street,city,[String(stop.state||"").trim(),zip].filter(Boolean).join(" ")].filter(Boolean).join(", ");
+    const href="https://www.google.com/maps/search/?api=1&query="+encodeURIComponent(query);
+    return '<a class="mg-map-address-link" href="'+href+'" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer" title="Open address in Google Maps">'+esc(line(stop))+'</a>';
+  }
   const MAX_DROPS = 25;
   const byTime = value => { const m = /^(\d{2}):(\d{2})/.exec(String(value || "")); if (!m) return ""; const h = Number(m[1]); return (h % 12 || 12) + ":" + m[2] + " " + (h >= 12 ? "PM" : "AM"); };
 
@@ -68,7 +75,7 @@
             <span class="mg-rs-num">${stop.sequence}</span>
             <div class="mg-rs-info">
               ${stop.business_name ? `<div class="mg-rs-biz">${esc(stop.business_name)}</div>` : ""}
-              <div class="mg-rs-addr">${esc(line(stop))}</div>
+              <div class="mg-rs-addr">${dropAddressLink(stop)}</div>
               <div class="mg-rs-meta">${[stop.contact_name ? "Recipient: " + esc(stop.contact_name) : "", stop.deliver_by ? "By " + esc(byTime(stop.deliver_by)) : "", stop.dispatch_resolved_at ? "Resolved by dispatch" : "", stop.leg_miles != null ? esc(mi(stop.leg_miles)) + " leg" : "", stop.status === "completed" && stop.recipient_name ? "Signed: " + esc(stop.recipient_name) : "", stop.completed_at ? esc(timeOf(stop.completed_at)) : stop.arrived_at ? "Arrived " + esc(timeOf(stop.arrived_at)) : ""].filter(Boolean).join(" · ")}</div>
               ${stop.instructions ? `<div class="mg-rs-meta">${esc(stop.instructions)}</div>` : ""}
             </div>
