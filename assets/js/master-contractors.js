@@ -1,0 +1,67 @@
+(() => {
+"use strict";
+const $=id=>document.getElementById(id);
+const el=(tag,text,cls)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n;};
+const button=(text,fn,cls)=>{const b=el("button",text,cls);b.type="button";b.onclick=fn;return b;};
+let auth,data={contractors:[],roster:[],drivers:[],can_edit:false},busy=false;
+const mc=c=>"MC-"+String(c.contractor_number);
+const linked=c=>data.roster.filter(r=>r.contractor_id===c.id&&r.active);
+const eligible=c=>c.status==="active"&&c.insurance_verified&&c.insurance_expires&&c.insurance_expires>=new Date().toISOString().slice(0,10);
+const driverBy=id=>data.drivers.find(d=>d.id===id);
+const approved=c=>linked(c).filter(r=>r.approved&&driverBy(r.driver_id)?.active);
+async function api(action,extra={}){
+ const r=await fetch("/.netlify/functions/master-contractors",{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+auth.session.access_token},body:JSON.stringify({action,...extra}),cache:"no-store"});
+ const j=await r.json();if(!r.ok||!j.ok)throw Error(j.error||"Request failed.");return j;
+}
+function render(){
+ const active=data.contractors.filter(eligible);
+ $("mc-active").textContent=active.length;$("mc-pending").textContent=data.contractors.filter(c=>c.status==="pending").length;
+ $("mc-drivers").textContent=active.reduce((n,c)=>n+approved(c).length,0);$("mc-markets").textContent=new Set(active.map(c=>c.market.toLowerCase()+","+c.state)).size;
+ const q=$("mc-search").value.toLowerCase().trim(),filter=$("mc-filter").value;
+ const rows=data.contractors.filter(c=>(!filter||c.status===filter)&&[mc(c),c.company_name,c.owner_name,c.market,c.state].some(x=>String(x||"").toLowerCase().includes(q)));
+ const list=$("mc-list");list.replaceChildren();
+ if(!rows.length)list.append(el("p",data.contractors.length?"No matching contractors.":"No contractors yet. Add your first fleet partner."));
+ for(const c of rows){
+  const card=el("article",undefined,"mc-card"),top=el("div",undefined,"mc-card-top"),state=el("span",c.status==="active"&&!eligible(c)?"Insurance review":c.status,"mc-state");state.dataset.state=eligible(c)?"active":c.status==="inactive"?"inactive":"pending";top.append(el("strong",mc(c)),state);card.append(top,el("h2",c.company_name),el("p",c.market+", "+c.state));
+  const dl=el("dl");for(const [k,v] of [["Fleet drivers",linked(c).length],["Approved drivers",approved(c).length],["Negotiated payout",Number(c.payout_percent).toFixed(2).replace(/\.00$/,"")+"%"],["Insurance",c.insurance_verified?(c.insurance_expires||"Date required"):"Not verified"]])dl.append(el("dt",k),el("dd",String(v)));
+  card.append(dl,button(data.can_edit?"Manage contractor":"View contractor",()=>open(c)));list.append(card);
+ }
+}
+async function load(){data=await api("list");$("mc-workspace").hidden=false;$("mc-add").hidden=!data.can_edit;$("mc-status").textContent=data.can_edit?"":"Read-only access";render();}
+function open(c=null){
+ const editable=data.can_edit,dialog=$("mc-dialog"),root=$("mc-dialog-content");root.replaceChildren();$("mc-dialog-status").textContent="";$("mc-dialog-title").textContent=c?mc(c)+" · "+c.company_name:"New master contractor";
+ const f=el("form"),grid=el("div",undefined,"mc-form-grid");f.append(grid);const fields={};
+ function field(key,label,type="text",opts={}){
+  const wrap=el("label",label,opts.full?"mc-full":undefined),input=el(type==="select"?"select":type==="textarea"?"textarea":"input");input.name=key;
+  if(type==="select")for(const [value,title] of opts.options){const option=el("option",title);option.value=value;input.append(option);}else if(type!=="textarea")input.type=type;
+  if(type==="checkbox"){wrap.className="mc-check mc-full";wrap.replaceChildren(input,el("span",label));input.checked=c?.[key]===true;}
+  else{input.value=c?.[key]??opts.default??"";wrap.append(input);}
+  input.disabled=!editable;if(opts.required)input.required=true;if(opts.max)input.maxLength=opts.max;if(opts.min!==undefined)input.min=opts.min;if(opts.maxNumber)input.max=opts.maxNumber;if(opts.step)input.step=opts.step;fields[key]=input;grid.append(wrap);return input;
+ }
+ field("company_name","Company name","text",{required:true,max:160});field("owner_name","Owner / contact","text",{required:true,max:160});field("email","Business email","email",{required:true,max:200});field("phone","Business phone","tel",{max:40});field("market","Market / city","text",{required:true,max:100,default:"Denver"});field("state","State (2-letter code)","text",{required:true,max:2,default:"CO"});field("service_area","Service area / capabilities","textarea",{full:true,max:500});field("payout_percent","Negotiated payout (%)","number",{required:true,min:"0.01",maxNumber:"100",step:"0.01"});field("status","Status","select",{default:"pending",options:c?[["pending","Pending"],["active","Active"],["inactive","Inactive"]]:[["pending","Pending"]]});
+ grid.append(el("h3","Onboarding verification","mc-full"));field("w9_verified","W-9 reviewed","checkbox");field("insurance_verified","Insurance coverage reviewed","checkbox");field("insurance_expires","Insurance expires","date");field("agreement_verified","Signed contractor agreement reviewed","checkbox");field("notes","Internal notes (no sensitive IDs or bank details)","textarea",{full:true,max:2000});
+ grid.append(el("p","Activation requires verified W-9, signed agreement and current insurance. No login or dispatch permissions are created in this phase.","mc-note mc-full"));
+ if(editable){const save=el("button",c?"Save changes":"Create contractor","mc-primary mc-full");save.type="submit";grid.append(save);f.onsubmit=async e=>{e.preventDefault();if(busy)return;busy=true;save.disabled=true;try{const record=Object.fromEntries(Object.entries(fields).map(([k,v])=>[k,v.type==="checkbox"?v.checked:v.value]));const r=await api(c?"update":"create",{id:c?.id,version:c?.updated_at,record});await load();open(r.contractor);}catch(e){$("mc-dialog-status").textContent=e.message;}finally{busy=false;save.disabled=false;}};}
+ root.append(f);
+ if(c){const roster=el("section");roster.append(el("h3","Driver roster"),el("p","Link existing active driver records. Roster approval does not change their existing direct-driver access, job assignments or payments."));
+ for(const r of linked(c)){const d=driverBy(r.driver_id),row=el("div",undefined,"mc-roster-row");row.append(el("span",(d?.full_name||"Driver unavailable")+" · "+(r.approved?"Approved":"Pending")+(d?.active?"":" · Inactive driver")));
+ if(editable){const change=async(active,approved)=>{if(busy)return;busy=true;try{await api("roster_update",{id:c.id,roster_id:r.id,active,approved});await load();open(data.contractors.find(x=>x.id===c.id));}catch(e){$("mc-dialog-status").textContent=e.message;}finally{busy=false;}};
+ row.append(button(r.approved?"Revoke approval":"Approve",()=>change(true,!r.approved)),button("Unlink",()=>{if(confirm("Remove this roster link? Existing driver account remains unchanged."))change(false,false);}));}
+ roster.append(row);}
+ if(editable&&c.status!=="inactive"){const select=el("select");select.setAttribute("aria-label","Select driver to link");const empty=el("option","Select existing driver");empty.value="";select.append(empty);const occupied=new Set(data.roster.filter(r=>r.active).map(r=>r.driver_id));for(const d of data.drivers.filter(d=>d.active&&!occupied.has(d.id))){const o=el("option",d.full_name||"Unnamed driver");o.value=d.id;select.append(o);}
+ roster.append(select,button("+ Link driver",async()=>{if(!select.value||busy)return;busy=true;try{await api("roster_add",{id:c.id,driver_id:select.value});await load();open(data.contractors.find(x=>x.id===c.id));}catch(e){$("mc-dialog-status").textContent=e.message;}finally{busy=false;}}));}
+ root.append(roster);}
+ if(!dialog.open)dialog.showModal();
+}
+$("mc-add").onclick=()=>open();$("mc-close").onclick=()=>$("mc-dialog").close();$("mc-search").oninput=render;$("mc-filter").onchange=render;
+async function init(){
+ // Preview is isolated, displays no real business records and cannot write.
+ if(location.hostname.startsWith("deploy-preview-")){
+  $("mc-status").textContent="Isolated design preview — no live contractor data or changes.";
+  data={contractors:[{id:"demo",contractor_number:101,company_name:"Example Denver Fleet",owner_name:"Example Owner",email:"example@example.com",market:"Denver",state:"CO",payout_percent:56,status:"pending",w9_verified:false,insurance_verified:false,agreement_verified:false}],roster:[],drivers:[],can_edit:false};
+  $("mc-workspace").hidden=false;render();return;
+ }
+ try{auth=await window.MG_AUTH.requireDispatch();if(!auth)return;await load();}catch(e){$("mc-status").textContent=e.message||"Unable to load contractor management.";}
+}
+init();
+})();

@@ -6,7 +6,7 @@
   const KNOWN_ROUTES = new Set([
     "/dashboard.html", "/deliveries.html", "/pending-approval.html", "/ready-to-dispatch.html",
     "/assigned.html", "/closed-today.html", "/customer.html", "/leads.html", "/driver.html",
-    "/driver-onboarding.html", "/finances.html", "/payroll.html", "/invoices.html", "/Reports.html", "/history.html",
+    "/master-contractors.html", "/driver-onboarding.html", "/finances.html", "/payroll.html", "/invoices.html", "/Reports.html", "/history.html",
     "/team.html", "/settings.html", "/inbound-calls.html", "/process-serves.html", "/index.html"
   ]);
 
@@ -26,6 +26,7 @@
     { label: "People", pages: [
       { href: routeUrl("/driver.html"), label: "Drivers", icon: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3"/><path d="M5 7l4 3M19 7l-4 3M8 19l2-4M16 19l-2-4"/></svg>' },
       { href: routeUrl("/driver-onboarding.html"), label: "Driver Onboarding", icon: '<svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="17" rx="2"/><circle cx="10" cy="10" r="2"/><path d="M7 16c.7-2 5.3-2 6 0M16 9h2M16 13h2M16 17h2"/></svg>' },
+      { href: routeUrl("/master-contractors.html"), label: "Master Contractors", icon: '<svg viewBox="0 0 24 24"><circle cx="9" cy="7" r="3"/><circle cx="18" cy="9" r="2.5"/><path d="M3 20v-2a6 6 0 0 1 12 0v2M16 14a5 5 0 0 1 5 5v1"/></svg>' },
       { href: routeUrl("/team.html"), label: "Team Management", icon: '<svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3"/><circle cx="17" cy="9" r="2.5"/><path d="M3 20v-1a6 6 0 0 1 12 0v1zM15 15a5 5 0 0 1 6 5M18 3v4M16 5h4"/></svg>' },
       { href: routeUrl("/customer.html"), label: "Customers", icon: '<svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3"/><circle cx="17" cy="9" r="2.5"/><path d="M3 20v-1a6 6 0 0 1 12 0v1zM15 15a5 5 0 0 1 6 5"/></svg>' }
     ]},
