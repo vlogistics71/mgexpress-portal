@@ -39,7 +39,36 @@ async function tokenRow(token){
  if(!a||a.verified_at||!a.token_expires_at||Date.parse(a.token_expires_at)<=Date.now())throw fail("Invalid or expired upload link. Contact MG Express for a new link.",403);
  return a;
 }
-exports.handler=async event=>{
+const DRIVER_ORIGIN="https://drivers.migenteexpress.com";
+async function driverAccess(event,quoteId){
+ const auth=String(event.headers?.authorization||event.headers?.Authorization||"");
+ if(!/^Bearer [^ ]+$/.test(auth)||!UUID.test(String(quoteId||"")))throw fail("Driver authentication required.",401);
+ const url=String(process.env.SUPABASE_URL||"").replace(/\/$/,""),key=process.env.SUPABASE_SERVICE_ROLE_KEY;
+ if(!url||!key)throw fail("Driver access unavailable.",503);
+ const response=await fetch(url+"/auth/v1/user",{headers:{apikey:key,Authorization:auth}});
+ if(!response.ok)throw fail("Invalid driver session.",401);
+ const user=await response.json();
+ if(!UUID.test(String(user.id||"")))throw fail("Invalid driver session.",401);
+ const profile=first(await supabaseRequest("profiles?select=role,team_disabled_at&id=eq."+user.id));
+ const drivers=await supabaseRequest("drivers?select=id,active&auth_user_id=eq."+user.id+"&active=eq.true");
+ const q=await loadQuoteById(quoteId,"id,assigned_driver_id,status");
+ if(profile?.role!=="driver"||profile?.team_disabled_at||!q||!drivers?.some(d=>d.id===q.assigned_driver_id)||["cancelled","canceled","completed","delivered","closed"].includes(String(q.status||"").toLowerCase()))throw fail("Driver is not assigned to this active delivery.",403);
+ const state=await statusFor(quoteId);
+ if(!state.verified_at)throw fail("Airport release has not been verified.",409);
+ return state.documents.filter(d=>d.state==="ready"&&d.driver_visible===true&&d.kind!=="charges");
+}
+async function downloadDocument(id,docId){
+ if(!UUID.test(String(docId||"")))throw fail("Invalid document ID.");
+ const doc=first(await supabaseRequest("airport_documents?select=kind,storage_path,mime,state&id=eq."+docId+"&quote_id=eq."+id));
+ if(!doc||doc.state!=="ready")throw fail("Document not found.",404);
+ const res=await storage(doc.storage_path,"GET");
+ if(!res.ok)throw fail("Unable to retrieve document.",503);
+ const bytes=Buffer.from(await res.arrayBuffer());
+ if(bytes.length>MAX)throw fail("File too large.",413);
+ const ext={"application/pdf":"pdf","image/png":"png","image/jpeg":"jpg"}[doc.mime];
+ return {statusCode:200,headers:{"Content-Type":"application/octet-stream","Content-Disposition":"attachment; filename=\"MG-Express-"+doc.kind+"."+ext+"\"","Cache-Control":"no-store","X-Content-Type-Options":"nosniff"},isBase64Encoded:true,body:bytes.toString("base64")};
+}
+async function handle(event){
  try{
   if(event.httpMethod!=="POST")return j(405,{error:"Method not allowed."});
   if(process.env.AIRPORT_DOCUMENTS_ENABLED!=="true"||!isProductionRequest(event))return j(503,{error:"Airport document service is not enabled."});
@@ -66,6 +95,12 @@ exports.handler=async event=>{
    }
    return j(200,{ok:true,kind:b.kind});
   }
+  if(b.action==="driver_status"||b.action==="driver_download"){
+   const docs=await driverAccess(event,b.quote_id);
+   if(b.action==="driver_status")return j(200,{ok:true,documents:docs.map(({id,kind,mime})=>({id,kind,mime}))});
+   if(!docs.some(d=>d.id===b.document_id))throw fail("Document not shared with this driver.",403);
+   return await downloadDocument(b.quote_id,b.document_id);
+  }
   const {user}=await requireDispatchAccess(event);
   const profile=first(await supabaseRequest("profiles?select=team_disabled_at&id=eq."+encodeURIComponent(user.id)));
   if(!profile||profile.team_disabled_at)throw fail("Dispatch access required.",403);
@@ -74,17 +109,7 @@ exports.handler=async event=>{
   if(!q)throw fail("Job not found.",404);
   const state=await statusFor(id);
   if(b.action==="status")return j(200,{ok:true,...state});
-  if(b.action==="download"){
-   if(!UUID.test(String(b.document_id||"")))throw fail("Invalid document ID.");
-   const doc=first(await supabaseRequest("airport_documents?select=kind,storage_path,mime,state&id=eq."+b.document_id+"&quote_id=eq."+id));
-   if(!doc||doc.state!=="ready")throw fail("Document not found.",404);
-   const res=await storage(doc.storage_path,"GET");
-   if(!res.ok)throw fail("Unable to retrieve document.",503);
-   const bytes=Buffer.from(await res.arrayBuffer());
-   if(bytes.length>MAX)throw fail("File too large.",413);
-   const ext={"application/pdf":"pdf","image/png":"png","image/jpeg":"jpg"}[doc.mime];
-   return {statusCode:200,headers:{"Content-Type":"application/octet-stream","Content-Disposition":"attachment; filename=\"MG-Express-"+doc.kind+"."+ext+"\"","Cache-Control":"no-store","X-Content-Type-Options":"nosniff"},isBase64Encoded:true,body:bytes.toString("base64")};
-  }
+  if(b.action==="download")return await downloadDocument(id,b.document_id);
   if(["cancelled","canceled","completed","delivered","closed"].includes(String(q.status||"").toLowerCase()))throw fail("This job is closed.",409);
   if(b.action==="request"){
    if(state.verified_at||q.assigned_driver_id)throw fail("Airport pickup already verified or assigned.",409);
@@ -104,10 +129,18 @@ exports.handler=async event=>{
    if(q.assigned_driver_id)throw fail("Cannot change verification after assignment.",409);
    const note=typeof b.note==="string"?b.note.trim():"";
    if(note.length<10||note.length>2000||!b.checklist||typeof b.checklist!=="object")throw fail("Complete the checks and record verification details.");
-   await rpc("airport_verify_pickup",{p_quote:id,p_actor:user.id,p_checklist:b.checklist,p_note:note});
+   if(!Array.isArray(b.share_ids)||b.share_ids.length>5||new Set(b.share_ids).size!==b.share_ids.length||b.share_ids.some(x=>typeof x!=="string"||!UUID.test(x)))throw fail("Invalid driver document selection.");
+   await rpc("airport_verify_pickup",{p_quote:id,p_actor:user.id,p_checklist:b.checklist,p_note:note,p_share:b.share_ids});
    return j(200,{ok:true,verified:true});
   }
   return j(400,{error:"Unknown action."});
  }catch(e){return j(e.statusCode>=400&&e.statusCode<500?e.statusCode:503,{error:e.statusCode>=400&&e.statusCode<500?e.message:"Airport document operation could not be completed. Contact dispatch."});}
+}
+exports.handler=async event=>{
+ const origin=String(event.headers?.origin||event.headers?.Origin||"");
+ const cors=origin===DRIVER_ORIGIN?{"Access-Control-Allow-Origin":DRIVER_ORIGIN,"Access-Control-Allow-Methods":"POST, OPTIONS","Access-Control-Allow-Headers":"Content-Type, Authorization","Vary":"Origin"}:{};
+ if(event.httpMethod==="OPTIONS")return {statusCode:origin===DRIVER_ORIGIN?204:403,headers:cors,body:""};
+ const result=await handle(event);
+ return {...result,headers:{...(result.headers||{}),...cors}};
 };
 exports._test={parseFile,hash};
