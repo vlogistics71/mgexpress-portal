@@ -40,7 +40,7 @@ function open(c=null){
  }
  field("company_name","Company name","text",{required:true,max:160});field("owner_name","Owner / contact","text",{required:true,max:160});field("email","Business email","email",{required:true,max:200});field("phone","Business phone","tel",{max:40});field("market","Market / city","text",{required:true,max:100,default:"Denver"});field("state","State (2-letter code)","text",{required:true,max:2,default:"CO"});field("service_area","Service area / capabilities","textarea",{full:true,max:500});field("payout_percent","Negotiated payout (%)","number",{required:true,min:"0.01",maxNumber:"100",step:"0.01"});field("status","Status","select",{default:"pending",options:c?[["pending","Pending"],["active","Active"],["inactive","Inactive"]]:[["pending","Pending"]]});
  grid.append(el("h3","Onboarding verification","mc-full"));field("w9_verified","W-9 reviewed","checkbox");field("insurance_verified","Insurance coverage reviewed","checkbox");field("insurance_expires","Insurance expires","date");field("agreement_verified","Signed contractor agreement reviewed","checkbox");field("notes","Internal notes (no sensitive IDs or bank details)","textarea",{full:true,max:2000});
- grid.append(el("p","Activation requires verified W-9, signed agreement and current insurance. No login or dispatch permissions are created in this phase.","mc-note mc-full"));
+ grid.append(el("p","Activation requires verified W-9, signed agreement and current insurance. Portal invitations are managed separately. Contractor dispatch and payouts are not enabled.","mc-note mc-full"));
  if(editable){const save=el("button",c?"Save changes":"Create contractor","mc-primary mc-full");save.type="submit";grid.append(save);f.onsubmit=async e=>{e.preventDefault();if(busy)return;busy=true;save.disabled=true;try{const record=Object.fromEntries(Object.entries(fields).map(([k,v])=>[k,v.type==="checkbox"?v.checked:v.value]));const r=await api(c?"update":"create",{id:c?.id,version:c?.updated_at,record});await load();open(r.contractor);}catch(e){$("mc-dialog-status").textContent=e.message;}finally{busy=false;save.disabled=false;}};}
  root.append(f);
  if(c){const roster=el("section");roster.append(el("h3","Driver roster"),el("p","Link existing active driver records. Roster approval does not change their existing direct-driver access, job assignments or payments."));
@@ -50,7 +50,34 @@ function open(c=null){
  roster.append(row);}
  if(editable&&c.status!=="inactive"){const select=el("select");select.setAttribute("aria-label","Select driver to link");const empty=el("option","Select existing driver");empty.value="";select.append(empty);const occupied=new Set(data.roster.filter(r=>r.active).map(r=>r.driver_id));for(const d of data.drivers.filter(d=>d.active&&!occupied.has(d.id))){const o=el("option",d.full_name||"Unnamed driver");o.value=d.id;select.append(o);}
  roster.append(select,button("+ Link driver",async()=>{if(!select.value||busy)return;busy=true;try{await api("roster_add",{id:c.id,driver_id:select.value});await load();open(data.contractors.find(x=>x.id===c.id));}catch(e){$("mc-dialog-status").textContent=e.message;}finally{busy=false;}}));}
- root.append(roster);}
+ root.append(roster);
+ if(editable){
+  const access=el("section");access.append(el("h3","Contractor portal"),el("p","Invite only after confirming the registered business email and onboarding. Issuing a new link ends the previous session."));
+  const status=el("p","Check portal access to manage sign-in links and new driver requests.");status.setAttribute("role","status");
+  const requests=el("div");
+  async function portal(action,extra={}){
+   const response=await fetch("/.netlify/functions/contractor-portal",{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+auth.session.access_token},body:JSON.stringify({action,contractor_id:c.id,...extra}),cache:"no-store"});
+   const result=await response.json();if(!response.ok||!result.ok)throw Error(result.error||"Portal request failed.");return result;
+  }
+  async function reloadAccess(){
+   const result=await portal("admin_status");if(!access.isConnected)return;
+   status.textContent=result.access?.enabled?"Access enabled. Links and sessions expire automatically.":"Portal access not enabled.";
+   requests.replaceChildren();requests.append(el("h3","Driver requests"));
+   if(!result.requests?.length)requests.append(el("p","No requests."));
+   for(const item of result.requests||[]){
+    const row=el("div",undefined,"mc-roster-row");
+    row.append(el("span",item.full_name+" · "+item.email+" · "+item.vehicle_type+" · "+item.status));
+    if(item.status==="pending")row.append(button("Mark reviewed",()=>run(async()=>{if(!confirm("Mark this request reviewed? This does not create or approve a driver account."))return;await portal("admin_review",{request_id:item.id});await reloadAccess();})));
+    requests.append(row);
+   }
+  }
+  async function run(fn){if(busy)return;busy=true;try{await fn();}catch(e){status.textContent=e.message;}finally{busy=false;}}
+  access.append(status,button("Check portal access",()=>run(reloadAccess)));
+  if(eligible(c))access.append(button("Email sign-in link",()=>run(async()=>{if(!confirm("Email a private, 30-minute sign-in link to "+c.email+"? This ends any previous session."))return;const result=await portal("admin_invite");await reloadAccess();status.textContent="Sign-in link email accepted for "+result.sent_to+".";}),"mc-primary"));
+  access.append(button("Revoke portal access",()=>run(async()=>{if(!confirm("Revoke this contractor’s portal access and sign-in links?"))return;await portal("admin_revoke");await reloadAccess();})),requests);
+  root.append(access);
+ }
+ }
  if(!dialog.open)dialog.showModal();
 }
 $("mc-add").onclick=()=>open();$("mc-close").onclick=()=>$("mc-dialog").close();$("mc-search").oninput=render;$("mc-filter").onchange=render;

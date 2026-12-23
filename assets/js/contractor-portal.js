@@ -1,0 +1,18 @@
+(() => {
+"use strict";
+const $=id=>document.getElementById(id),el=(tag,text)=>{const n=document.createElement(tag);n.textContent=text;return n;};
+let token=location.hash.slice(1);history.replaceState(null,"",location.pathname);
+const preview=location.hostname.startsWith("deploy-preview-");
+async function api(action,extra={}){const r=await fetch("/.netlify/functions/contractor-portal",{method:"POST",headers:{"Content-Type":"application/json"},credentials:"same-origin",cache:"no-store",body:JSON.stringify({action,...extra})});const j=await r.json();if(!r.ok||!j.ok)throw Object.assign(Error(j.error||"Request failed."),{status:r.status});return j;}
+function say(s){$("message").textContent=s;}
+function login(){ $("workspace").hidden=true;$("sign-out").hidden=true;$("login").hidden=false;$("redeem").hidden=!/^[a-f0-9]{64}$/.test(token);}
+function list(id,items,empty,describe){const root=$(id);root.replaceChildren();if(!items.length){root.append(el("p",empty));return;}for(const item of items){const row=el("div","");row.className="item";const [name,detail]=describe(item);row.append(el("strong",name),el("small",detail));root.append(row);}}
+function render(data){const c=data.contractor;$("number").textContent="MC-"+c.number;$("company").textContent=c.company;$("market").textContent=c.market+", "+c.state;$("email").textContent=c.email;$("rate").textContent=Number(c.payout_percent).toFixed(2).replace(/\.00$/,"")+"%";$("drivers-count").textContent=data.drivers.filter(d=>d.approved&&d.active).length;$("pending-count").textContent=data.requests.filter(r=>r.status==="pending").length;list("driver-list",data.drivers,"No linked drivers yet.",d=>[d.name||"Driver",String(d.vehicle||"Vehicle not specified")+" · "+(!d.active?"Inactive":d.approved?"Approved":"Pending approval")]);list("requests",data.requests,"No requests submitted.",r=>[r.name,r.vehicle+" · "+r.status]);$("login").hidden=true;$("workspace").hidden=false;$("sign-out").hidden=preview;}
+async function refresh(){try{render(await api("snapshot"));say("");}catch(e){login();say(e.status===401?"Request a private sign-in link from dispatch.":e.message);}}
+document.querySelectorAll("[data-tab]").forEach(b=>b.onclick=()=>{document.querySelectorAll("[data-tab]").forEach(x=>x.setAttribute("aria-pressed",String(x===b)));document.querySelectorAll("[data-panel]").forEach(x=>x.hidden=x.dataset.panel!==b.dataset.tab);});
+$("redeem").onclick=async()=>{const b=$("redeem");b.disabled=true;try{await api("redeem",{token});token="";await refresh();}catch(e){say(e.message);}finally{b.disabled=false;}};
+$("sign-out").onclick=async()=>{try{await api("logout");token="";login();say("Signed out.");}catch(e){say("Sign-out could not be confirmed. "+e.message);}};
+$("refresh").onclick=refresh;
+$("request-form").onsubmit=async e=>{e.preventDefault();if(preview)return;const f=e.target,b=f.querySelector("button");b.disabled=true;try{const data=Object.fromEntries(new FormData(f));await api("request_driver",{name:data.name,email:data.email,vehicle:data.vehicle});f.reset();await refresh();say("Driver request submitted for MG Express review.");}catch(e){if(e.status===401)login();say(e.message);}finally{b.disabled=false;}};
+if(preview){render({contractor:{number:101,company:"Example Denver Fleet",market:"Denver",state:"CO",email:"fleet@example.com",payout_percent:56},drivers:[{name:"Example Driver",vehicle:"Cargo van",approved:true,active:true}],requests:[]});$("request-form").querySelectorAll("input,button").forEach(x=>x.disabled=true);$("refresh").hidden=true;say("Design preview — fictional data; no live access or writes.");}else if(/^[a-f0-9]{64}$/.test(token)){login();say("Private sign-in link received. Select Sign in to continue.");}else refresh();
+})();
