@@ -68,28 +68,29 @@ begin
  select * into a from public.airport_pickups where quote_id=new.id;
  guarded:=found or position('AIRPORT PICKUP — DISPATCH VERIFICATION REQUIRED' in coalesce(new.special_instructions,''))>0;
  if not guarded then return new; end if;
- if tg_op='INSERT' then release_attempt:=new.assigned_driver_id is not null or lower(coalesce(new.status,'')) in ('ready','ready_to_dispatch','assigned','in_progress','en_route','picked_up','delivered','completed','closed');
+ if tg_op='INSERT' then release_attempt:=new.assigned_driver_id is not null or lower(coalesce(new.status,'')) in ('assigned','in_progress','en_route','picked_up','delivered','completed','closed');
  else
   release_attempt:=(new.assigned_driver_id is not null and new.assigned_driver_id is distinct from old.assigned_driver_id)
-     or (new.status is distinct from old.status and lower(coalesce(new.status,'')) in ('ready','ready_to_dispatch','assigned','in_progress','en_route','picked_up','delivered','completed','closed'));
+     or (new.status is distinct from old.status and lower(coalesce(new.status,'')) in ('assigned','in_progress','en_route','picked_up','delivered','completed','closed'));
   if row(new.pickup_address,new.pickup_city,new.pickup_state,new.pickup_zip) is distinct from row(old.pickup_address,old.pickup_city,old.pickup_state,old.pickup_zip) then
    if new.assigned_driver_id is not null then raise exception 'Unassign driver before changing a verified airport facility'; end if;
    update public.airport_pickups set verified_at=null,verified_by=null,verification=null,token_hash=null,token_expires_at=null where quote_id=new.id;
    a.verified_at:=null;
   end if;
  end if;
- if release_attempt and a.verified_at is null then raise exception 'Airport pickup release must be verified by dispatch before assignment or ready status'; end if;
+ if release_attempt and a.verified_at is null then raise exception 'Airport pickup release must be verified by dispatch before assigning or dispatching a driver'; end if;
  return new;
 end; $$;
 revoke all on function mg_internal.guard_airport_dispatch() from public,anon,authenticated;
 create trigger mg_guard_airport_dispatch before insert or update on public.quotes for each row execute function mg_internal.guard_airport_dispatch();
 
 -- Checklist verification and token revocation are atomic with document reservation.
-create function public.airport_verify_pickup(p_quote uuid,p_actor uuid,p_checklist jsonb,p_note text)
+create function public.airport_verify_pickup(p_quote uuid,p_actor uuid,p_checklist jsonb,p_note text,p_share uuid[])
 returns void language plpgsql security invoker set search_path='' as $$
 declare a public.airport_pickups%rowtype; k text;
 begin
- perform 1 from public.quotes where id=p_quote for update;
+ perform 1 from public.quotes where id=p_quote and assigned_driver_id is null and lower(coalesce(status,'')) not in ('cancelled','canceled','completed','delivered','closed') for update;
+ if not found then raise exception 'Job is closed or assigned'; end if;
  select * into a from public.airport_pickups where quote_id=p_quote for update;
  if not found then raise exception 'Airport pickup not registered'; end if;
  if exists(select 1 from public.airport_documents where quote_id=p_quote and state<>'ready') then raise exception 'An upload is incomplete'; end if;
@@ -102,8 +103,10 @@ begin
   end loop;
  end if;
  if length(trim(coalesce(p_note,'')))<10 or length(p_note)>2000 then raise exception 'Record verification details and any not-applicable reasons'; end if;
+ if p_share is null or cardinality(p_share)>5 or exists(select 1 from unnest(p_share) as selected(id) where not exists(select 1 from public.airport_documents d where d.id=selected.id and d.quote_id=p_quote and d.state='ready' and d.kind<>'charges')) then raise exception 'Invalid driver document selection'; end if;
+ update public.airport_documents set driver_visible=(id=any(p_share)) where quote_id=p_quote;
  update public.airport_pickups set verified_at=now(),verified_by=p_actor,verification=jsonb_build_object('checks',p_checklist,'note',p_note),token_hash=null,token_expires_at=null where quote_id=p_quote;
 end; $$;
-revoke all on function public.airport_verify_pickup(uuid,uuid,jsonb,text) from public,anon,authenticated;
-grant execute on function public.airport_verify_pickup(uuid,uuid,jsonb,text) to service_role;
+revoke all on function public.airport_verify_pickup(uuid,uuid,jsonb,text,uuid[]) from public,anon,authenticated;
+grant execute on function public.airport_verify_pickup(uuid,uuid,jsonb,text,uuid[]) to service_role;
 commit;
