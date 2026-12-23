@@ -2,6 +2,9 @@
   functions = "netlify/functions"
   publish = "."
 
+[context.deploy-preview]
+  command = "node --test tests/master-contractors.test.js"
+
 [functions."daily-visitor-summary"]
   schedule = "0 12 * * *"
 
