@@ -1002,6 +1002,7 @@ body.mg-vice-operations .driver-list>.empty{min-height:92px!important;padding:16
       const weekEnd = endOfWeek(weekOffset);
 
       return allJobs.filter(job => {
+        if(job.master_contractor_offer_id)return false;
         if (
           cleanStatus(job.status) !==
           "delivered"
