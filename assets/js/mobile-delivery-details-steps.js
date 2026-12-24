@@ -36,6 +36,7 @@
   const actionIcons = {
     edit:'<path d="m15 5 4 4M4 20l4-1 12-12-4-4L4 15z"/>',
     assign:'<circle cx="9" cy="7" r="3"/><path d="M3 20v-3a6 6 0 0 1 12 0v3M19 8v6M16 11h6"/>',
+    "contractor-offers":'<circle cx="9" cy="7" r="3"/><path d="M3 20v-3a6 6 0 0 1 12 0v3M19 8v6M16 11h6"/>',
     "unassign-problem":'<path d="M10.3 4.6 2.8 18a1.5 1.5 0 0 0 1.3 2.2h15.8a1.5 1.5 0 0 0 1.3-2.2L13.7 4.6a2 2 0 0 0-3.4 0ZM12 9v4m0 3v.1"/>',
     ready:'<circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/>',
     paid:'<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18m-14 5h4"/>',
