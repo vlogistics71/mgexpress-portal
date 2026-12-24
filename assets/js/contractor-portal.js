@@ -30,15 +30,36 @@ async function loadOffers(){
   }
  }catch(e){if(e.status===401)login();root.append(el("p",e.message));}
 }
+async function loadActiveDeliveries(){
+ const root=$("active-delivery-list");root.replaceChildren();
+ if(preview){root.append(el("p","Design preview only — no active deliveries."));return;}
+ try{
+  const data=await api("active_deliveries");const rows=data.rows||[];
+  if(!rows.length){root.append(el("p","No contractor deliveries dispatched yet."));return;}
+  for(const job of rows){
+   const card=el("article","");card.append(el("h3",job.job_number||"Delivery"),el("p",job.pickup_city+" → "+job.delivery_city),el("p","Driver: "+(job.driver||"Assigned driver")),el("p","Status: "+String(job.status||"assigned").replaceAll("_"," ")+" · "+String(job.driver_status||"pending")),el("p","Proof: "+(job.pickup_proof?"Pickup photo received":"Pickup photo not recorded")+" · "+(job.delivery_proof?"Delivery photo received":"Delivery photo not recorded")+" · "+(job.signature?"Signature recorded":"No signature recorded")));
+   if(job.completed_at)card.append(el("p","Completion: "+new Date(job.completed_at).toLocaleString()+" · Subject to MG Express settlement review."));
+   if(job.issue_reported)card.append(el("p","Driver reported an issue — contact dispatch."));
+   if(!job.completed_at&&!["cancelled","canceled"].includes(job.status)){
+    const actions=el("div","");actions.className="offer-actions";
+    for(const [kind,label] of [["issue","Report issue"],["replacement","Request replacement"]]){
+     const b=el("button",label);b.type="button";b.onclick=async()=>{const note=prompt(label+" — provide details (max 500 characters). For urgent matters call dispatch directly.");if(!note?.trim())return;b.disabled=true;try{await api("delivery_issue",{offer_id:job.id,kind,note:note.trim()});say("Request recorded for dispatch review. No driver change has been made.");}catch(e){if(e.status===401)login();say(e.message);}finally{b.disabled=false;}};actions.append(b);
+    }
+    card.append(actions);
+   }root.append(card);
+  }
+ }catch(e){if(e.status===401)login();root.append(el("p",e.message));}
+}
+$("refresh-deliveries").onclick=loadActiveDeliveries;
 async function loadPayouts(){
  const root=$("payout-list");root.replaceChildren();$("planned-total").textContent="—";$("payable-total").textContent="—";
  if(preview){root.append(el("p","Design preview only. No actual payout records."));return;}
  const money=n=>new Intl.NumberFormat("en-US",{style:"currency",currency:"USD"}).format(n);
- try{const data=await api("payout_planning");const rows=data.rows||[];$("planned-total").textContent=money(rows.filter(x=>x.status==="planned").reduce((n,x)=>n+Math.round(Number(x.amount)*100),0)/100);$("payable-total").textContent=money(data.payable);list("payout-list",rows,"No contractor payout planning records yet.",r=>[String(r.job_number||"Job")+" · "+money(r.amount),r.status==="planned"?"Proposed — awaiting final assignment":"Void — offer no longer eligible"]);}catch(e){if(e.status===401)login();root.append(el("p",e.message));}
+ try{const data=await api("payout_planning");const rows=data.rows||[];$("planned-total").textContent=money(rows.filter(x=>x.status==="planned").reduce((n,x)=>n+Math.round(Number(x.amount)*100),0)/100);$("payable-total").textContent=money(data.payable);list("payout-list",rows,"No contractor payout planning records yet.",r=>[String(r.job_number||"Job")+" · "+money(r.amount),({planned:"Proposed — awaiting final assignment",in_progress:"Dispatched — not earned",completion_review:"Completed — awaiting settlement review",hold:"On hold — contact dispatch",void:"Void — offer no longer eligible"})[r.status]||"Review required"]);}catch(e){if(e.status===401)login();root.append(el("p",e.message));}
 }
 $("refresh-payouts").onclick=loadPayouts;
 $("refresh-offers").onclick=loadOffers;
-document.querySelectorAll("[data-tab]").forEach(b=>b.onclick=()=>{document.querySelectorAll("[data-tab]").forEach(x=>x.setAttribute("aria-pressed",String(x===b)));document.querySelectorAll("[data-panel]").forEach(x=>x.hidden=x.dataset.panel!==b.dataset.tab);if(b.dataset.tab==="jobs")loadOffers();if(b.dataset.tab==="pay")loadPayouts();});
+document.querySelectorAll("[data-tab]").forEach(b=>b.onclick=()=>{document.querySelectorAll("[data-tab]").forEach(x=>x.setAttribute("aria-pressed",String(x===b)));document.querySelectorAll("[data-panel]").forEach(x=>x.hidden=x.dataset.panel!==b.dataset.tab);if(b.dataset.tab==="jobs"){loadOffers();loadActiveDeliveries();}if(b.dataset.tab==="pay")loadPayouts();});
 $("redeem").onclick=async()=>{const b=$("redeem");b.disabled=true;try{await api("redeem",{token});token="";await refresh();}catch(e){say(e.message);}finally{b.disabled=false;}};
 $("sign-out").onclick=async()=>{try{await api("logout");token="";login();say("Signed out.");}catch(e){say("Sign-out could not be confirmed. "+e.message);}};
 $("refresh").onclick=refresh;
