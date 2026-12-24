@@ -7,7 +7,7 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="assets/js/config.js"></script>
   <script defer src="assets/js/driver-pay-policy.js?v=20261216-pay-sync"></script>
-  <script defer src="assets/js/deliveries-v2.js?v=20261223-pod-full-size"></script>
+  <script defer src="assets/js/deliveries-v2.js?v=20261223-type-label"></script>
   <script defer src="/assets/js/contractor-dispatch-offers.js?v=20261223-exceptions"></script>
   <style>
     * { box-sizing: border-box; }
@@ -636,6 +636,10 @@
 #deliveryDetailsModal a.mg-map-address-link:focus-visible{outline:2px solid #38bdf8;outline-offset:3px;border-radius:2px}
 </style>
 <link rel="stylesheet" href="/assets/css/pod-preview.css?v=20261223-full-size">
+<style>
+html body #deliveryDetailsModal #mgDetailsDeliveryType:not([hidden]){display:inline-block!important;max-width:100%;box-sizing:border-box;margin-top:6px;padding:3px 8px;border:1px solid #345b7b;border-radius:7px;background:#142b39!important;color:#7dd3fc!important;-webkit-text-fill-color:currentColor!important;font:600 12px/1.4 system-ui,sans-serif;overflow-wrap:anywhere}
+html body #deliveryDetailsModal #mgDetailsDeliveryType[hidden]{display:none!important}
+</style>
 </head>
 <body>
   <header class="topbar">
@@ -711,6 +715,7 @@
           <div class="eyebrow">Delivery Details</div>
           <h3 class="modal-title" id="deliveryDetailsTitle">Delivery Details</h3>
           <div class="modal-subtitle" id="deliveryDetailsSubtitle"></div>
+          <span id="mgDetailsDeliveryType" hidden></span>
         </div>
         <button class="icon-btn" type="button" data-close-delivery-details>×</button>
       </div>
