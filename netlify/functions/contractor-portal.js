@@ -48,6 +48,14 @@ exports.handler=async event=>{
      if(ok!==true)throw fail("The job, offer or driver is no longer eligible. Refresh and review.",409);
      return reply(200,{ok:true});
     }
+    if(b.action==="admin_offer_resolve"){
+     if(!UUID.test(String(b.offer_id||""))||!["cancel","replace"].includes(b.resolution)||b.driver_stopped!==true)throw fail("Confirm the existing driver has stopped and verify package custody.");
+     if(typeof b.reason!=="string"||!b.reason.trim()||b.reason.trim().length>1000||typeof b.custody!=="string"||!b.custody.trim()||b.custody.trim().length>1000)throw fail("Enter a reason and custody confirmation (up to 1000 characters each).");
+     if(b.resolution==="replace"&&!UUID.test(String(b.driver_id||"")))throw fail("Select an approved replacement driver.");
+     const ok=await rpc("mc_resolve_assignment",{p_quote:quoteId,p_offer:b.offer_id,p_actor:user.id,p_action:b.resolution,p_driver:b.resolution==="replace"?b.driver_id:null,p_reason:b.reason.trim(),p_custody:b.custody.trim()});
+     if(ok!==true)throw fail("The delivery or replacement is no longer eligible. Verify package custody and refresh.",409);
+     return reply(200,{ok:true});
+    }
     if(b.action==="admin_offer_status"){
      const [rows,partners]=await Promise.all([
       supabaseRequest("master_contractor_offers?select=id,contractor_id,status,selected_driver_id,proposed_pay,expires_at,created_at&quote_id=eq."+quoteId+"&order=created_at.desc&limit=30"),
@@ -57,9 +65,12 @@ exports.handler=async event=>{
      const drivers=driverIds.length?await supabaseRequest("drivers?select=id,full_name&id=in.("+driverIds.join(",")+")"):[];
      const handoff=process.env.CONTRACTOR_HANDOFF_ENABLED==="true";
      const offerIds=(rows||[]).map(x=>x.id).filter(x=>UUID.test(String(x)));
-     const issues=handoff&&offerIds.length?await supabaseRequest("master_contractor_delivery_issues?select=offer_id,kind,note,created_at&offer_id=in.("+offerIds.join(",")+")&order=created_at.desc&limit=100"):[];
-     const current=handoff?first(await supabaseRequest("quotes?select=id,status,driver_acceptance_status,driver_workflow_status,master_contractor_offer_id,picked_up_at,completed_at&id=eq."+quoteId)):null;
-     return reply(200,{ok:true,offers:rows||[],partners:partners||[],drivers:drivers||[],handoff,issues:issues||[],current});
+     const issues=offerIds.length?await supabaseRequest("master_contractor_delivery_issues?select=offer_id,kind,note,created_at&offer_id=in.("+offerIds.join(",")+")&order=created_at.desc&limit=100"):[];
+     const current=first(await supabaseRequest("quotes?select=id,status,driver_acceptance_status,driver_workflow_status,master_contractor_offer_id,picked_up_at,pickup_photo_uploaded_at,en_route_delivery_at,completed_at,payment_status&id=eq."+quoteId));
+     const activeOffer=(rows||[]).find(x=>x.id===current?.master_contractor_offer_id);
+     const events=activeOffer?await supabaseRequest("mc_assignment_events?select=kind,previous_driver_id,next_driver_id,reason,custody_resolution,created_at&offer_id=eq."+activeOffer.id+"&order=created_at.desc&limit=100"):[];
+     const replacements=activeOffer?await rpc("mc_replacement_drivers",{p_quote:quoteId,p_offer:activeOffer.id}):[];
+     return reply(200,{ok:true,offers:rows||[],partners:partners||[],drivers:drivers||[],handoff,issues:issues||[],current,events:events||[],replacements:replacements||[]});
     }
     if(b.action==="admin_offer_create"){
      if(!UUID.test(String(b.contractor_id||"")))throw fail("Invalid contractor ID.");
