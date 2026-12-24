@@ -1641,7 +1641,19 @@
     }
   }
 
+  function deliveryTypeLabel(delivery) {
+    if (!delivery) return "";
+    const type = String(delivery.delivery_type || "").trim().toLowerCase();
+    if (type === "airport_pickup" || String(delivery.special_instructions || "").includes("AIRPORT PICKUP — DISPATCH VERIFICATION REQUIRED")) return "Airport Pickup";
+    return ({business_to_business:"B2B",business_to_residential:"B2R",residential_to_business:"R2B",residential_to_residential:"R2R"})[type] || "Not specified";
+  }
+
   function renderDeliveryDetailsModal(delivery, message = "") {
+    const typeField = document.getElementById("mgDetailsDeliveryType");
+    if (typeField) {
+      typeField.hidden = !delivery;
+      typeField.textContent = delivery ? "Delivery type · " + deliveryTypeLabel(delivery) : "";
+    }
     if (!elements.deliveryDetailsBody) {
       return;
     }
