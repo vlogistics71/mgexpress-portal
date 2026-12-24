@@ -13,28 +13,76 @@ async function api(action,extra={}){
  const r=await fetch("/.netlify/functions/master-contractors",{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+auth.session.access_token},body:JSON.stringify({action,...extra}),cache:"no-store"});
  const j=await r.json();if(!r.ok||!j.ok)throw Error(j.error||"Request failed.");return j;
 }
+let tab="contractors",jobs=null,jobsLimited=false,jobError=false,loading=false;
+const jobCount=id=>jobs===null?"—":String(jobs.filter(j=>j.contractor_id===id).length)+(jobsLimited?"+":"");
+const marketKey=c=>String(c.market||"").trim().toLowerCase()+","+c.state;
 function render(){
  const active=data.contractors.filter(eligible);
  $("mc-active").textContent=active.length;$("mc-pending").textContent=data.contractors.filter(c=>c.status==="pending").length;
- $("mc-drivers").textContent=active.reduce((n,c)=>n+approved(c).length,0);$("mc-markets").textContent=new Set(active.map(c=>c.market.toLowerCase()+","+c.state)).size;
- const q=$("mc-search").value.toLowerCase().trim(),filter=$("mc-filter").value;
- const rows=data.contractors.filter(c=>(!filter||c.status===filter)&&[mc(c),c.company_name,c.owner_name,c.market,c.state].some(x=>String(x||"").toLowerCase().includes(q)));
- const list=$("mc-list");list.replaceChildren();
- const count=$("mc-count");if(count)count.textContent=rows.length===data.contractors.length?rows.length+" fleet partner"+(rows.length===1?"":"s"):rows.length+" of "+data.contractors.length;
- if(!rows.length){
-  const empty=el("div",undefined,"mc-empty-state");
-  const mark=el("div",undefined,"mc-empty-icon");mark.setAttribute("aria-hidden","true");mark.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 20v-3a6 6 0 0 1 12 0v3M21 20v-3a5 5 0 0 0-4-5"/><circle cx="9" cy="7" r="3"/><path d="M16 4a3 3 0 0 1 0 6"/></svg>';
-  empty.append(mark,el("h3",data.contractors.length?"No matching contractors":"No contractors yet"),el("p",data.contractors.length?"Try a different search or status.":data.can_edit?"Add your first fleet partner to manage their onboarding and driver roster.":"Fleet partners will appear here once added by dispatch."));
-  if(data.contractors.length)empty.append(button("Clear filters",()=>{$("mc-search").value="";$("mc-filter").value="";render();}));
-  list.append(empty);
+ $("mc-drivers").textContent=active.reduce((n,c)=>n+approved(c).length,0);$("mc-markets").textContent=new Set(active.map(marketKey)).size;
+ const stateSelect=$("mc-state-filter"),selectedState=stateSelect.value;
+ stateSelect.replaceChildren();
+ for(const code of ["",...new Set(data.contractors.map(c=>c.state).filter(Boolean).sort())]){
+  const option=el("option",code||"All states");option.value=code;stateSelect.append(option);
  }
- for(const c of rows){
-  const card=el("article",undefined,"mc-card"),top=el("div",undefined,"mc-card-top"),state=el("span",c.status==="active"&&!eligible(c)?"Insurance review":c.status,"mc-state");state.dataset.state=eligible(c)?"active":c.status==="inactive"?"inactive":"pending";top.append(el("strong",mc(c)),state);card.append(top,el("h2",c.company_name),el("p",c.market+", "+c.state));
-  const dl=el("dl");for(const [k,v] of [["Fleet drivers",linked(c).length],["Approved drivers",approved(c).length],["Negotiated payout",Number(c.payout_percent).toFixed(2).replace(/\.00$/,"")+"%"],["Insurance",c.insurance_verified?(c.insurance_expires||"Date required"):"Not verified"]])dl.append(el("dt",k),el("dd",String(v)));
-  card.append(dl,button(data.can_edit?"Manage contractor":"View contractor",()=>open(c)));list.append(card);
+ stateSelect.value=selectedState;
+ const q=$("mc-search").value.toLowerCase().trim(),filter=$("mc-filter").value,state=stateSelect.value;
+ $("mc-status-filter-label").hidden=tab!=="contractors";
+ $("mc-search").placeholder=tab==="jobs"?"Job number, contractor or driver":tab==="markets"?"City or state":"Company, MC number or market";
+ const matches=(...values)=>values.some(x=>String(x||"").toLowerCase().includes(q));
+ const list=$("mc-list");list.replaceChildren();list.dataset.view=tab;
+ const count=$("mc-count"),title=$("mc-directory-title");
+ for(const btn of document.querySelectorAll("[data-mc-tab]"))btn.setAttribute("aria-pressed",String(btn.dataset.mcTab===tab));
+ const empty=(heading,copy)=>{const box=el("div",undefined,"mc-empty-state");box.append(el("h3",heading),el("p",copy));list.append(box);return box;};
+ const metric=(label,value)=>{const box=el("div",undefined,"mc-command-metric");box.append(el("small",label),el("strong",String(value)));return box;};
+ const makeRow=(name,subtitle,stateLabel)=>{const card=el("article",undefined,"mc-command-card"),identity=el("div",undefined,"mc-command-identity");identity.append(el("h3",name),el("p",subtitle));card.append(identity);if(stateLabel)card.dataset.state=stateLabel;return card;};
+ if(tab==="contractors"){
+  title.textContent="Fleet partners";
+  const rows=data.contractors.filter(c=>(!state||c.state===state)&&(!filter||c.status===filter)&&matches(mc(c),c.company_name,c.owner_name,c.market,c.state));
+  count.textContent=rows.length+" of "+data.contractors.length+" partners";
+  if(!rows.length){
+   const box=empty(data.contractors.length?"No matching contractors":"No contractors yet",data.contractors.length?"Try another search or filter.":"Add your first fleet partner to get started.");
+   if(data.contractors.length)box.append(button("Clear filters",()=>{$("mc-search").value="";$("mc-filter").value="";$("mc-state-filter").value="";render();}));
+  }
+  for(const c of rows){
+   const status=eligible(c)?"active":c.status==="inactive"?"inactive":"pending";
+   const card=makeRow(c.company_name,mc(c)+" · "+c.market+", "+c.state,status);
+   const tag=el("span",c.status==="active"&&!eligible(c)?"Insurance review":c.status,"mc-state");tag.dataset.state=status;card.firstChild.append(tag);
+   const stats=el("div",undefined,"mc-command-metrics");stats.append(metric("Fleet drivers",linked(c).length),metric("Active deliveries",jobCount(c.id)),metric("Payout",Number(c.payout_percent).toFixed(2).replace(/\.00$/,"")+"%"));card.append(stats);
+   const manage=button(data.can_edit?"Manage contractor":"View contractor",()=>open(c),"mc-command-manage");card.append(manage);card.onclick=e=>{if(!e.target.closest("button,a,input,select"))open(c);};list.append(card);
+  }
+ }else if(tab==="jobs"){
+  title.textContent="Active contractor jobs";
+  const rows=(jobs||[]).filter(j=>{const c=data.contractors.find(c=>c.id===j.contractor_id);return (!state||(c?.state||j.pickup_state)===state)&&matches(j.job_number,c?.company_name,c?.market,driverBy(j.assigned_driver_id)?.full_name,j.pickup_city,j.status);});
+  count.textContent=jobs===null?"Unavailable":rows.length+(jobsLimited?"+":"")+" active";
+  if(jobs===null)empty("Job summary unavailable",jobError?"Refresh to retry. Counts are not assumed to be zero.":"Loading contractor jobs…");
+  else if(!rows.length)empty("No active contractor jobs","Dispatched contractor deliveries will appear here.");
+  for(const j of rows){
+   const c=data.contractors.find(c=>c.id===j.contractor_id),card=makeRow(j.job_number||"Delivery",c?.company_name||"Contractor","active");
+   const stats=el("div",undefined,"mc-command-metrics");stats.append(metric("Driver",driverBy(j.assigned_driver_id)?.full_name||"Not available"),metric("Progress",String(j.driver_workflow_status||j.status||"Assigned").replaceAll("_"," ")),metric("Pickup market",[j.pickup_city,j.pickup_state].filter(Boolean).join(", ")));card.append(stats);list.append(card);
+  }
+ }else{
+  title.textContent="Registered markets";
+  const groups=new Map();
+  for(const c of data.contractors){const key=marketKey(c);if(!groups.has(key))groups.set(key,[]);groups.get(key).push(c);}
+  const rows=[...groups.values()].filter(g=>(!state||g[0].state===state)&&matches(g[0].market,g[0].state));
+  count.textContent=rows.length+" markets";
+  if(!rows.length)empty("No markets found","Markets appear when a fleet partner is registered.");
+  for(const group of rows){
+   const c=group[0],current=group.filter(eligible),card=makeRow(c.market+", "+c.state,current.length?"Active market":"Onboarding / inactive",current.length?"active":"pending");
+   const stats=el("div",undefined,"mc-command-metrics");stats.append(metric("Active contractors",current.length),metric("Approved drivers",current.reduce((n,x)=>n+approved(x).length,0)),metric("Active deliveries",jobs===null?"—":String(jobs.filter(j=>group.some(x=>x.id===j.contractor_id)).length)+(jobsLimited?"+":"")));card.append(stats);
+   card.append(button("View contractors",()=>{tab="contractors";$("mc-state-filter").value=c.state;$("mc-filter").value="";$("mc-search").value=c.market;render();},"mc-command-manage"));list.append(card);
+  }
  }
 }
-async function load(){data=await api("list");$("mc-workspace").hidden=false;$("mc-add").hidden=!data.can_edit;$("mc-status").textContent=data.can_edit?"":"Read-only access";render();}
+async function load(){
+ if(loading)return;loading=true;$("mc-refresh").disabled=true;
+ try{data=await api("list");$("mc-workspace").hidden=false;$("mc-add").hidden=!data.can_edit;
+  jobs=null;jobError=false;jobsLimited=false;render();
+  try{const result=await api("active_jobs");jobs=result.jobs;jobsLimited=Boolean(result.limited);}catch{jobError=true;}
+  $("mc-status").textContent=[data.can_edit?"":"Read-only access",jobError?"Active job summary unavailable; refresh to retry.":jobsLimited?"Active job summary limited to 1,000 records.":""].filter(Boolean).join(" · ");render();
+ }finally{loading=false;$("mc-refresh").disabled=false;}
+}
 function open(c=null){
  const editable=data.can_edit,dialog=$("mc-dialog"),root=$("mc-dialog-content");root.replaceChildren();$("mc-dialog-status").textContent="";$("mc-dialog-title").textContent=c?mc(c)+" · "+c.company_name:"New master contractor";
  const footer=$("mc-dialog-actions");footer.replaceChildren();footer.hidden=!editable;
@@ -142,13 +190,13 @@ function open(c=null){
  }
  if(!dialog.open)dialog.showModal();
 }
-$("mc-add").onclick=()=>open();$("mc-close").onclick=()=>$("mc-dialog").close();$("mc-dialog").addEventListener("cancel",e=>{if(busy)e.preventDefault();});$("mc-search").oninput=render;$("mc-filter").onchange=render;
+$("mc-add").onclick=()=>open();$("mc-close").onclick=()=>$("mc-dialog").close();$("mc-dialog").addEventListener("cancel",e=>{if(busy)e.preventDefault();});$("mc-search").oninput=render;$("mc-filter").onchange=render;$("mc-state-filter").onchange=render;for(const btn of document.querySelectorAll("[data-mc-tab]"))btn.onclick=()=>{tab=btn.dataset.mcTab;$("mc-search").value="";render();};$("mc-refresh").onclick=()=>load().catch(e=>{$("mc-status").textContent=e.message;});
 async function init(){
  // Preview is isolated, displays no real business records and cannot write.
  if(location.hostname.startsWith("deploy-preview-")){
   $("mc-status").textContent="Isolated design preview — no live contractor data or changes.";
   data={contractors:[{id:"demo",contractor_number:101,company_name:"Example Denver Fleet",owner_name:"Example Owner",email:"example@example.com",market:"Denver",state:"CO",payout_percent:56,status:"pending",w9_verified:false,insurance_verified:false,agreement_verified:false}],roster:[],drivers:[],can_edit:false};
-  $("mc-workspace").hidden=false;render();return;
+  $("mc-workspace").hidden=false;jobs=[];render();return;
  }
  try{auth=await window.MG_AUTH.requireDispatch();if(!auth)return;await load();}catch(e){$("mc-status").textContent=e.message||"Unable to load contractor management.";}
 }
