@@ -36,6 +36,12 @@ exports.handler=async event=>{
    ]);
    return toJsonResponse(200,{ok:true,contractors,roster,drivers,can_edit:p.role==="admin"});
   }
+  if(b.action==="active_jobs"){
+   // Read-only dispatch summary, never expose customer identities, addresses, or payment details.
+   const jobs=await supabaseRequest("quotes?select=id,job_number,status,driver_workflow_status,driver_acceptance_status,assigned_driver_id,pickup_city,pickup_state,offer:master_contractor_offers!quotes_master_contractor_offer_id_fkey!inner(contractor_id,status)&master_contractor_offer_id=not.is.null&test_archived_at=is.null&offer.status=eq.dispatched&status=not.in.(completed,delivered,closed,cancelled,canceled)&or=(driver_workflow_status.is.null,driver_workflow_status.neq.delivered)&order=id.asc&limit=1000");
+   if(!Array.isArray(jobs))throw error("Unable to load active contractor jobs.",503);
+   return toJsonResponse(200,{ok:true,jobs:jobs.map(({offer,...job})=>({...job,contractor_id:offer.contractor_id})),limited:jobs.length>=1000});
+  }
   if(p.role!=="admin")throw error("Administrator access required to modify contractors.",403);
   // Existing auth provider validates the JWT; require MFA assurance for writes.
   let claims;try{claims=JSON.parse(Buffer.from(String(event.headers?.authorization||event.headers?.Authorization||"").split(" ")[1].split(".")[1],"base64url").toString());}catch{throw error("Sign in again.",401);}

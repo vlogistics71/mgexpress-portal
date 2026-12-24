@@ -216,3 +216,48 @@ html body.mg-master-contractors #mc-dialog #mc-dialog-status{flex:0 0 auto;max-h
  html body.mg-master-contractors #mc-dialog .mc-editor-footer button[type=submit]{flex:2 1 auto}
 }
 @media(max-width:360px){html body.mg-master-contractors #mc-dialog .mc-compact-editor .mc-form-grid{grid-template-columns:1fr}}
+
+/* Contractor command center: neutral surfaces, outline status colors, compact directory. */
+html body.mg-master-contractors .mc-directory .mc-stat-icon{width:23px;height:23px;flex:0 0 23px;color:var(--mc-outline);order:0}
+html body.mg-master-contractors .mc-directory .mc-stats article small{flex:1 1 auto;min-width:0}
+html body.mg-master-contractors .mc-directory .mc-stats article strong{font-variant-numeric:tabular-nums}
+html body.mg-master-contractors .mc-command-tabs{display:flex;align-items:center;gap:7px;border-bottom:1px solid #345b7b;padding:0 0 9px;margin:0 0 12px}
+html body.mg-master-contractors .mc-directory .mc-command-tabs button{background:#15191f!important;background-image:none!important;color:#b8c7d8!important;-webkit-text-fill-color:currentColor!important;border:1px solid #345b7b!important;border-radius:8px!important;box-shadow:none!important;min-height:40px!important;padding:8px 14px!important;font:600 13px/1.3 system-ui,sans-serif!important}
+html body.mg-master-contractors .mc-directory .mc-command-tabs button[aria-pressed=true]{color:#38bdf8!important;background:#142b39!important;border-color:#38bdf8!important}
+html body.mg-master-contractors .mc-command-tabs #mc-refresh{margin-left:auto}
+html body.mg-master-contractors .mc-directory .mc-filters{grid-template-columns:minmax(0,2fr) minmax(0,1fr) minmax(0,1fr)}
+html body.mg-master-contractors .mc-directory .mc-filters label{min-width:0}
+html body.mg-master-contractors .mc-directory .mc-list{grid-template-columns:1fr;gap:9px}
+html body.mg-master-contractors .mc-directory .mc-empty-state{min-height:0!important;padding:16px 10px!important;border:0!important;background:transparent!important}
+html body.mg-master-contractors .mc-command-card{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1.7fr) auto;align-items:center;gap:13px;padding:14px;border:1.5px solid #435266;border-radius:10px;background:#15191f!important;background-image:none!important;box-shadow:none!important;min-width:0}
+html body.mg-master-contractors .mc-command-card[data-state=active]{border-color:#6ee7a2!important}
+html body.mg-master-contractors .mc-command-card[data-state=pending]{border-color:#ff626e!important}
+html body.mg-master-contractors #mc-list[data-view=contractors] .mc-command-card{cursor:pointer}
+html body.mg-master-contractors .mc-command-identity{min-width:0}
+html body.mg-master-contractors .mc-command-identity h3{margin:0!important;color:#f5faff!important;font:700 16px/1.3 system-ui,sans-serif!important;overflow-wrap:anywhere}
+html body.mg-master-contractors .mc-command-identity p{margin:5px 0;color:#b8c7d8!important;font-size:12px;overflow-wrap:anywhere}
+html body.mg-master-contractors .mc-command-identity .mc-state{display:inline-block;text-transform:capitalize}
+html body.mg-master-contractors .mc-command-metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+html body.mg-master-contractors .mc-command-metric{padding:4px 8px;border-left:1px solid #34434f;min-width:0}
+html body.mg-master-contractors .mc-command-metric small{display:block;font-size:11px;color:#b8c7d8!important}
+html body.mg-master-contractors .mc-command-metric strong{display:block;margin-top:5px;color:#f5faff!important;font:650 17px/1.3 system-ui,sans-serif!important;overflow-wrap:anywhere}
+html body.mg-master-contractors #mc-list[data-view=jobs] .mc-command-card{grid-template-columns:minmax(0,1fr) minmax(0,2fr)}
+html body.mg-master-contractors #mc-list[data-view=jobs] .mc-command-metric strong{font-size:14px!important;text-transform:capitalize}
+html body.mg-master-contractors .mc-directory .mc-command-card button.mc-command-manage{background:#15191f!important;background-image:none!important;border:1px solid #38bdf8!important;color:#38bdf8!important;-webkit-text-fill-color:currentColor!important;box-shadow:none!important;border-radius:8px!important;font-size:13px!important;white-space:normal}
+html body.mg-master-contractors .mc-directory .mc-command-card button:focus-visible,html body.mg-master-contractors .mc-directory .mc-command-tabs button:focus-visible{outline:2px solid #38bdf8!important;outline-offset:2px}
+@media(max-width:960px){
+ html body.mg-master-contractors .mc-command-card{grid-template-columns:minmax(0,1fr) minmax(0,1.5fr)}
+ html body.mg-master-contractors .mc-command-card button.mc-command-manage{grid-column:1/-1}
+}
+@media(max-width:720px){
+ html body.mg-master-contractors .mc-directory .mc-stats article{display:grid!important;grid-template-columns:24px minmax(0,1fr);align-items:center;gap:3px 6px}
+ html body.mg-master-contractors .mc-directory .mc-stat-icon{grid-column:1;grid-row:1;width:19px;height:19px}
+ html body.mg-master-contractors .mc-directory .mc-stats article strong{grid-column:2;grid-row:1;justify-self:end}
+ html body.mg-master-contractors .mc-directory .mc-stats article small{grid-column:1/-1;grid-row:2}
+ html body.mg-master-contractors .mc-command-tabs{flex-wrap:wrap}
+ html body.mg-master-contractors .mc-directory .mc-command-tabs button{flex:1 1 auto;padding:8px 6px!important;font-size:12px!important}
+ html body.mg-master-contractors .mc-directory .mc-filters{grid-template-columns:repeat(2,minmax(0,1fr))}
+ html body.mg-master-contractors .mc-directory .mc-filters label:first-child{grid-column:1/-1}
+ html body.mg-master-contractors .mc-command-card,html body.mg-master-contractors #mc-list[data-view=jobs] .mc-command-card{grid-template-columns:1fr;gap:10px;padding:11px}
+ html body.mg-master-contractors .mc-command-metric{padding:5px}
+}
