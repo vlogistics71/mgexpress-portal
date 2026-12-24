@@ -25,7 +25,7 @@ function render(){
  const d=data.deliveries||[],s=data.settlements||[],approved=s.filter(x=>x.status==="approved"),paid=s.filter(x=>x.status==="paid"),holds=s.filter(x=>x.status==="hold");
  const totals=arr=>arr.reduce((n,b)=>n+sum(b.items,"amount"),0);
  for(const [label,value] of [["Pending approval",sum(d.filter(x=>x.status==="pending"),"amount")],["Approved, unpaid",totals(approved)],["Recorded paid",totals(paid)],["On hold",sum(d.filter(x=>x.status==="hold"),"amount")+totals(holds)]]){
-  const a=el("article");a.append(el("strong",money(value)),el("small",label));metrics.append(a);
+  const a=el("article"),icon=el("span"),content=el("div");const key=({"Pending approval":"pending","Approved, unpaid":"approved","Recorded paid":"paid","On hold":"hold"})[label];a.dataset.metric=key;icon.className="settlement-metric-icon";icon.setAttribute("aria-hidden","true");const paths={pending:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',approved:'<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18m-13 5h3"/>',paid:'<circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/>',hold:'<path d="M12 3 2 21h20L12 3zM12 9v4m0 4h.01"/>'};icon.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">'+paths[key]+'</svg>';content.append(el("small",label),el("strong",money(value)));a.append(icon,content);metrics.append(a);
  }
  const end=new Date($("week").value+"T00:00:00Z");end.setUTCDate(end.getUTCDate()+6);$("week-label").textContent=$("week").value+" – "+end.toISOString().slice(0,10)+" · Mountain time · completion week";
  if(!d.length)root.append(el("p","No unapproved completed deliveries for this week."));
