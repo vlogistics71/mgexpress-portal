@@ -3,12 +3,19 @@
 const $=id=>document.getElementById(id),el=(tag,text)=>{const n=document.createElement(tag);n.textContent=text;return n;};
 let token=location.hash.slice(1);history.replaceState(null,"",location.pathname);
 const preview=location.hostname.startsWith("deploy-preview-");
-async function api(action,extra={}){const r=await fetch("/.netlify/functions/contractor-portal",{method:"POST",headers:{"Content-Type":"application/json"},credentials:"same-origin",cache:"no-store",body:JSON.stringify({action,...extra})});const j=await r.json();if(!r.ok||!j.ok)throw Object.assign(Error(j.error||"Request failed."),{status:r.status});return j;}
+async function api(action,extra={}){const r=await fetch(action.startsWith("password_")?"/api/contractor-auth":"/.netlify/functions/contractor-portal",{method:"POST",headers:{"Content-Type":"application/json"},credentials:"same-origin",cache:"no-store",body:JSON.stringify({action,...extra})});const j=await r.json();if(!r.ok||!j.ok)throw Object.assign(Error(j.error||"Request failed."),{status:r.status});return j;}
 function say(s){$("message").textContent=s;}
-function login(){ $("workspace").hidden=true;$("sign-out").hidden=true;$("login").hidden=false;$("redeem").hidden=!/^[a-f0-9]{64}$/.test(token);}
+let passwordMode=false;
+function login(view){$("workspace").hidden=true;$("sign-out").hidden=true;$("login").hidden=false;
+ const selected=view||(passwordMode?(/^[a-f0-9]{64}$/.test(token)?"setup":"login"):"legacy");
+ $("login-title").textContent=selected==="setup"?"Create your password":selected==="recovery"?"Reset your password":"Contractor sign-in";
+ $("legacy-login").hidden=selected!=="legacy";$("redeem").hidden=!/^[a-f0-9]{64}$/.test(token);
+ for(const name of ["login","setup","recovery"])$("password-"+name).hidden=selected!==name;
+ for(const form of ["password-login","password-setup"])for(const field of $(form).querySelectorAll("input[type=password]"))field.value="";
+}
 function list(id,items,empty,describe){const root=$(id);root.replaceChildren();if(!items.length){root.append(el("p",empty));return;}for(const item of items){const row=el("div","");row.className="item";const [name,detail]=describe(item);row.append(el("strong",name),el("small",detail));root.append(row);}}
 function render(data){const c=data.contractor;$("number").textContent="MC-"+c.number;$("company").textContent=c.company;$("market").textContent=c.market+", "+c.state;$("email").textContent=c.email;$("rate").textContent=Number(c.payout_percent).toFixed(2).replace(/\.00$/,"")+"%";$("drivers-count").textContent=data.drivers.filter(d=>d.approved&&d.active).length;$("pending-count").textContent=data.requests.filter(r=>r.status==="pending").length;list("driver-list",data.drivers,"No linked drivers yet.",d=>[d.name||"Driver",String(d.vehicle||"Vehicle not specified")+" · "+(!d.active?"Inactive":d.approved?"Approved":"Pending approval")]);list("requests",data.requests,"No requests submitted.",r=>[r.name,r.vehicle+" · "+r.status]);$("login").hidden=true;$("workspace").hidden=false;$("sign-out").hidden=preview;}
-async function refresh(){try{render(await api("snapshot"));say("");}catch(e){login();say(e.status===401?"Request a private sign-in link from dispatch.":e.message);}}
+async function refresh(){try{render(await api("snapshot"));say("");}catch(e){login();say(e.status===401?(passwordMode?"Sign in with your contractor number and password.":"Request a private sign-in link from dispatch."):e.message);}}
 async function loadOffers(){
  const root=$("offer-list");root.replaceChildren();
  if(preview){root.append(el("p","Example offers are not connected to live deliveries."));return;}
@@ -79,9 +86,37 @@ $("settlement-week").onchange=loadSettlements;
 $("refresh-payouts").onclick=loadPayouts;
 $("refresh-offers").onclick=loadOffers;
 document.querySelectorAll("[data-tab]").forEach(b=>b.onclick=()=>{document.querySelectorAll("[data-tab]").forEach(x=>x.setAttribute("aria-pressed",String(x===b)));document.querySelectorAll("[data-panel]").forEach(x=>x.hidden=x.dataset.panel!==b.dataset.tab);if(b.dataset.tab==="jobs"){loadOffers();loadActiveDeliveries();}if(b.dataset.tab==="pay"){loadPayouts();loadSettlements();}});
+$("forgot").onclick=()=>{login("recovery");say("");$("password-recovery").elements.number.value=$("login-number").value;};
+$("back-login").onclick=()=>{login("login");say("");};
+for(const kind of ["login","setup","recovery"]){
+ const form=$("password-"+kind);
+ form.onsubmit=async e=>{
+  e.preventDefault();if(preview){say("Design preview only — no credentials are sent.");form.reset();return;}
+  const data=Object.fromEntries(new FormData(form)),button=form.querySelector("button[type=submit]");
+  if(kind==="setup"&&data.password!==data.confirm){say("Passwords do not match.");return;}
+  button.disabled=true;
+  try{
+   if(kind==="setup"){await api("password_setup",{token,password:data.password});token="";form.reset();login("login");say("Password saved. Sign in with your MC number and new password.");}
+   else if(kind==="recovery"){await api("password_recovery",{number:data.number});form.reset();say("If eligible, a reset link will be sent to the registered business email. Check your inbox and spam folder.");}
+   else{await api("password_login",{number:data.number,password:data.password});form.reset();token="";await refresh();}
+  }catch(err){say(err.message);if(kind==="login")form.elements.password.value="";}
+  finally{button.disabled=false;}
+ };
+}
 $("redeem").onclick=async()=>{const b=$("redeem");b.disabled=true;try{await api("redeem",{token});token="";await refresh();}catch(e){say(e.message);}finally{b.disabled=false;}};
 $("sign-out").onclick=async()=>{try{await api("logout");token="";login();say("Signed out.");}catch(e){say("Sign-out could not be confirmed. "+e.message);}};
 $("refresh").onclick=refresh;
 $("request-form").onsubmit=async e=>{e.preventDefault();if(preview)return;const f=e.target,b=f.querySelector("button");b.disabled=true;try{const data=Object.fromEntries(new FormData(f));await api("request_driver",{name:data.name,email:data.email,vehicle:data.vehicle});f.reset();await refresh();say("Driver request submitted for MG Express review.");}catch(e){if(e.status===401)login();say(e.message);}finally{b.disabled=false;}};
-if(preview){render({contractor:{number:101,company:"Example Denver Fleet",market:"Denver",state:"CO",email:"fleet@example.com",payout_percent:56},drivers:[{name:"Example Driver",vehicle:"Cargo van",approved:true,active:true}],requests:[]});$("request-form").querySelectorAll("input,button").forEach(x=>x.disabled=true);$("refresh").hidden=true;say("Design preview — fictional data; no live access or writes.");}else if(/^[a-f0-9]{64}$/.test(token)){login();say("Private sign-in link received. Select Sign in to continue.");}else refresh();
+async function init(){
+ if(preview){
+  passwordMode=true;login("login");$("preview-dashboard").hidden=false;
+  $("preview-dashboard").onclick=()=>{render({contractor:{number:101,company:"Example Denver Fleet",market:"Denver",state:"CO",email:"fleet@example.com",payout_percent:56},drivers:[{name:"Example Driver",vehicle:"Cargo van",approved:true,active:true}],requests:[]});$("request-form").querySelectorAll("input,button").forEach(x=>x.disabled=true);$("refresh").hidden=true;say("Design preview — fictional data; no live access or writes.");};
+  say("Design preview — credentials are not submitted.");return;
+ }
+ try{const config=await api("auth_mode");passwordMode=config.password_login===true;}
+ catch(e){login();say(e.message);return;}
+ if(/^[a-f0-9]{64}$/.test(token)){login();say(passwordMode?"Private invitation received. Set or reset your password.":"Private sign-in link received. Select Sign in to continue.");}
+ else await refresh();
+}
+init();
 })();
