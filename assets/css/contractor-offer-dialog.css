@@ -1,0 +1,29 @@
+
+/* Contractor offers only; override legacy dispatch gradients. */
+html body #mc-offer-dialog{
+ box-sizing:border-box!important;width:min(680px,94vw)!important;max-width:94vw!important;max-height:88vh!important;max-height:88dvh!important;margin:auto!important;padding:18px!important;overflow:auto!important;
+ border:1px solid #345b7b!important;border-radius:14px!important;background:#161b23!important;background-image:none!important;color:#f5faff!important;box-shadow:0 20px 55px #0008!important;color-scheme:dark;font:14px/1.5 system-ui,sans-serif!important;
+}
+#mc-offer-dialog::backdrop{background:#000a}
+html body #mc-offer-dialog .mc-offer-head{position:static!important;display:flex!important;justify-content:space-between;align-items:flex-start;gap:12px;padding:0 0 12px!important;border-bottom:1px solid #34434f;background:transparent!important}
+html body #mc-offer-dialog h2,html body #mc-offer-dialog h3{color:#f5faff!important;-webkit-text-fill-color:currentColor!important;font:700 19px/1.3 system-ui,sans-serif!important;margin:0 0 6px!important}
+html body #mc-offer-dialog h3{font-size:16px!important;margin-top:16px!important}
+html body #mc-offer-dialog p{font:400 13px/1.5 system-ui,sans-serif!important;color:#b8c7d8!important;-webkit-text-fill-color:currentColor!important;overflow-wrap:anywhere;margin:8px 0!important}
+html body #mc-offer-dialog .mc-offer-head p{margin:0!important}
+html body #mc-offer-dialog .mc-offer-status{padding:10px;border:1px solid #345b7b;border-radius:8px;background:#142b39!important;color:#bae6fd!important}
+html body #mc-offer-dialog button,html body #mc-offer-dialog select{
+ box-sizing:border-box!important;min-height:44px!important;max-width:100%!important;padding:9px 12px!important;
+ border:1px solid #345b7b!important;border-radius:8px!important;background:#15191f!important;background-image:none!important;
+ color:#38bdf8!important;-webkit-text-fill-color:currentColor!important;box-shadow:none!important;text-shadow:none!important;font:600 14px/1.3 system-ui,sans-serif!important;
+}
+html body #mc-offer-dialog button{cursor:pointer;margin:4px 6px 4px 0!important;white-space:normal}
+html body #mc-offer-dialog button.mc-offer-close{color:#e2e8f0!important;margin:0!important;flex-shrink:0}
+html body #mc-offer-dialog button.mc-offer-primary{border-color:#6ee7a2!important;color:#6ee7a2!important}
+html body #mc-offer-dialog button.mc-offer-danger{border-color:#ef6477!important;color:#ff9ba9!important}
+html body #mc-offer-dialog button:disabled{opacity:.45!important;cursor:not-allowed!important}
+html body #mc-offer-dialog button:not(:disabled):hover{background:#1d2935!important}
+html body #mc-offer-dialog :is(button,select):focus-visible{outline:2px solid #38bdf8!important;outline-offset:2px!important}
+html body #mc-offer-dialog select{width:100%!important;margin:8px 0!important;color:#f5faff!important;background:#111720!important}
+html body #mc-offer-dialog select option{background:#111720;color:#f5faff}
+html body #mc-offer-dialog article{border:1px solid #345b7b;border-radius:10px;background:#111720;padding:12px;margin:10px 0}
+@media(max-width:720px){html body #mc-offer-dialog{padding:12px!important}html body #mc-offer-dialog h2{font-size:17px!important}html body #mc-offer-dialog button:not(.mc-offer-close){width:100%!important;margin:4px 0!important}}
