@@ -42,7 +42,7 @@ function render(){
  }
 }
 async function load(){
- const week=monday($("week").value);$("week").value=week;const current=$("contractor").value;selected.clear();
+ const week=monday($("week").value);$("week").value=week;const current=$("contractor").value;selected.clear();data={contractors:data.contractors,deliveries:[],settlements:[]};render();
  const res=await api("list",{week,contractor_id:current||null});data=res.data; if(!current){$("contractor").replaceChildren(new Option("All contractors",""));for(const c of data.contractors)$("contractor").append(new Option("MC-"+c.number+" · "+c.company,c.id));}render();
 }
 async function run(fn){if(busy)return;busy=true;$("refresh").disabled=true;$("week").disabled=true;$("contractor").disabled=true;render();try{await fn();}catch(e){say(e.message||"Unable to complete request.");}finally{busy=false;$("refresh").disabled=false;$("week").disabled=false;$("contractor").disabled=false;render();}}
