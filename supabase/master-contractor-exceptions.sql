@@ -36,7 +36,7 @@ language plpgsql security invoker set search_path='' as $$
 declare q public.quotes%rowtype;
 begin
  select * into q from public.quotes where id=p_quote for update;
- if not found or q.payment_status not in ('paid','partially_refunded') or p_amount<=0 then return false;end if;
+ if not found or coalesce(q.payment_status,'') not in ('paid','partially_refunded') or p_amount<=0 then return false;end if;
  if q.master_contractor_offer_id is not null and q.status not in ('cancelled','canceled','delivered','completed') then return false;end if;
  if exists(select 1 from public.mc_refund_attempts where quote_id=q.id and (state='unresolved' or request_id=p_request)) then return false;end if;
  insert into public.mc_refund_attempts(quote_id,request_id,actor_id,amount_cents,reason) values(q.id,p_request,p_actor,p_amount,p_reason);
@@ -110,7 +110,7 @@ CREATE OR REPLACE FUNCTION public.mc_offer_eligible(q quotes)
 AS $function$
  select coalesce(q.status in ('ready','ready_to_dispatch') and q.payment_status='paid' and q.assigned_driver_id is null and q.test_archived_at is null and q.completed_at is null and q.picked_up_at is null
  and q.driver_accepted_at is null and q.driver_workflow_status is distinct from 'picked_up'
- and not exists(select 1 from public.mc_refund_attempts x where x.quote_id=q.id and x.state='unresolved')
+ and not exists(select 1 from public.mc_refund_attempts x where x.quote_id=q.id and x.state in ('unresolved','recorded'))
  and q.approved_price>0 and nullif(trim(q.pickup_city),'') is not null and nullif(trim(q.delivery_city),'') is not null
  and upper(trim(q.pickup_state))=upper(trim(q.delivery_state))
  and q.job_category in ('general','auto_parts')
