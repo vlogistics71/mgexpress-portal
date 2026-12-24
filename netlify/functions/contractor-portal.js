@@ -1,10 +1,19 @@
 "use strict";
-const {randomBytes,createHash}=require("node:crypto");
+const {randomBytes,createHash,scrypt,timingSafeEqual}=require("node:crypto");
+const {promisify}=require("node:util");
+const derive=promisify(scrypt);
 const {requireDispatchAccess,supabaseRequest,sendResendEmail,toJsonResponse}=require("./_shared");
 const HOST="portal.migenteexpress.com", ORIGIN="https://"+HOST, COOKIE="__Secure-mg_contractor";
 const PATH="/.netlify/functions/contractor-portal";
 const HEX=/^[a-f0-9]{64}$/, UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const newToken=()=>randomBytes(32).toString("hex"), hash=t=>createHash("sha256").update(t).digest("hex");
+const passwordEnabled=()=>process.env.CONTRACTOR_PASSWORD_ENABLED==="true";
+const validPassword=p=>typeof p==="string"&&[...p].length>=15&&Buffer.byteLength(p,"utf8")<=256;
+const contractorNumber=n=>typeof n==="string"&&/^(?:MC-)?[1-9][0-9]{0,14}$/i.test(n.trim())?n.trim().replace(/^MC-/i,""):null;
+const kdf=(p,salt)=>derive(p,Buffer.from(salt,"hex"),32,{N:131072,r:8,p:1,maxmem:160*1024*1024});
+async function passwordHash(p){const salt=randomBytes(16).toString("hex");return "scrypt-v1:"+salt+":"+(await kdf(p,salt)).toString("hex");}
+async function passwordMatches(p,credential){const m=/^scrypt-v1:([a-f0-9]{32}):([a-f0-9]{64})$/.exec(credential||"");const actual=await kdf(p,m?m[1]:"0".repeat(32));return Boolean(m)&&timingSafeEqual(actual,Buffer.from(m[2],"hex"));}
+async function emailPasswordLink(email,token){return sendResendEmail({from:"MG Express <quotes@notify.migenteexpress.com>",to:[email],subject:"MG Express — set or reset contractor password",text:"Open this private link to set or reset your contractor password. It expires in 30 minutes and can only be used once. Do not forward it.\n\n"+ORIGIN+"/contractor-portal.html#"+token+"\n\nIf you did not request this, you can ignore this email or contact dispatch.\n\nMG Express"});}
 const fail=(m,s=400)=>Object.assign(Error(m),{statusCode:s});
 const first=r=>Array.isArray(r)?r[0]:null;
 const header=(e,k)=>Object.entries(e.headers||{}).find(([key])=>key.toLowerCase()===k)?.[1]||"";
@@ -121,7 +130,7 @@ exports.handler=async event=>{
     const token=newToken();
     const email=await rpc("mc_issue_invite",{p_id:id,p_actor:user.id,p_hash:hash(token)});
     if(typeof email!=="string"||!/^[^\s@<>,;]+@[^\s@<>,;]+\.[^\s@<>,;]+$/.test(email))throw fail("Invalid registered business email.");
-    const result=await sendResendEmail({from:"MG Express <quotes@notify.migenteexpress.com>",to:[email],subject:"MG Express — contractor portal sign-in",text:"Hello,\n\nYour MG Express contractor portal sign-in link is below. Open it and select Sign in. This single-use link expires in 30 minutes. Do not forward it.\n\n"+ORIGIN+"/contractor-portal.html#"+token+"\n\nIf you did not request access, contact MG Express.\n\nMG Express"});
+    const result=passwordEnabled()?await emailPasswordLink(email,token):await sendResendEmail({from:"MG Express <quotes@notify.migenteexpress.com>",to:[email],subject:"MG Express — contractor portal sign-in",text:"Hello,\n\nYour MG Express contractor portal sign-in link is below. Open it and select Sign in. This single-use link expires in 30 minutes. Do not forward it.\n\n"+ORIGIN+"/contractor-portal.html#"+token+"\n\nIf you did not request access, contact MG Express.\n\nMG Express"});
     if(!result.configured||!result.data?.id)throw fail("Email delivery request could not be confirmed.",503);
     return reply(200,{ok:true,sent_to:email});
    }
@@ -137,7 +146,34 @@ exports.handler=async event=>{
    }
    throw fail("Unknown action.");
   }
+  if(b.action==="auth_mode")return reply(200,{ok:true,password_login:passwordEnabled()});
+  if(["password_login","password_setup","password_recovery"].includes(b.action)){
+   if(!passwordEnabled())throw fail("Password access is not enabled yet.",503);
+   const kind=b.action==="password_login"?"login":b.action==="password_setup"?"setup":"recovery";
+   if(kind==="setup"){
+    if(typeof b.token!=="string"||!HEX.test(b.token)||!validPassword(b.password))throw fail("Enter a valid invitation and a password of at least 15 characters.");
+    if(await rpc("mc_auth_budget",{p_kind:kind})!==true)throw fail("Too many requests. Try again shortly.",429);
+    const ok=await rpc("mc_set_password",{p_invite:hash(b.token),p_credential:await passwordHash(b.password)});
+    if(ok!==true)throw fail("Invalid or expired invitation. Request a new password link.",400);
+    return reply(200,{ok:true},cookieFor("",0));
+   }
+   const number=contractorNumber(b.number);
+   if(kind==="recovery"){
+    if(await rpc("mc_auth_budget",{p_kind:kind})!==true)return reply(200,{ok:true});
+    if(number){const token=newToken(),email=await rpc("mc_password_recovery",{p_number:number,p_hash:hash(token)});if(typeof email==="string"){try{await emailPasswordLink(email,token);}catch{/* Generic response prevents account enumeration; dispatch can reissue. */}}}
+    return reply(200,{ok:true});
+   }
+   if(!number||typeof b.password!=="string"||Buffer.byteLength(b.password,"utf8")>256||!b.password)throw fail("Invalid contractor number or password.",401);
+   if(await rpc("mc_auth_budget",{p_kind:kind})!==true)throw fail("Too many requests. Try again shortly.",429);
+   const found=await rpc("mc_password_lookup",{p_number:number});
+   const ok=await passwordMatches(b.password,found?.credential);
+   if(!ok||!found?.id)throw fail("Invalid contractor number or password. Try again later or request a reset.",401);
+   const session=newToken();
+   if(await rpc("mc_password_session",{p_id:found.id,p_credential:found.credential,p_session:hash(session)})!==true)throw fail("Invalid contractor number or password.",401);
+   return reply(200,{ok:true},cookieFor(session,28800));
+  }
   if(b.action==="redeem"){
+   if(passwordEnabled())throw fail("Use this invitation to set your password.",400);
    if(typeof b.token!=="string"||!HEX.test(b.token))throw fail("Invalid or expired sign-in link.",401);
    const session=newToken(),ok=await rpc("mc_redeem_invite",{p_invite:hash(b.token),p_session:hash(session)});
    if(ok!==true)throw fail("Invalid or expired sign-in link. Request a new link from dispatch.",401);
@@ -202,4 +238,4 @@ exports.handler=async event=>{
   return reply(status,{error:message},status===401?cookieFor("",0):undefined);
  }
 };
-exports._test={hash,sessionToken,driverInput,cookieFor};
+exports._test={hash,sessionToken,driverInput,cookieFor,validPassword,contractorNumber,passwordHash,passwordMatches};
