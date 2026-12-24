@@ -48,6 +48,31 @@ async function findCompletedCheckoutSession(quoteId) {
   return null;
 }
 
+const rpc=(name,args)=>supabaseRequest("rpc/"+name,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(args)});
+async function reconcileReservedRefund(quoteId,refundId){
+ if(!/^re_[a-zA-Z0-9]+$/.test(refundId))return toJsonResponse(400,{error:"Enter the Stripe refund ID (re_...)."});
+ const refund=await stripeRequest("refunds/"+encodeURIComponent(refundId));
+ const request=String(refund.metadata?.mg_request_id||"");
+ if(refund.metadata?.quote_id!==quoteId||!request||!/^[a-zA-Z0-9_-]{1,80}$/.test(request))return toJsonResponse(409,{error:"Refund does not match a reserved MG Express request."});
+ const rows=await supabaseRequest("mc_refund_attempts?select=request_id,amount_cents,state,reason&quote_id=eq."+encodeURIComponent(quoteId)+"&request_id=eq."+encodeURIComponent(request)+"&state=eq.unresolved");
+ const pending=rows?.[0];
+ if(!pending||Number(pending.amount_cents)!==Number(refund.amount))return toJsonResponse(409,{error:"No matching unresolved refund reservation."});
+ const session=await findCompletedCheckoutSession(quoteId);
+ if(!session||String(session.payment_intent)!==String(refund.payment_intent))return toJsonResponse(409,{error:"Refund payment could not be matched to this delivery."});
+ if(["failed","canceled"].includes(refund.status)){
+  if(await rpc("mc_fail_refund",{p_quote:quoteId,p_request:request,p_stripe:refund.id})!==true)return toJsonResponse(409,{error:"Refund reservation changed."});
+  return toJsonResponse(200,{ok:true,message:"Verified failed or canceled refund recorded. No refund was initiated."});
+ }
+ if(refund.status!=="succeeded")return toJsonResponse(409,{error:"Refund remains pending or unresolved. No new refund initiated."});
+ const charge=await stripeRequest("charges/"+encodeURIComponent(refund.charge));
+ const refunded=Number(charge.amount_refunded),paid=Number(charge.amount);
+ if(!Number.isFinite(refunded)||!Number.isFinite(paid)||paid<=0||refunded<Number(refund.amount))return toJsonResponse(409,{error:"Stripe charge totals require review."});
+ const status=refunded>=paid?"refunded":"partially_refunded";
+ const note="[REFUND RECONCILED "+new Date().toISOString()+"] "+money(Number(refund.amount))+"; Stripe refund: "+refund.id+"; reason: "+pending.reason;
+ if(await rpc("mc_record_refund",{p_quote:quoteId,p_request:request,p_stripe:refund.id,p_status:status,p_audit:note})!==true)return toJsonResponse(409,{error:"Refund reservation changed."});
+ try{await reconcileSession(session);}catch(error){console.warn("Refund ledger sync pending",{code:error?.statusCode||500});}
+ return toJsonResponse(200,{ok:true,message:"Verified Stripe refund recorded. No new refund or email was sent."});
+}
 function money(cents) {
   return new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(cents / 100);
 }
@@ -63,7 +88,8 @@ exports.handler = async function handler(event) {
     const reason = String(body.reason || "").trim().slice(0, 500);
     const requestId = String(body.request_id || crypto.randomUUID()).replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 80);
 
-    if (!quoteId) return toJsonResponse(400, { error: "quote_id is required" });
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(quoteId)) return toJsonResponse(400, { error: "Valid quote_id is required" });
+    if(body.reconcile_only===true)return await reconcileReservedRefund(quoteId,String(body.stripe_refund_id||"").trim());
     if (!reason) return toJsonResponse(400, { error: "A refund reason is required." });
     if (!["full", "partial"].includes(refundType)) return toJsonResponse(400, { error: "Choose a full or partial refund." });
 
@@ -99,11 +125,11 @@ exports.handler = async function handler(event) {
       amount: String(requestedCents),
       reason: "requested_by_customer",
       "metadata[quote_id]": String(quote.id),
+      "metadata[mg_request_id]": requestId,
       "metadata[job_number]": String(quote.job_number || ""),
       "metadata[dispatch_reason]": reason,
       "metadata[authorized_by]": String(dispatch.user?.email || dispatch.user?.id || "dispatch")
     });
-    const rpc=(name,args)=>supabaseRequest("rpc/"+name,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(args)});
     // Serialize refunds and contractor handoffs on the quote row before external money movement.
     const reserved=await rpc("mc_reserve_refund",{p_quote:quote.id,p_request:requestId,p_actor:dispatch.user.id,p_amount:requestedCents,p_reason:reason});
     if(reserved!==true)return toJsonResponse(409,{error:"Refund cannot start: job changed, contractor custody unresolved, or a previous refund requires reconciliation. Check Stripe before retrying."});
@@ -129,14 +155,14 @@ exports.handler = async function handler(event) {
 
     let customerEmailSent = false;
     if (quote.customer_email) {
-      const email = await sendResendEmail({
+      try{const email = await sendResendEmail({
         from: "MG Express Billing <billing@notify.migenteexpress.com>",
         to: quote.customer_email,
         subject: `MG Express Refund Issued — ${quote.job_number || quote.id}`,
         html: `<div style="font-family:Arial,sans-serif;line-height:1.5;color:#17221e"><h2>Your refund has been issued</h2><p>MG Express issued a refund of <strong>${money(Number(refund.amount || requestedCents))}</strong> for job ${quote.job_number || quote.id}.</p><p>The credit will return to the original payment method. Your bank controls when it appears on your account.</p><p><strong>Reason:</strong> ${reason.replace(/[&<>"']/g, value => ({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#039;"}[value]))}</p></div>`,
         text: `MG Express issued a refund of ${money(Number(refund.amount || requestedCents))} for job ${quote.job_number || quote.id}. The credit will return to the original payment method. Reason: ${reason}`
       });
-      customerEmailSent = Boolean(email.configured);
+      customerEmailSent = Boolean(email.configured);}catch(error){console.warn("Refund recorded; customer notification failed",{quote_id:quote.id});}
     }
 
     // Accounting only: do not repeat an already-issued refund if ledger sync fails.
