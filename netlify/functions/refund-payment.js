@@ -7,8 +7,8 @@ const {
   parseAmountToCents,
   requireDispatchAccess,
   sendResendEmail,
-  toJsonResponse,
-  updateQuoteById
+  supabaseRequest,
+  toJsonResponse
 } = require("./_shared");
 
 async function stripeRequest(path, options = {}) {
@@ -55,6 +55,7 @@ function money(cents) {
 exports.handler = async function handler(event) {
   try {
     if (event.httpMethod !== "POST") return toJsonResponse(405, { error: "Method not allowed" });
+    if(!isProductionRequest(event)||(process.env.CONTEXT&&process.env.CONTEXT!=="production"))return toJsonResponse(403,{error:"Refunds are available only in production."});
     const dispatch = await requireDispatchAccess(event);
     const body = event.body ? JSON.parse(event.body) : {};
     const quoteId = String(body.quote_id || "").trim();
@@ -66,12 +67,13 @@ exports.handler = async function handler(event) {
     if (!reason) return toJsonResponse(400, { error: "A refund reason is required." });
     if (!["full", "partial"].includes(refundType)) return toJsonResponse(400, { error: "Choose a full or partial refund." });
 
-    const quote = await loadQuoteById(quoteId, "id,job_number,customer_name,customer_email,approved_price,customer_charge,payment_status,status,special_instructions");
+    const quote = await loadQuoteById(quoteId, "id,job_number,customer_name,customer_email,approved_price,customer_charge,payment_status,status,special_instructions,master_contractor_offer_id");
     if (!quote) return toJsonResponse(404, { error: "Job not found" });
     if (!["paid", "partially_refunded"].includes(String(quote.payment_status || "").toLowerCase())) {
       return toJsonResponse(409, { error: "Only paid Stripe jobs can be refunded." });
     }
 
+    if(quote.master_contractor_offer_id&&!["cancelled","canceled","delivered","completed"].includes(quote.status))return toJsonResponse(409,{error:"Resolve contractor custody and cancel or complete the job before refunding."});
     const session = await findCompletedCheckoutSession(quote.id);
     if (!session) {
       return toJsonResponse(404, { error: "No completed Stripe payment was found for this job. A manually marked-paid job must be refunded outside Stripe." });
@@ -101,23 +103,29 @@ exports.handler = async function handler(event) {
       "metadata[dispatch_reason]": reason,
       "metadata[authorized_by]": String(dispatch.user?.email || dispatch.user?.id || "dispatch")
     });
-    const refund = await stripeRequest("refunds", {
+    const rpc=(name,args)=>supabaseRequest("rpc/"+name,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(args)});
+    // Serialize refunds and contractor handoffs on the quote row before external money movement.
+    const reserved=await rpc("mc_reserve_refund",{p_quote:quote.id,p_request:requestId,p_actor:dispatch.user.id,p_amount:requestedCents,p_reason:reason});
+    if(reserved!==true)return toJsonResponse(409,{error:"Refund cannot start: job changed, contractor custody unresolved, or a previous refund requires reconciliation. Check Stripe before retrying."});
+    let refund;
+    try{refund = await stripeRequest("refunds", {
       method: "POST",
       headers: {
         "Content-Type": "application/x-www-form-urlencoded",
         "Idempotency-Key": `mg-refund-${quote.id}-${requestId}`
       },
       body: params.toString()
-    });
+    });}catch(error){console.warn("Refund outcome requires reconciliation",{quote_id:quote.id,request_id:requestId,status:error.statusCode});return toJsonResponse(409,{error:"Refund outcome not confirmed. Check Stripe and reconcile the reserved request before retrying. No second refund will be initiated."});}
+    if(refund.status!=="succeeded"||!refund.id)return toJsonResponse(409,{error:"Stripe refund is not confirmed as succeeded. Reconcile the reserved request in Stripe before retrying.",refund_id:refund.id||null,refund_status:refund.status||"unknown"});
 
     const totalRefunded = refundedBefore + Number(refund.amount || requestedCents);
     const fullyRefunded = totalRefunded >= paidCents;
     const timestamp = new Date().toISOString();
     const auditLine = `[REFUND ${timestamp}] ${money(Number(refund.amount || requestedCents))} ${fullyRefunded ? "full" : "partial"}; reason: ${reason}; Stripe refund: ${refund.id}; authorized by: ${dispatch.user?.email || dispatch.user?.id || "dispatch"}`;
-    await updateQuoteById(quote.id, {
-      payment_status: fullyRefunded ? "refunded" : "partially_refunded",
-      special_instructions: [String(quote.special_instructions || "").trim(), auditLine].filter(Boolean).join("\n")
-    });
+    try{
+      const recorded=await rpc("mc_record_refund",{p_quote:quote.id,p_request:requestId,p_stripe:refund.id,p_status:fullyRefunded?"refunded":"partially_refunded",p_audit:auditLine});
+      if(recorded!==true)throw Error("Recording failed");
+    }catch(error){console.warn("Stripe refund succeeded, database reconciliation pending",{quote_id:quote.id,refund_id:refund.id});return toJsonResponse(409,{error:"Stripe refund succeeded, but recording requires reconciliation. Do not refund again.",refund_id:refund.id});}
 
     let customerEmailSent = false;
     if (quote.customer_email) {
