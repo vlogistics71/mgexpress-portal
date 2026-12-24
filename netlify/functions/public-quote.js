@@ -646,14 +646,15 @@ exports.handler = async function handler(event) {
       "business_to_business",
       "business_to_residential",
       "residential_to_business",
-      "residential_to_residential"
+      "residential_to_residential",
+      "airport_pickup"
     ]);
     const requestedDeliveryType = clean(input.delivery_type, 100);
     const deliveryType = allowedDeliveryTypes.has(requestedDeliveryType) ? requestedDeliveryType : null;
     const pickupBusinessName = clean(input.pickup_business_name, 160);
     const deliveryBusinessName = clean(input.delivery_business_name, 160);
     if (requestSource === "website" && !deliveryType) {
-      return response(400, { error: "Select whether pickup and delivery are businesses or residences." }, origin);
+      return response(400, { error: "Select a delivery type." }, origin);
     }
     if (requestSource === "website" && deliveryType?.startsWith("business_to_") && !pickupBusinessName) {
       return response(400, { error: "Enter the pickup business name." }, origin);
@@ -719,6 +720,7 @@ exports.handler = async function handler(event) {
       return response(400, { error: "A valid request_key is required for multi-stop quotes." }, origin);
     }
     const instructionParts = [
+      deliveryType === "airport_pickup" ? "AIRPORT PICKUP — DISPATCH VERIFICATION REQUIRED | Confirm pickup facility, shipment readiness and carrier release authorization by email before approval or assignment." : "",
       scheduledDate ? `Requested pickup date: ${scheduledDate}` : "",
       company ? `Company: ${company}` : "",
       pickupBusinessName && deliveryType?.startsWith("business_to_") ? `Pickup business: ${pickupBusinessName}` : "",
