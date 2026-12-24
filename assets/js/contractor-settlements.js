@@ -19,7 +19,7 @@ function exportCSV(batch){
  const rows=[["Settlement ID",batch.id],["Contractor","MC-"+batch.number,batch.company],["Week starting",batch.week_start],["Status",batch.status],["Approved at",batch.approved_at],["Recorded paid at",batch.paid_at||""],["Payment method",batch.payment_method||""],["Payment reference",batch.payment_reference||""],[],["Job","Completed at","Rate %","Contractor amount USD"],...batch.items.map(i=>[i.job_number,i.completed_at,i.rate,Number(i.amount).toFixed(2)]),["Total","","", (sum(batch.items,"amount")/100).toFixed(2)]];
  const url=URL.createObjectURL(new Blob([rows.map(r=>r.map(safe).join(",")).join("\r\n")],{type:"text/csv;charset=utf-8"}));const a=el("a");a.href=url;a.download="MG-Express-MC-"+batch.number+"-"+batch.week_start+"-"+batch.id.slice(0,8)+".csv";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
-function button(t,fn){const b=el("button",t);b.type="button";b.onclick=fn;return b;}
+function button(t,fn){const b=el("button",t);b.type="button";b.onclick=fn;if(t==="Record external payment"||t==="Download statement (CSV)")b.classList.add("mc-primary");return b;}
 function render(){
  const current=$("contractor").value,root=$("deliveries"),out=$("settlements"),metrics=$("metrics");root.replaceChildren();out.replaceChildren();metrics.replaceChildren();
  const d=data.deliveries||[],s=data.settlements||[],approved=s.filter(x=>x.status==="approved"),paid=s.filter(x=>x.status==="paid"),holds=s.filter(x=>x.status==="hold");
