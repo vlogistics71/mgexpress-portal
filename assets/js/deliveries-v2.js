@@ -860,6 +860,10 @@
     return !isCancelled(delivery) && !isComplete(delivery);
   }
 
+  function canReconcileRefund(delivery) {
+    return ["paid","partially_refunded","refunded"].includes(clean(delivery.payment_status));
+  }
+
   function canRefundPayment(delivery) {
     return ["paid", "partially_refunded"].includes(clean(delivery.payment_status));
   }
@@ -888,7 +892,7 @@
     if (canMarkPaid(delivery)) {
       buttons.push(`<button class="action-btn secondary" type="button" data-details-action="paid" data-delivery-id="${id}">Mark Paid</button>`);
     }
-    if (hasJobManagementOptions(delivery) || canRetryCancellationEmail(delivery) || canRefundPayment(delivery)) {
+    if (hasJobManagementOptions(delivery) || canRetryCancellationEmail(delivery) || canReconcileRefund(delivery)) {
       buttons.push(`<button class="action-btn secondary" type="button" data-details-action="unassign-problem" data-delivery-id="${id}">Manage Job</button>`);
     }
     return buttons.join("");
@@ -2514,6 +2518,7 @@
           ${hasJobManagementOptions(delivery) ? '<button type="button" class="action-btn secondary" data-job-action="problem">Report a Problem</button>' : ""}
           ${canCancelDelivery(delivery) && !delivery.master_contractor_offer_id ? '<button type="button" class="action-btn danger-btn" data-job-action="cancel-notify">Cancel &amp; Notify Customer</button>' : ""}
           ${canRefundPayment(delivery) && (!delivery.master_contractor_offer_id || isCancelled(delivery) || isComplete(delivery)) ? '<button type="button" class="action-btn danger-btn" data-job-action="refund">Issue Refund</button>' : ""}
+          ${canReconcileRefund(delivery) ? '<button type="button" class="action-btn secondary" data-job-action="reconcile-refund">Verify Existing Stripe Refund</button>' : ""}
           ${canRetryCancellationEmail(delivery) ? '<button type="button" class="action-btn danger-btn" data-job-action="retry-cancellation-email">Retry Cancellation Email</button>' : ""}
           ${hasJobManagementOptions(delivery) ? '<button type="button" class="action-btn danger-btn" data-job-action="delete-test">Remove Test Job</button>' : ""}
           <button type="button" class="action-btn secondary" data-job-action="back">Go Back</button>
@@ -2559,6 +2564,10 @@
       if (!canRefundPayment(delivery)) return;
       close();
       issuePaymentRefund(delivery).catch(error => showToast(error.message || "Unable to issue refund.", "error"));
+    });
+    dialog.querySelector('[data-job-action="reconcile-refund"]')?.addEventListener("click", () => {
+      close();
+      issuePaymentRefund(delivery,true).catch(error => showToast(error.message || "Unable to reconcile refund.", "error"));
     });
     dialog.querySelector('[data-job-action="retry-cancellation-email"]')?.addEventListener("click", () => {
       if (!canRetryCancellationEmail(delivery)) return;
@@ -2997,9 +3006,9 @@
     }
   }
 
-  async function issuePaymentRefund(delivery) {
+  async function issuePaymentRefund(delivery, reconcileOnly=false) {
     const originalAmount = Number(delivery.customer_charge ?? delivery.approved_price ?? 0);
-    const choice = window.prompt(
+    const choice = reconcileOnly ? "RECONCILE" : window.prompt(
       `Refund ${delivery.job_number || "this job"}. Enter FULL for the remaining balance, a dollar amount for a partial refund, or RECONCILE to verify a previously attempted Stripe refund without sending money.\n\nOriginal customer amount: ${formatMoney(originalAmount)}`,
       "FULL"
     );
