@@ -47,7 +47,7 @@ exports.handler=async event=>{
   let claims;try{claims=JSON.parse(Buffer.from(String(event.headers?.authorization||event.headers?.Authorization||"").split(" ")[1].split(".")[1],"base64url").toString());}catch{throw error("Sign in again.",401);}
   if(claims.aal!=="aal2")throw error("Complete dispatch two-factor authentication before making changes.",403);
   if(b.action==="create"){
-   const row=validate({...b.record,status:"pending"});
+   const row=validate({...b.record,status:b.record?.status==="active"?"active":"inactive"});
    const result=first(await write("master_contractors","POST",{...row,created_by:user.id,updated_by:user.id}));
    if(!result)throw error("Contractor could not be created.",503);
    return toJsonResponse(200,{ok:true,contractor:result});
