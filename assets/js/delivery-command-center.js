@@ -808,7 +808,8 @@
       business_to_business: "Business to Business",
       business_to_residential: "Business to Residential",
       residential_to_business: "Residential to Business",
-      residential_to_residential: "Residential to Residential"
+      residential_to_residential: "Residential to Residential",
+          airport_pickup: "Airport Pickup"
     };
     return map[helpers.clean(value)] || "-";
   }
