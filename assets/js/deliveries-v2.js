@@ -885,6 +885,8 @@
     }
     if (canAssignDriver(delivery)) {
       buttons.push(`<button class="action-btn secondary" type="button" data-details-action="assign" data-delivery-id="${id}">${delivery.assigned_driver_id ? "Reassign Driver" : "Assign Driver"}</button>`);
+    } else if (delivery.master_contractor_offer_id && !isComplete(delivery) && !isCancelled(delivery)) {
+      buttons.push(`<button class="action-btn secondary" type="button" data-details-action="contractor-offers" data-delivery-id="${id}">Manage Contractor</button>`);
     }
     if (canMarkReady(delivery)) {
       buttons.push(`<button class="action-btn secondary" type="button" data-details-action="ready" data-delivery-id="${id}">Mark Ready</button>`);
@@ -1815,8 +1817,7 @@
         <div class="ios-price">${visibleTotal != null ? formatMoney(visibleTotal) : "Pricing pending"}</div>
         <div class="ios-payment-line">${paymentBadgeMarkup(delivery.payment_status)} <span>${paymentCopy}${!hasApprovedPrice ? " · Quote not yet approved" : ""}</span></div>
         ${needsReview && reviewCopy ? `<div class="ios-review-alert">${escapeHtml(reviewCopy)}</div>` : ""}
-        ${delivery.master_contractor_offer_id ? `<div class="ios-review-alert"><strong>Contractor-funded delivery</strong> · No direct-driver payroll. Use Master Contractor Offers for cancellation or driver replacement; notify the customer separately.</div>` : ""}
-        ${!readOnlyMode && (delivery.master_contractor_offer_id || (!isCancelled(delivery) && !isComplete(delivery))) ? `<button type="button" class="action-btn secondary" data-details-action="contractor-offers" data-delivery-id="${escapeHtml(String(delivery.id))}">Master Contractor Offers</button>` : ""}
+        ${delivery.master_contractor_offer_id ? `<div class="ios-review-alert"><strong>Contractor-funded delivery</strong> · No direct-driver payroll. Use Manage Contractor for cancellation or driver replacement; notify the customer separately.</div>` : ""}
         ${String(delivery.special_instructions||"").includes("AIRPORT PICKUP — DISPATCH VERIFICATION REQUIRED") ? `<div class="ios-review-alert"><strong>Airport pickup — manual release review required</strong><br>Before approving payment or assigning a driver, confirm the exact facility, shipment availability, carrier authorization and any applicable customs release and cargo charges. Contact the customer for missing paperwork. Do not dispatch until verified. Secure document upload is not yet enabled.</div>` : ""}
         ${!readOnlyMode && clean(delivery.status)==="awaiting_reschedule" ? `<div class="ios-review-alert">Revised schedule awaiting confirmation · Withdraw the offer before editing or sending a regular payment link.</div>
         <div class="mg-held-offer-actions"><button type="button" class="action-btn secondary" data-details-action="edit-held-offer" data-delivery-id="${escapeHtml(String(delivery.id))}">Edit Job</button><button type="button" class="action-btn secondary" data-details-action="manage-held-offer" data-delivery-id="${escapeHtml(String(delivery.id))}">Manage Offer</button></div>` : ""}
@@ -3511,6 +3512,14 @@
     });
 
     elements.assignModal.addEventListener("click", event => {
+      if (event.target.closest("[data-assign-contractor]")) {
+        const delivery=resolveSelectedDeliveryForAssignment();
+        if(state.isAssigning || !delivery || !canAssignDriver(delivery)) return;
+        if(!window.MGContractorOffers){showToast("Contractor offers unavailable. Refresh and try again.","error");return;}
+        closeModal(elements.assignModal);
+        window.MGContractorOffers.open(delivery,{onClose:()=>openDeliveryDetails(delivery.id).catch(error=>showToast(error.message||"Unable to reopen job.","error"))}).catch(error=>{showToast(error.message||"Unable to open contractor offers.","error");openDeliveryDetails(delivery.id).catch(()=>{});});
+        return;
+      }
       if (event.target === elements.assignModal || event.target.closest("[data-close-modal='assignModal']")) {
         closeModal(elements.assignModal);
         return;
