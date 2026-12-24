@@ -3,7 +3,7 @@
 const $=id=>document.getElementById(id),el=(tag,text)=>{const n=document.createElement(tag);n.textContent=text;return n;};
 let token=location.hash.slice(1);history.replaceState(null,"",location.pathname);
 const preview=location.hostname.startsWith("deploy-preview-");
-async function api(action,extra={}){const r=await fetch("/.netlify/functions/contractor-portal",{method:"POST",headers:{"Content-Type":"application/json"},credentials:"same-origin",cache:"no-store",body:JSON.stringify({action,...extra})});const j=await r.json();if(!r.ok||!j.ok)throw Object.assign(Error(j.error||"Request failed."),{status:r.status});return j;}
+async function api(action,extra={}){const r=await fetch(action.startsWith("password_")?"/api/contractor-auth":"/.netlify/functions/contractor-portal",{method:"POST",headers:{"Content-Type":"application/json"},credentials:"same-origin",cache:"no-store",body:JSON.stringify({action,...extra})});const j=await r.json();if(!r.ok||!j.ok)throw Object.assign(Error(j.error||"Request failed."),{status:r.status});return j;}
 function say(s){$("message").textContent=s;}
 let passwordMode=false;
 function login(view){$("workspace").hidden=true;$("sign-out").hidden=true;$("login").hidden=false;
