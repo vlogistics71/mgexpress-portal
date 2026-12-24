@@ -3000,12 +3000,22 @@
   async function issuePaymentRefund(delivery) {
     const originalAmount = Number(delivery.customer_charge ?? delivery.approved_price ?? 0);
     const choice = window.prompt(
-      `Refund ${delivery.job_number || "this job"}. Enter FULL for the remaining balance, or enter a dollar amount for a partial refund.\n\nOriginal customer amount: ${formatMoney(originalAmount)}`,
+      `Refund ${delivery.job_number || "this job"}. Enter FULL for the remaining balance, a dollar amount for a partial refund, or RECONCILE to verify a previously attempted Stripe refund without sending money.\n\nOriginal customer amount: ${formatMoney(originalAmount)}`,
       "FULL"
     );
     if (choice === null) return;
 
     const normalized = String(choice).trim();
+    if(normalized.toLowerCase()==="reconcile"){
+      const id=window.prompt("Enter the existing Stripe refund ID (re_...). This verifies a refund; it does not send money.");
+      if(!id?.trim())return;
+      const response=await fetch("/api/refund-payment",{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+await dispatchAccessToken()},body:JSON.stringify({quote_id:delivery.id,reconcile_only:true,stripe_refund_id:id.trim()})});
+      const data=await response.json().catch(()=>({}));
+      if(!response.ok)throw Error(data.error||"Unable to reconcile the refund.");
+      showToast(data.message||"Refund reconciliation recorded.","success");
+      await refreshDeliveries({keepSelection:delivery.id});
+      return;
+    }
     const isFull = normalized.toLowerCase() === "full";
     const partialAmount = isFull ? null : Number(normalized.replace(/[$,]/g, ""));
     if (!isFull && (!Number.isFinite(partialAmount) || partialAmount <= 0)) {
