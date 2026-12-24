@@ -25,7 +25,7 @@ function periodStart(period,today){
 function summarize(jobs,payments,invoices,period,today){
  const start=periodStart(period,today),inPeriod=v=>{const d=dayKey(v);return !!d&&d>=start&&d<=today;};
  const eligible=jobs.filter(j=>!isTest(j)&&!cancelled(j)&&done(j)&&inPeriod(j.completed_at));
- const costs=eligible.map(j=>j.master_contractor_offer_id?null:cents(j.driver_pay)),charges=eligible.map(j=>cents(j.customer_charge)??cents(j.approved_price));
+ const costs=eligible.map(j=>j.master_contractor_offer_id?(contractorCosts.get(j.id)??null):cents(j.driver_pay)),charges=eligible.map(j=>cents(j.customer_charge)??cents(j.approved_price));
  const sum=a=>a.reduce((n,v)=>n+v,0);
  const cost=costs.includes(null)?null:sum(costs),billed=charges.includes(null)?null:sum(charges);
  const margin=cost===null||billed===null?null:billed-cost;
@@ -51,6 +51,7 @@ function summarizeStripe(rows,period,today){
  const net=gross===null||fees===null?null:gross-refunded-fees;
  return {gross,refunded,fees,net,relevant};
 }
+let contractorCosts=new Map();
 let period="week",jobs=[],payments=[],invoices=[],stripeRows=[],loading=false,syncing=false,syncCursor=null,syncVerified=0,syncIgnored=0,ledgerReady=false,syncComplete=false;
 async function allRows(table,fields){
  const rows=[];for(let from=0;;from+=500){const {data,error}=await db.from(table).select(fields).order("id",{ascending:true}).range(from,from+499);if(error)throw error;rows.push(...(data||[]));if(!data||data.length<500)return rows;}
@@ -77,7 +78,8 @@ function render(){
  const unreconciled=jobs.filter(j=>!isTest(j)&&paid(j.payment_status)&&!verifiedJobs.has(j.id)).length;
  if(unreconciled)notes.push(unreconciled+" job(s) marked paid lack a linked verified Stripe charge; they may have been paid outside Stripe.");
  if(!invoices.length)notes.push("No saved invoice records yet.");
- if(jobs.some(j=>j.master_contractor_offer_id&&done(j)))notes.push("Contractor delivery cost reconciliation is pending; affected delivery cost and margin totals are withheld rather than treating contractor compensation as zero.");
+ if(jobs.some(j=>j.master_contractor_offer_id&&done(j)&&!contractorCosts.has(j.id)))notes.push("Some contractor delivery costs are not approved or are on hold. Affected delivery labor cost and margin totals are withheld rather than treating contractor compensation as zero.");
+ if(contractorCosts.size)notes.push("Approved and recorded-paid contractor costs are included in delivery labor costs; cancelled-job claims and operating expenses are not included.");
  notes.push("Stripe figures exclude payouts, disputes, non-Stripe payments and operating expenses. Incomplete sync may omit transactions; this is not net profit.");
  el("notice").textContent=notes.join(" ");
  const list=el("transactionList");list.replaceChildren();
@@ -99,6 +101,8 @@ async function load(){
  if(aal.error||!aal.data)throw Error("Unable to verify sign-in security.");
  if(aal.data.nextLevel==="aal2"&&aal.data.currentLevel!=="aal2"){location.replace("/index.html");return;}
  [jobs,payments,invoices]=await Promise.all([allRows("quotes","id,job_number,customer_name,special_instructions,status,driver_workflow_status,payment_status,customer_charge,approved_price,driver_pay,completed_at,master_contractor_offer_id"),allRows("payments","id,quote_id,amount,payment_status,created_at"),allRows("invoices","id,amount,payment_status")]);
+ contractorCosts=new Map();
+ try{const ids=jobs.filter(j=>j.master_contractor_offer_id&&done(j)).map(j=>j.id);const {data}=await db.auth.getSession();for(let i=0;i<ids.length;i+=200){const r=await fetch("/.netlify/functions/contractor-portal",{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+data.session.access_token},body:JSON.stringify({action:"admin_finance_costs",quote_ids:ids.slice(i,i+200)}),cache:"no-store"});const result=await r.json();if(!r.ok||!result.ok)throw Error("Contractor cost reconciliation unavailable");for(const row of result.rows||[]){const value=cents(row.amount);if(value!==null)contractorCosts.set(row.quote_id,value);}}}catch(e){contractorCosts.clear();}
  try{stripeRows=await readStripeRows();ledgerReady=true;}catch(e){ledgerReady=false;stripeRows=[];console.warn("Stripe ledger unavailable",e?.code||"unknown");}
  render();el("status").hidden=true;el("finance").hidden=false;
  window.dispatchEvent(new CustomEvent("mg-dispatch-ready",{detail:{email:user.email}}));

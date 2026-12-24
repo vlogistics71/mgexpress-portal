@@ -40,7 +40,7 @@ function open(c=null){
  }
  field("company_name","Company name","text",{required:true,max:160});field("owner_name","Owner / contact","text",{required:true,max:160});field("email","Business email","email",{required:true,max:200});field("phone","Business phone","tel",{max:40});field("market","Market / city","text",{required:true,max:100,default:"Denver"});field("state","State (2-letter code)","text",{required:true,max:2,default:"CO"});field("service_area","Service area / capabilities","textarea",{full:true,max:500});field("payout_percent","Negotiated payout (%)","number",{required:true,min:"0.01",maxNumber:"100",step:"0.01"});field("status","Status","select",{default:"pending",options:c?[["pending","Pending"],["active","Active"],["inactive","Inactive"]]:[["pending","Pending"]]});
  grid.append(el("h3","Onboarding verification","mc-full"));field("w9_verified","W-9 reviewed","checkbox");field("insurance_verified","Insurance coverage reviewed","checkbox");field("insurance_expires","Insurance expires","date");field("agreement_verified","Signed contractor agreement reviewed","checkbox");field("notes","Internal notes (no sensitive IDs or bank details)","textarea",{full:true,max:2000});
- grid.append(el("p","Activation requires verified W-9, signed agreement and current insurance. Portal invitations are managed separately. Contractor dispatch and payouts are not enabled.","mc-note mc-full"));
+ grid.append(el("p","Activation requires verified W-9, signed agreement and current insurance. Portal invitations are managed separately. See Contractor Payroll for settlement availability.","mc-note mc-full"));
  if(editable){const save=el("button",c?"Save changes":"Create contractor","mc-primary mc-full");save.type="submit";grid.append(save);f.onsubmit=async e=>{e.preventDefault();if(busy)return;busy=true;save.disabled=true;try{const record=Object.fromEntries(Object.entries(fields).map(([k,v])=>[k,v.type==="checkbox"?v.checked:v.value]));const r=await api(c?"update":"create",{id:c?.id,version:c?.updated_at,record});await load();open(r.contractor);}catch(e){$("mc-dialog-status").textContent=e.message;}finally{busy=false;save.disabled=false;}};}
  root.append(f);
  if(c){const roster=el("section");roster.append(el("h3","Driver roster"),el("p","Link existing active driver records. Roster approval does not change their existing direct-driver access, job assignments or payments."));
@@ -77,13 +77,13 @@ function open(c=null){
   access.append(button("Revoke portal access",()=>run(async()=>{if(!confirm("Revoke this contractor’s portal access and sign-in links?"))return;await portal("admin_revoke");await reloadAccess();})),requests);
   root.append(access);
   const payout=el("section");
-  payout.append(el("h3","Contractor payouts"),el("p","Separate from direct-driver payroll. These are planned amounts, not earned or payable."));
+  payout.append(el("h3","Contractor payouts"),el("p","Offer planning only. Open Contractor Payroll for approved and paid statements."));
   const payoutRows=el("div");
   payout.append(button("View payout planning",()=>run(async()=>{
    const result=await portal("admin_payout_planning");
    const money=n=>new Intl.NumberFormat("en-US",{style:"currency",currency:"USD"}).format(n);
    const rows=result.rows||[],planned=rows.filter(r=>r.status==="planned").reduce((n,r)=>n+Math.round(Number(r.amount)*100),0)/100;
-   payoutRows.replaceChildren(el("p","Proposed: "+money(planned)+" · Payable: "+money(result.payable)));
+   payoutRows.replaceChildren(el("p","Proposed: "+money(planned)+" · Offer planning only"));
    if(!rows.length)payoutRows.append(el("p","No planned contractor payouts yet."));
    for(const row of rows)payoutRows.append(el("p",String(row.job_number||"Job")+" · "+money(row.amount)+" · "+(({planned:"Proposed, not earned",in_progress:"Dispatched, not earned",completion_review:"Completed, awaiting settlement review",hold:"On hold",void:"Void"})[row.status]||"Review required")));
   })),payoutRows);

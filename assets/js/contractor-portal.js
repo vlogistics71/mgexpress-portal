@@ -55,11 +55,30 @@ async function loadPayouts(){
  const root=$("payout-list");root.replaceChildren();$("planned-total").textContent="—";$("payable-total").textContent="—";
  if(preview){root.append(el("p","Design preview only. No actual payout records."));return;}
  const money=n=>new Intl.NumberFormat("en-US",{style:"currency",currency:"USD"}).format(n);
- try{const data=await api("payout_planning");const rows=data.rows||[];$("planned-total").textContent=money(rows.filter(x=>x.status==="planned").reduce((n,x)=>n+Math.round(Number(x.amount)*100),0)/100);$("payable-total").textContent=money(data.payable);list("payout-list",rows,"No contractor payout planning records yet.",r=>[String(r.job_number||"Job")+" · "+money(r.amount),({planned:"Proposed — awaiting final assignment",in_progress:"Dispatched — not earned",completion_review:"Completed — awaiting settlement review",hold:"On hold — contact dispatch",void:"Void — offer no longer eligible"})[r.status]||"Review required"]);}catch(e){if(e.status===401)login();root.append(el("p",e.message));}
+ try{const data=await api("payout_planning");const rows=data.rows||[];$("planned-total").textContent=money(rows.filter(x=>x.status==="planned").reduce((n,x)=>n+Math.round(Number(x.amount)*100),0)/100);$("payable-total").textContent=money(rows.filter(x=>x.status==="completion_review").reduce((n,x)=>n+Math.round(Number(x.amount)*100),0)/100);list("payout-list",rows,"No contractor payout planning records yet.",r=>[String(r.job_number||"Job")+" · "+money(r.amount),({planned:"Proposed — awaiting final assignment",in_progress:"Dispatched — not earned",completion_review:"Completed — see weekly settlements for approval status",hold:"On hold — contact dispatch",void:"Void — offer no longer eligible"})[r.status]||"Review required"]);}catch(e){if(e.status===401)login();root.append(el("p",e.message));}
 }
+function weekStart(v){const d=new Date(v+"T00:00:00Z");if(!Number.isFinite(d.getTime()))throw Error("Choose a valid date.");d.setUTCDate(d.getUTCDate()-((d.getUTCDay()+6)%7));return d.toISOString().slice(0,10);}
+const denverDay=v=>{const p=Object.fromEntries(new Intl.DateTimeFormat("en-CA",{timeZone:"America/Denver",year:"numeric",month:"2-digit",day:"2-digit"}).formatToParts(new Date(v)).map(x=>[x.type,x.value]));return p.year+"-"+p.month+"-"+p.day;};
+$("settlement-week").value=weekStart(denverDay(new Date()));
+async function loadSettlements(){
+ const root=$("settlement-list"),summary=$("settlement-summary");root.replaceChildren();summary.replaceChildren();
+ if(preview){root.append(el("p","Fictional design preview; no actual statements."));return;}
+ const cents=n=>Math.round(Number(n)*100),money=n=>new Intl.NumberFormat("en-US",{style:"currency",currency:"USD"}).format(n/100),sum=rows=>rows.reduce((n,x)=>n+cents(x.amount),0);
+ try{
+  const week=weekStart($("settlement-week").value);$("settlement-week").value=week;
+  const {data}=await api("settlements",{week});const rows=data.deliveries||[],batches=data.settlements||[],total=state=>batches.filter(x=>x.status===state).reduce((n,b)=>n+sum(b.items),0);
+  for(const [label,value] of [["Pending approval",sum(rows.filter(x=>x.status==="pending"))],["Approved unpaid",total("approved")],["Recorded paid",total("paid")],["Held",sum(rows.filter(x=>x.status==="hold"))+total("hold")]]){const card=el("article","");card.append(el("strong",money(value)),el("small",label));summary.append(card);}
+  const daily=new Map();for(const row of [...rows,...batches.flatMap(b=>b.items)]){const key=denverDay(row.completed_at);daily.set(key,(daily.get(key)||0)+cents(row.amount));}
+  if(daily.size){root.append(el("h3","Daily delivery compensation"));for(const [d,amount] of [...daily].sort((a,b)=>a[0].localeCompare(b[0])))root.append(el("p",d+" · "+money(amount)+" (includes pending or held amounts)"));}
+  if(!rows.length&&!batches.length)root.append(el("p","No completed deliveries or settlements this week."));
+  for(const b of batches){const card=el("article","");card.append(el("h3","Settlement · "+b.status),el("p",money(sum(b.items))+" · "+b.items.length+" deliveries"),el("p","Approved: "+denverDay(b.approved_at)));if(b.paid_at)card.append(el("p","Payment recorded: "+denverDay(b.paid_at)));if(b.review_required)card.append(el("p","A delivery requires review. Contact dispatch."));for(const i of b.items)card.append(el("p",(i.job_number||"Delivery")+" · "+denverDay(i.completed_at)+" · "+money(cents(i.amount))));const button=el("button","Download CSV statement");button.type="button";button.onclick=()=>{const safe=v=>{let s=String(v??"");if(/^[\s]*[=+\-@]/.test(s)||/^[\t\r\n]/.test(s))s="'"+s;return '"'+s.replaceAll('"','""')+'"';};const data=[["Week",b.week_start],["Status",b.status],["Job","Completed","Amount USD"],...b.items.map(i=>[i.job_number,i.completed_at,Number(i.amount).toFixed(2)]),["Total","",(sum(b.items)/100).toFixed(2)]];const url=URL.createObjectURL(new Blob([data.map(r=>r.map(safe).join(",")).join("\r\n")],{type:"text/csv"}));const a=el("a","");a.href=url;a.download="MG-Express-settlement-"+week+"-"+b.id.slice(0,8)+".csv";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);};card.append(button);root.append(card);}
+ }catch(e){if(e.status===401)login();root.append(el("p",e.message));}
+}
+$("refresh-settlements").onclick=loadSettlements;
+$("settlement-week").onchange=loadSettlements;
 $("refresh-payouts").onclick=loadPayouts;
 $("refresh-offers").onclick=loadOffers;
-document.querySelectorAll("[data-tab]").forEach(b=>b.onclick=()=>{document.querySelectorAll("[data-tab]").forEach(x=>x.setAttribute("aria-pressed",String(x===b)));document.querySelectorAll("[data-panel]").forEach(x=>x.hidden=x.dataset.panel!==b.dataset.tab);if(b.dataset.tab==="jobs"){loadOffers();loadActiveDeliveries();}if(b.dataset.tab==="pay")loadPayouts();});
+document.querySelectorAll("[data-tab]").forEach(b=>b.onclick=()=>{document.querySelectorAll("[data-tab]").forEach(x=>x.setAttribute("aria-pressed",String(x===b)));document.querySelectorAll("[data-panel]").forEach(x=>x.hidden=x.dataset.panel!==b.dataset.tab);if(b.dataset.tab==="jobs"){loadOffers();loadActiveDeliveries();}if(b.dataset.tab==="pay"){loadPayouts();loadSettlements();}});
 $("redeem").onclick=async()=>{const b=$("redeem");b.disabled=true;try{await api("redeem",{token});token="";await refresh();}catch(e){say(e.message);}finally{b.disabled=false;}};
 $("sign-out").onclick=async()=>{try{await api("logout");token="";login();say("Signed out.");}catch(e){say("Sign-out could not be confirmed. "+e.message);}};
 $("refresh").onclick=refresh;
