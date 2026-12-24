@@ -32,13 +32,14 @@ async function admin(event){
  if(claims.aal!=="aal2")throw fail("Complete dispatch two-factor authentication.",403);
  return user;
 }
-exports.handler=async event=>{
+async function handle(event,authOnly=false,defer=null){
  try{
   if(event.httpMethod!=="POST")return reply(405,{error:"Method not allowed."});
   if(process.env.CONTRACTOR_PORTAL_ENABLED!=="true"||String(header(event,"host")).toLowerCase()!==HOST||header(event,"origin")!==ORIGIN)return reply(503,{error:"Contractor sign-in is not enabled here."});
   if(typeof event.body!=="string"||event.body.length>12000)throw fail("Invalid request.");
   let b;try{b=JSON.parse(event.body);}catch{throw fail("Invalid request.");}
   if(!b||typeof b!=="object"||Array.isArray(b))throw fail("Invalid request.");
+  if(authOnly&&!["password_login","password_setup","password_recovery"].includes(b.action))throw fail("Unknown action.");
   if(typeof b.action==="string"&&b.action.startsWith("admin_")){
    const user=await admin(event);
    if(b.action.startsWith("admin_settlement_")||b.action==="admin_finance_costs"){
@@ -149,6 +150,7 @@ exports.handler=async event=>{
   if(b.action==="auth_mode")return reply(200,{ok:true,password_login:passwordEnabled()});
   if(["password_login","password_setup","password_recovery"].includes(b.action)){
    if(!passwordEnabled())throw fail("Password access is not enabled yet.",503);
+   if(!authOnly||typeof defer!=="function")throw fail("Use the protected contractor sign-in endpoint.",403);
    const kind=b.action==="password_login"?"login":b.action==="password_setup"?"setup":"recovery";
    if(kind==="setup"){
     if(typeof b.token!=="string"||!HEX.test(b.token)||!validPassword(b.password))throw fail("Enter a valid invitation and a password of at least 15 characters.");
@@ -160,7 +162,8 @@ exports.handler=async event=>{
    const number=contractorNumber(b.number);
    if(kind==="recovery"){
     if(await rpc("mc_auth_budget",{p_kind:kind})!==true)return reply(200,{ok:true});
-    if(number){const token=newToken(),email=await rpc("mc_password_recovery",{p_number:number,p_hash:hash(token)});if(typeof email==="string"){try{await emailPasswordLink(email,token);}catch{/* Generic response prevents account enumeration; dispatch can reissue. */}}}
+    // Return the same response before performing any account-specific lookup or mail request.
+    defer(async()=>{try{if(!number)return;const token=newToken(),email=await rpc("mc_password_recovery",{p_number:number,p_hash:hash(token)});if(typeof email==="string")await emailPasswordLink(email,token);}catch{/* Do not log credentials or identify accounts. Dispatch can reissue. */}});
     return reply(200,{ok:true});
    }
    if(!number||typeof b.password!=="string"||Buffer.byteLength(b.password,"utf8")>256||!b.password)throw fail("Invalid contractor number or password.",401);
@@ -237,5 +240,7 @@ exports.handler=async event=>{
   const message=status===409?"This request conflicts with an existing or changed record. Refresh and try again.":status===503?"Contractor portal unavailable. Contact MG Express.":e.data?"Request could not be completed. Check eligibility or contact dispatch.":e.message;
   return reply(status,{error:message},status===401?cookieFor("",0):undefined);
  }
-};
+}
+exports.handler=event=>handle(event);
+exports.passwordHandler=(event,defer)=>handle(event,true,defer);
 exports._test={hash,sessionToken,driverInput,cookieFor,validPassword,contractorNumber,passwordHash,passwordMatches};
