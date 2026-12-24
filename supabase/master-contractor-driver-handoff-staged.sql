@@ -188,4 +188,24 @@ AS $function$
   order by q.created_at desc;
 $function$
 ;
+CREATE OR REPLACE FUNCTION public.mc_planned_payout_rows(p_contractor uuid DEFAULT NULL::uuid)
+ RETURNS jsonb
+ LANGUAGE sql
+ STABLE
+ SET search_path TO ''
+AS $function$
+ select coalesce(jsonb_agg(jsonb_build_object('id',p.id,'job_number',q.job_number,'contractor_number',c.contractor_number,'company',c.company_name,'amount',p.amount,'rate',p.rate,'created_at',p.created_at,'status',
+ case when o.status='dispatched' and q.master_contractor_offer_id=o.id then
+ case when q.status in ('cancelled','canceled') or q.payment_status is distinct from 'paid' or q.driver_acceptance_status='rejected' then 'hold'
+ when q.status='delivered' and q.driver_workflow_status='delivered' and q.driver_acceptance_status='accepted' and q.completed_at is not null and q.picked_up_at is not null and nullif(trim(coalesce(q.pod_recipient_name,q.delivery_recipient_name,'')),'') is not null then 'completion_review'
+ else 'in_progress' end
+ when o.status='driver_selected' and o.expires_at>now() and o.quote_fingerprint=md5(to_jsonb(q)::text) and public.mc_offer_eligible(q)
+ and a.enabled and a.email=lower(trim(c.email)) and c.status='active' and c.w9_verified and c.insurance_verified and c.agreement_verified and c.insurance_expires>=(now() at time zone 'America/Denver')::date
+ and c.payout_percent=o.rate and c.state=upper(trim(q.pickup_state)) and lower(trim(c.market))=lower(trim(q.pickup_city))
+ and exists(select 1 from public.master_contractor_roster r join public.drivers d on d.id=r.driver_id where r.contractor_id=c.id and r.driver_id=o.selected_driver_id and r.active and r.approved and d.active)
+ then 'planned' else 'void' end) order by p.created_at desc),'[]'::jsonb)
+ from public.master_contractor_payouts p join public.master_contractor_offers o on o.id=p.offer_id join public.quotes q on q.id=p.quote_id join public.master_contractors c on c.id=p.contractor_id left join public.master_contractor_access a on a.contractor_id=c.id
+ where p_contractor is null or p.contractor_id=p_contractor;
+$function$
+;
 commit;
