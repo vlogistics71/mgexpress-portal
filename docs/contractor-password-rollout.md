@@ -1,0 +1,7 @@
+# Contractor password rollout — staged only
+- Existing dispatch and driver auth are separate; contractor identities use existing restricted sessions, not Supabase Auth user accounts.
+- Default flag CONTRACTOR_PASSWORD_ENABLED is off. Never enable before migration and operational verification.
+- Review and execute staged SQL in a disposable or rollback-only test environment; verify no anonymous/authenticated grants, single-use/expired token rejection, reset and revoke invalidation, account/global rate limits, concurrent reset and login races, and cross-fleet isolation. Confirm no test records remain.
+- Verify Node scrypt resource limits, preview build, actual email delivery and email-provider click tracking disabled for private links. Review recovery timing/account-enumeration risk and rate limiting under load; add IP/edge throttles before public activation.
+- Confirm first-time setup, ordinary login, forgotten password, existing session expiry, dispatch MFA and separate browser sessions. Existing registered contractors can obtain a fresh email link. Their MC number is assigned by dispatch.
+- If any step fails, leave flag disabled. No migration, invitation or production feature activation is authorized by this draft.
