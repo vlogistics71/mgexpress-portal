@@ -7,8 +7,8 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="assets/js/config.js"></script>
   <script defer src="assets/js/driver-pay-policy.js?v=20261216-pay-sync"></script>
-  <script defer src="assets/js/deliveries-v2.js?v=20261223-type-label"></script>
-  <script defer src="/assets/js/contractor-dispatch-offers.js?v=20261223-graphite"></script>
+  <script defer src="assets/js/deliveries-v2.js?v=20261223-assign-contractor"></script>
+  <script defer src="/assets/js/contractor-dispatch-offers.js?v=20261223-compact-assignment"></script>
   <style>
     * { box-sizing: border-box; }
     :root {
@@ -640,7 +640,7 @@
 html body #deliveryDetailsModal #mgDetailsDeliveryType:not([hidden]){display:inline-block!important;max-width:100%;box-sizing:border-box;margin-top:6px;padding:3px 8px;border:1px solid #345b7b;border-radius:7px;background:#142b39!important;color:#7dd3fc!important;-webkit-text-fill-color:currentColor!important;font:600 12px/1.4 system-ui,sans-serif;overflow-wrap:anywhere}
 html body #deliveryDetailsModal #mgDetailsDeliveryType[hidden]{display:none!important}
 </style>
-<link rel="stylesheet" href="/assets/css/contractor-offer-dialog.css?v=20261223-graphite">
+<link rel="stylesheet" href="/assets/css/contractor-offer-dialog.css?v=20261223-compact-assignment">
 </head>
 <body>
   <header class="topbar">
@@ -731,7 +731,8 @@ html body #deliveryDetailsModal #mgDetailsDeliveryType[hidden]{display:none!impo
       <div class="assign-panel-head">
         <div>
           <h3 class="assign-panel-title" id="assignTitle">Assign Driver</h3>
-          <div class="assign-panel-sub">Pick a driver, set pay, and send the update directly.</div>
+          <div class="assign-panel-sub">Choose a direct driver below or use a master contractor.</div>
+          <button type="button" class="mg-assign-contractor-option" data-assign-contractor><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 20v-3a6 6 0 0 1 12 0v3M21 20v-3a5 5 0 0 0-4-5"/><circle cx="9" cy="7" r="3"/><path d="M16 4a3 3 0 0 1 0 6"/></svg>Master Contractor</button>
         </div>
         <button class="icon-btn" type="button" data-close-modal="assignModal">×</button>
       </div>
