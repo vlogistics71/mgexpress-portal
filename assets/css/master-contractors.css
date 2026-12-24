@@ -284,3 +284,14 @@ html body.mg-master-contractors .mc-directory .mc-stats article small{font:700 1
  html body.mg-master-contractors .mc-directory .mc-stats article strong{font-size:28px!important}
  html body.mg-master-contractors .mc-directory .mc-stats article small{font-size:12px!important}
 }
+
+/* Three-action contractor editor: save without inviting or explicitly activate and invite. */
+html body.mg-master-contractors .mc-command-card[data-state=inactive]{border-color:#ff626e!important}
+html body.mg-master-contractors .mc-state[data-state=inactive]{color:#ff8b91!important;border-color:#ff626e!important;background:transparent!important}
+html body.mg-master-contractors #mc-dialog .mc-editor-footer{flex-wrap:wrap}
+html body.mg-master-contractors #mc-dialog .mc-editor-footer .mc-editor-save{min-width:132px}
+html body.mg-master-contractors #mc-dialog .mc-editor-footer .mc-editor-invite{min-width:190px}
+@media(max-width:720px){
+ html body.mg-master-contractors #mc-dialog .mc-editor-footer .mc-editor-invite{flex:1 0 100%;min-width:0!important}
+ html body.mg-master-contractors #mc-dialog .mc-editor-footer .mc-editor-save{flex:2 1 0;min-width:0!important}
+}
