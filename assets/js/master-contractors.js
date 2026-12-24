@@ -20,7 +20,14 @@ function render(){
  const q=$("mc-search").value.toLowerCase().trim(),filter=$("mc-filter").value;
  const rows=data.contractors.filter(c=>(!filter||c.status===filter)&&[mc(c),c.company_name,c.owner_name,c.market,c.state].some(x=>String(x||"").toLowerCase().includes(q)));
  const list=$("mc-list");list.replaceChildren();
- if(!rows.length)list.append(el("p",data.contractors.length?"No matching contractors.":"No contractors yet. Add your first fleet partner."));
+ const count=$("mc-count");if(count)count.textContent=rows.length===data.contractors.length?rows.length+" fleet partner"+(rows.length===1?"":"s"):rows.length+" of "+data.contractors.length;
+ if(!rows.length){
+  const empty=el("div",undefined,"mc-empty-state");
+  const mark=el("div",undefined,"mc-empty-icon");mark.setAttribute("aria-hidden","true");mark.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 20v-3a6 6 0 0 1 12 0v3M21 20v-3a5 5 0 0 0-4-5"/><circle cx="9" cy="7" r="3"/><path d="M16 4a3 3 0 0 1 0 6"/></svg>';
+  empty.append(mark,el("h3",data.contractors.length?"No matching contractors":"No contractors yet"),el("p",data.contractors.length?"Try a different search or status.":data.can_edit?"Add your first fleet partner to manage their onboarding and driver roster.":"Fleet partners will appear here once added by dispatch."));
+  if(data.contractors.length)empty.append(button("Clear filters",()=>{$("mc-search").value="";$("mc-filter").value="";render();}));
+  list.append(empty);
+ }
  for(const c of rows){
   const card=el("article",undefined,"mc-card"),top=el("div",undefined,"mc-card-top"),state=el("span",c.status==="active"&&!eligible(c)?"Insurance review":c.status,"mc-state");state.dataset.state=eligible(c)?"active":c.status==="inactive"?"inactive":"pending";top.append(el("strong",mc(c)),state);card.append(top,el("h2",c.company_name),el("p",c.market+", "+c.state));
   const dl=el("dl");for(const [k,v] of [["Fleet drivers",linked(c).length],["Approved drivers",approved(c).length],["Negotiated payout",Number(c.payout_percent).toFixed(2).replace(/\.00$/,"")+"%"],["Insurance",c.insurance_verified?(c.insurance_expires||"Date required"):"Not verified"]])dl.append(el("dt",k),el("dd",String(v)));
