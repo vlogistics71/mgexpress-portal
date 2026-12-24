@@ -27,3 +27,29 @@ html{background:#101113;color-scheme:dark}body.mg-master-contractors{margin:0!im
   html body.mg-master-contractors.mg-dispatch-neon.mg-mobile-nav-enabled #mgMobileNav>.mg-mobile-tab:is([aria-current="page"],[aria-expanded="true"]){background:#142b39!important;background-image:none!important;color:#38bdf8!important;-webkit-text-fill-color:currentColor!important;border-color:#345b7b!important}
   html body.mg-master-contractors.mg-dispatch-neon.mg-mobile-nav-enabled #mgMobileNav>.mg-mobile-tab:focus-visible{outline:2px solid #38bdf8!important;outline-offset:-2px!important}
 }
+
+/* Match the Completed Jobs accent on contractor primary actions, not navigation or warnings. */
+html body.mg-master-contractors :is(.mc-main,#mc-dialog) :is(button.mc-primary,a.mc-primary){
+  display:inline-flex;align-items:center;justify-content:center;gap:8px;
+  min-height:44px;padding:10px 14px;border:1.5px solid #6ee7a2!important;
+  border-radius:12px;background:#15191f!important;background-image:none!important;
+  color:#6ee7a2!important;-webkit-text-fill-color:currentColor!important;
+  font:650 14px/1.4 system-ui,sans-serif;text-decoration:none!important;
+  box-shadow:0 0 0 1px #6ee7a219,inset 0 0 9px #6ee7a20a!important;
+}
+html body.mg-master-contractors :is(.mc-main,#mc-dialog) :is(button.mc-primary:not(:disabled),a.mc-primary):hover,
+html body.mg-master-contractors :is(.mc-main,#mc-dialog) :is(button.mc-primary:not(:disabled),a.mc-primary):active{
+  background:#1c3028!important;border-color:#9af2bd!important;color:#9af2bd!important;
+}
+html body.mg-master-contractors :is(.mc-main,#mc-dialog) :is(button.mc-primary,a.mc-primary):focus-visible{
+  outline:2px solid #6ee7a2!important;outline-offset:3px!important;
+}
+html body.mg-master-contractors #mc-dialog button.mc-danger{
+  background:#221b20!important;background-image:none!important;color:#ff8794!important;
+  -webkit-text-fill-color:currentColor!important;border:1px solid #ef6477!important;
+  box-shadow:none!important;
+}
+@media(max-width:720px){
+  html body.mg-master-contractors .mc-heading a.mc-primary{width:100%}
+  html body.mg-master-contractors #mc-add{width:100%}
+}
