@@ -129,3 +129,49 @@ html body.mg-master-contractors .mc-directory .mc-stats article small{color:#dce
  html body.mg-master-contractors .mc-directory-top .mc-brand h1{font-size:clamp(17px,5vw,21px)!important}
  html body.mg-master-contractors .mc-directory .mc-stats{margin:12px 0}
 }
+
+/* Dedicated Midnight Graphite contractor editor, matching dispatch order dialogs. */
+html body.mg-master-contractors #mc-dialog{
+ box-sizing:border-box!important;width:min(760px,94vw)!important;max-width:94vw!important;max-height:92vh!important;max-height:92dvh!important;
+ background:#15191f!important;background-image:none!important;color:#f5faff!important;color-scheme:dark;
+ border:1px solid #345b7b!important;border-radius:14px!important;padding:0!important;margin:auto!important;overflow:auto!important;
+ box-shadow:0 18px 60px #0009!important;scrollbar-width:thin;scrollbar-color:#345b7b #15191f;
+ font:14px/1.45 system-ui,sans-serif!important;
+}
+html body.mg-master-contractors #mc-dialog::backdrop{background:rgba(0,0,0,.72)}
+html body.mg-master-contractors #mc-dialog .mc-dialog-head{
+ position:sticky!important;top:0!important;z-index:2;display:flex;align-items:center;justify-content:space-between;gap:10px;
+ padding:14px 16px!important;background:#15191f!important;background-image:none!important;border-bottom:1px solid #34434f!important;box-shadow:none!important;
+}
+html body.mg-master-contractors #mc-dialog #mc-dialog-title{margin:0!important;flex:1;min-width:0;overflow-wrap:anywhere;color:#f5faff!important;-webkit-text-fill-color:currentColor!important;font:700 21px/1.3 system-ui,sans-serif!important}
+html body.mg-master-contractors #mc-dialog #mc-dialog-content{padding:16px!important}
+html body.mg-master-contractors #mc-dialog .mc-form-grid{gap:12px!important}
+html body.mg-master-contractors #mc-dialog label{color:#b8c7d8!important;-webkit-text-fill-color:currentColor!important;font:600 13px/1.4 system-ui,sans-serif!important;min-width:0;gap:5px}
+html body.mg-master-contractors #mc-dialog :is(input:not([type=checkbox]),select,textarea){
+ min-height:42px!important;background:#111720!important;background-image:none!important;border:1px solid #345b7b!important;border-radius:8px!important;
+ color:#f5faff!important;-webkit-text-fill-color:currentColor!important;box-shadow:none!important;font:400 14px/1.4 system-ui,sans-serif!important;padding:9px 11px!important;width:100%;min-width:0;
+}
+html body.mg-master-contractors #mc-dialog textarea{min-height:54px!important;resize:vertical}
+html body.mg-master-contractors #mc-dialog :is(input,select,textarea)::placeholder{color:#8998a8!important;opacity:1}
+html body.mg-master-contractors #mc-dialog select option{background:#111720;color:#f5faff}
+html body.mg-master-contractors #mc-dialog input[type=checkbox]{appearance:auto!important;accent-color:#38bdf8!important;width:19px!important;height:19px!important;margin:0!important;flex-shrink:0;box-shadow:none!important}
+html body.mg-master-contractors #mc-dialog label.mc-check{flex-direction:row!important;align-items:center!important;min-height:30px;gap:9px!important}
+html body.mg-master-contractors #mc-dialog h3{margin:6px 0 0!important;padding-top:12px;border-top:1px solid #34434f;color:#f5faff!important;font:650 16px/1.4 system-ui,sans-serif!important}
+html body.mg-master-contractors #mc-dialog button:not(.mc-primary):not(.mc-danger){
+ min-height:42px!important;border:1px solid #345b7b!important;border-radius:8px!important;background:#15191f!important;background-image:none!important;
+ color:#38bdf8!important;-webkit-text-fill-color:currentColor!important;box-shadow:none!important;text-shadow:none!important;font:600 14px/1.3 system-ui,sans-serif!important;
+}
+html body.mg-master-contractors #mc-dialog #mc-close{color:#e2e8f0!important;flex-shrink:0}
+html body.mg-master-contractors #mc-dialog :is(input,select,textarea,button):focus-visible{outline:2px solid #38bdf8!important;outline-offset:2px!important}
+html body.mg-master-contractors #mc-dialog button.mc-primary:focus-visible{outline-color:#6ee7a2!important}
+html body.mg-master-contractors #mc-dialog button:disabled{opacity:.5!important;cursor:not-allowed!important}
+html body.mg-master-contractors #mc-dialog .mc-note{color:#fbbf24!important;background:#211d16!important;border:1px solid #715d30;border-radius:8px;padding:9px 11px;margin:0!important;font:400 12px/1.5 system-ui,sans-serif!important}
+html body.mg-master-contractors #mc-dialog #mc-dialog-status{margin:0!important;padding:0 16px 14px;color:#fbbf24!important;overflow-wrap:anywhere}
+html body.mg-master-contractors #mc-dialog #mc-dialog-status:empty{display:none!important}
+@media(max-width:720px){
+ html body.mg-master-contractors #mc-dialog{width:96vw!important;max-width:96vw!important}
+ html body.mg-master-contractors #mc-dialog .mc-dialog-head{padding:10px 12px!important}
+ html body.mg-master-contractors #mc-dialog #mc-dialog-title{font-size:18px!important}
+ html body.mg-master-contractors #mc-dialog #mc-dialog-content{padding:12px!important}
+ html body.mg-master-contractors #mc-dialog .mc-form-grid{gap:9px!important}
+}
