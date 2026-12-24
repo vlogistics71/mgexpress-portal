@@ -1799,7 +1799,7 @@
         <div class="ios-price">${visibleTotal != null ? formatMoney(visibleTotal) : "Pricing pending"}</div>
         <div class="ios-payment-line">${paymentBadgeMarkup(delivery.payment_status)} <span>${paymentCopy}${!hasApprovedPrice ? " · Quote not yet approved" : ""}</span></div>
         ${needsReview && reviewCopy ? `<div class="ios-review-alert">${escapeHtml(reviewCopy)}</div>` : ""}
-        ${delivery.master_contractor_offer_id ? `<div class="ios-review-alert"><strong>Contractor-funded delivery</strong> · No direct-driver payroll. Use Master Contractor Offers to review the assignment.</div>` : ""}
+        ${delivery.master_contractor_offer_id ? `<div class="ios-review-alert"><strong>Contractor-funded delivery</strong> · No direct-driver payroll. Use Master Contractor Offers for cancellation or driver replacement; notify the customer separately.</div>` : ""}
         ${!readOnlyMode && (delivery.master_contractor_offer_id || (!isCancelled(delivery) && !isComplete(delivery))) ? `<button type="button" class="action-btn secondary" data-details-action="contractor-offers" data-delivery-id="${escapeHtml(String(delivery.id))}">Master Contractor Offers</button>` : ""}
         ${String(delivery.special_instructions||"").includes("AIRPORT PICKUP — DISPATCH VERIFICATION REQUIRED") ? `<div class="ios-review-alert"><strong>Airport pickup — manual release review required</strong><br>Before approving payment or assigning a driver, confirm the exact facility, shipment availability, carrier authorization and any applicable customs release and cargo charges. Contact the customer for missing paperwork. Do not dispatch until verified. Secure document upload is not yet enabled.</div>` : ""}
         ${!readOnlyMode && clean(delivery.status)==="awaiting_reschedule" ? `<div class="ios-review-alert">Revised schedule awaiting confirmation · Withdraw the offer before editing or sending a regular payment link.</div>
@@ -2512,8 +2512,8 @@
           ${(!assigned&&!started&&!completedOrCancelled&&!["paid","refunded","partially_refunded","account_billing","test","test_job"].includes(clean(delivery.payment_status))) ? '<button type="button" class="action-btn secondary" data-job-action="reschedule">Reschedule &amp; Send Offer</button>' : ""}
           ${assigned && !delivery.master_contractor_offer_id ? '<button type="button" class="action-btn secondary" data-job-action="unassign">Unassign Driver</button>' : ""}
           ${hasJobManagementOptions(delivery) ? '<button type="button" class="action-btn secondary" data-job-action="problem">Report a Problem</button>' : ""}
-          ${canCancelDelivery(delivery) ? '<button type="button" class="action-btn danger-btn" data-job-action="cancel-notify">Cancel &amp; Notify Customer</button>' : ""}
-          ${canRefundPayment(delivery) ? '<button type="button" class="action-btn danger-btn" data-job-action="refund">Issue Refund</button>' : ""}
+          ${canCancelDelivery(delivery) && !delivery.master_contractor_offer_id ? '<button type="button" class="action-btn danger-btn" data-job-action="cancel-notify">Cancel &amp; Notify Customer</button>' : ""}
+          ${canRefundPayment(delivery) && (!delivery.master_contractor_offer_id || isCancelled(delivery) || isComplete(delivery)) ? '<button type="button" class="action-btn danger-btn" data-job-action="refund">Issue Refund</button>' : ""}
           ${canRetryCancellationEmail(delivery) ? '<button type="button" class="action-btn danger-btn" data-job-action="retry-cancellation-email">Retry Cancellation Email</button>' : ""}
           ${hasJobManagementOptions(delivery) ? '<button type="button" class="action-btn danger-btn" data-job-action="delete-test">Remove Test Job</button>' : ""}
           <button type="button" class="action-btn secondary" data-job-action="back">Go Back</button>
