@@ -2,7 +2,7 @@
 "use strict";
 const $=id=>document.getElementById(id);
 const el=(tag,text,cls)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n;};
-const button=(text,fn,cls)=>{const b=el("button",text,cls);b.type="button";b.onclick=fn;return b;};
+const button=(text,fn,cls)=>{const b=el("button",text,cls);b.type="button";b.onclick=fn;if(["Manage contractor","View contractor","Approve","+ Link driver","Mark reviewed","Email sign-in link","View payout planning"].includes(text))b.classList.add("mc-primary");if(["Revoke approval","Unlink","Revoke portal access"].includes(text))b.classList.add("mc-danger");return b;};
 let auth,data={contractors:[],roster:[],drivers:[],can_edit:false},busy=false;
 const mc=c=>"MC-"+String(c.contractor_number);
 const linked=c=>data.roster.filter(r=>r.contractor_id===c.id&&r.active);
