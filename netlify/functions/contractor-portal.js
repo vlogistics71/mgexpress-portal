@@ -14,6 +14,7 @@ function sessionToken(event){const entries=String(header(event,"cookie")).split(
 function rpc(name,args){return supabaseRequest("rpc/"+name,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(args)});}
 function patch(path,args){return supabaseRequest(path,{method:"PATCH",headers:{"Content-Type":"application/json"},body:JSON.stringify(args)});}
 function driverInput(b){const clean=(v,max)=>{if(typeof v!=="string"||!v.trim()||v.trim().length>max)throw fail("Complete all driver fields.");return v.trim();};const name=clean(b.name,160),email=clean(b.email,200).toLowerCase(),vehicle=clean(b.vehicle,100);if(!/^[^\s@<>,;]+@[^\s@<>,;]+\.[^\s@<>,;]+$/.test(email))throw fail("Enter a valid driver email.");return {name,email,vehicle};}
+function validWeek(v){if(typeof v!=="string"||!/^\d{4}-\d{2}-\d{2}$/.test(v))return false;const d=new Date(v+"T00:00:00Z");return Number.isFinite(d.getTime())&&d.toISOString().slice(0,10)===v&&d.getUTCDay()===1;}
 async function admin(event){
  const {user}=await requireDispatchAccess(event);
  const p=first(await supabaseRequest("profiles?select=role,team_disabled_at&id=eq."+encodeURIComponent(user.id)));
@@ -31,6 +32,29 @@ exports.handler=async event=>{
   if(!b||typeof b!=="object"||Array.isArray(b))throw fail("Invalid request.");
   if(typeof b.action==="string"&&b.action.startsWith("admin_")){
    const user=await admin(event);
+   if(b.action.startsWith("admin_settlement_")||b.action==="admin_finance_costs"){
+    if(process.env.CONTRACTOR_SETTLEMENTS_ENABLED!=="true")throw fail("Contractor settlements are not enabled.",503);
+    if(b.action==="admin_finance_costs"){
+     if(!Array.isArray(b.quote_ids)||b.quote_ids.length>200||!b.quote_ids.every(id=>typeof id==="string"&&UUID.test(id)))throw fail("Invalid quote selection.");
+     return reply(200,{ok:true,rows:await rpc("mc_finance_costs",{p_ids:b.quote_ids})||[]});
+    }
+    if(b.action==="admin_settlement_list"){
+     if(!validWeek(b.week)||!(b.contractor_id==null||UUID.test(String(b.contractor_id))))throw fail("Choose a valid Monday and contractor.");
+     return reply(200,{ok:true,data:await rpc("mc_settlement_dashboard",{p_contractor:b.contractor_id||null,p_week:b.week})});
+    }
+    if(b.action==="admin_settlement_approve"){
+     if(!validWeek(b.week)||!UUID.test(String(b.contractor_id||""))||!Array.isArray(b.payout_ids)||b.payout_ids.length<1||b.payout_ids.length>200||!b.payout_ids.every(id=>typeof id==="string"&&UUID.test(id))||new Set(b.payout_ids).size!==b.payout_ids.length||b.proof_reviewed!==true)throw fail("Select deliveries and confirm proof review.");
+     const id=await rpc("mc_approve_settlement",{p_contractor:b.contractor_id,p_week:b.week,p_ids:b.payout_ids,p_actor:user.id});
+     if(!UUID.test(String(id||"")))throw fail("Settlement approval could not be confirmed.",503);
+     return reply(200,{ok:true,settlement_id:id});
+    }
+    if(b.action==="admin_settlement_paid"){
+     if(!UUID.test(String(b.settlement_id||""))||!["ach","check","other"].includes(b.method)||typeof b.reference!=="string"||!b.reference.trim()||b.reference.trim().length>160||b.already_paid!==true)throw fail("Confirm an existing external payment and enter its reference.");
+     if(await rpc("mc_record_settlement_paid",{p_settlement:b.settlement_id,p_actor:user.id,p_method:b.method,p_reference:b.reference.trim()})!==true)throw fail("Settlement is already recorded or requires review.",409);
+     return reply(200,{ok:true});
+    }
+    throw fail("Unknown settlement action.");
+   }
    if(b.action==="admin_payout_planning"){
     if(process.env.CONTRACTOR_JOB_OFFERS_ENABLED!=="true")throw fail("Contractor payout planning is not enabled.",503);
     if(!UUID.test(String(b.contractor_id||"")))throw fail("Invalid contractor ID.");
@@ -138,6 +162,13 @@ exports.handler=async event=>{
    if(!UUID.test(String(b.offer_id||""))||!["issue","replacement"].includes(b.kind)||typeof b.note!=="string"||!b.note.trim()||b.note.trim().length>500)throw fail("Enter a valid issue or replacement request (up to 500 characters).");
    if(await rpc("mc_delivery_issue",{p_session:sessionHash,p_offer:b.offer_id,p_kind:b.kind,p_note:b.note.trim()})!==true)throw fail("Delivery is no longer available or request limit reached.",409);
    return reply(200,{ok:true});
+  }
+  if(b.action==="settlements"){
+   if(process.env.CONTRACTOR_SETTLEMENTS_ENABLED!=="true")throw fail("Contractor settlements are not enabled.",503);
+   if(!validWeek(b.week))throw fail("Select a valid Monday.");
+   const data=await rpc("mc_my_settlements",{p_session:hash(session),p_week:b.week});
+   if(data===null)throw fail("Session expired or contractor access is inactive.",401);
+   return reply(200,{ok:true,data});
   }
   if(b.action==="payout_planning"){
    if(process.env.CONTRACTOR_JOB_OFFERS_ENABLED!=="true")throw fail("Contractor payout planning is not enabled.",503);
