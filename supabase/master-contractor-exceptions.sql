@@ -77,7 +77,7 @@ begin
  select * into a from public.master_contractor_access where contractor_id=c.id for update;
  select * into o from public.master_contractor_offers where id=p_offer and quote_id=q.id for update;
  if not found or o.status<>'dispatched' or q.assigned_driver_id is distinct from o.selected_driver_id then return false;end if;
- picked:=q.picked_up_at is not null or q.en_route_delivery_at is not null or q.pickup_photo_uploaded_at is not null or q.pickup_photo_url is not null or q.driver_workflow_status in ('picked_up','en_route_delivery','delivered') or q.status in ('picked_up','en_route_to_delivery','en_route_delivery','in_transit','arrived_delivery','arrived_at_delivery');
+ picked:=q.picked_up_at is not null or q.en_route_delivery_at is not null or q.pickup_photo_uploaded_at is not null or q.pickup_photo_url is not null or q.delivery_photo_url is not null or q.delivery_signature_url is not null or q.driver_workflow_status in ('picked_up','en_route_delivery','delivered') or q.status in ('picked_up','en_route_to_delivery','en_route_delivery','in_transit','arrived_delivery','arrived_at_delivery');
  if p_action='replace' then
   if coalesce(picked,false) or p_driver is null or p_driver=q.assigned_driver_id or q.payment_status is distinct from 'paid' or c.status<>'active' or not(c.w9_verified and c.insurance_verified and c.agreement_verified) or c.insurance_expires is null or c.insurance_expires<(now() at time zone 'America/Denver')::date or a.enabled is distinct from true or a.email is distinct from lower(trim(c.email)) then return false;end if;
   perform 1 from public.master_contractor_roster r join public.drivers d on d.id=r.driver_id join public.profiles p on p.id=d.auth_user_id where r.contractor_id=c.id and r.driver_id=p_driver and r.active and r.approved and d.active and lower(p.role)='driver' and p.team_disabled_at is null for update of r,d;
@@ -150,4 +150,11 @@ begin
  return new;
 end; $function$
 ;
+create function public.mc_replacement_drivers(p_quote uuid,p_offer uuid) returns jsonb language sql stable security invoker set search_path='' as $$
+ select coalesce(jsonb_agg(jsonb_build_object('id',d.id,'name',d.full_name,'vehicle',d.vehicle_type) order by d.full_name),'[]'::jsonb)
+ from public.master_contractor_offers o join public.quotes q on q.master_contractor_offer_id=o.id join public.master_contractor_roster r on r.contractor_id=o.contractor_id join public.drivers d on d.id=r.driver_id join public.profiles p on p.id=d.auth_user_id
+ where o.id=p_offer and q.id=p_quote and o.status='dispatched' and q.assigned_driver_id is distinct from d.id and r.active and r.approved and d.active and lower(p.role)='driver' and p.team_disabled_at is null;
+$$;
+revoke all on function public.mc_replacement_drivers(uuid,uuid) from public,anon,authenticated;
+grant execute on function public.mc_replacement_drivers(uuid,uuid) to service_role;
 commit;
