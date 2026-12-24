@@ -6,7 +6,9 @@ const button=(text,fn,cls)=>{const b=el("button",text,cls);b.type="button";b.onc
 let auth,data={contractors:[],roster:[],drivers:[],can_edit:false},busy=false;
 const mc=c=>"MC-"+String(c.contractor_number);
 const linked=c=>data.roster.filter(r=>r.contractor_id===c.id&&r.active);
-const eligible=c=>c.status==="active"&&c.insurance_verified&&c.insurance_expires&&c.insurance_expires>=new Date().toISOString().slice(0,10);
+const verified=c=>c.w9_verified===true&&c.insurance_verified===true&&c.agreement_verified===true&&c.insurance_expires&&c.insurance_expires>=new Date().toISOString().slice(0,10);
+const eligible=c=>c.status==="active"&&verified(c);
+const displayStatus=c=>eligible(c)?"active":"inactive";
 const driverBy=id=>data.drivers.find(d=>d.id===id);
 const approved=c=>linked(c).filter(r=>r.approved&&driverBy(r.driver_id)?.active);
 async function api(action,extra={}){
@@ -18,7 +20,7 @@ const jobCount=id=>jobs===null?"—":String(jobs.filter(j=>j.contractor_id===id)
 const marketKey=c=>String(c.market||"").trim().toLowerCase()+","+c.state;
 function render(){
  const active=data.contractors.filter(eligible);
- $("mc-active").textContent=active.length;$("mc-pending").textContent=data.contractors.filter(c=>c.status==="pending").length;
+ $("mc-active").textContent=active.length;$("mc-pending").textContent=data.contractors.filter(c=>!eligible(c)).length;
  $("mc-drivers").textContent=active.reduce((n,c)=>n+approved(c).length,0);$("mc-markets").textContent=new Set(active.map(marketKey)).size;
  const stateSelect=$("mc-state-filter"),selectedState=stateSelect.value;
  stateSelect.replaceChildren();
@@ -38,16 +40,16 @@ function render(){
  const makeRow=(name,subtitle,stateLabel)=>{const card=el("article",undefined,"mc-command-card"),identity=el("div",undefined,"mc-command-identity");identity.append(el("h3",name),el("p",subtitle));card.append(identity);if(stateLabel)card.dataset.state=stateLabel;return card;};
  if(tab==="contractors"){
   title.textContent="Fleet partners";
-  const rows=data.contractors.filter(c=>(!state||c.state===state)&&(!filter||c.status===filter)&&matches(mc(c),c.company_name,c.owner_name,c.market,c.state));
+  const rows=data.contractors.filter(c=>(!state||c.state===state)&&(!filter||displayStatus(c)===filter)&&matches(mc(c),c.company_name,c.owner_name,c.market,c.state));
   count.textContent=rows.length+" of "+data.contractors.length+" partners";
   if(!rows.length){
    const box=empty(data.contractors.length?"No matching contractors":"No contractors yet",data.contractors.length?"Try another search or filter.":"Add your first fleet partner to get started.");
    if(data.contractors.length)box.append(button("Clear filters",()=>{$("mc-search").value="";$("mc-filter").value="";$("mc-state-filter").value="";render();}));
   }
   for(const c of rows){
-   const status=eligible(c)?"active":c.status==="inactive"?"inactive":"pending";
+   const status=displayStatus(c);
    const card=makeRow(c.company_name,mc(c)+" · "+c.market+", "+c.state,status);
-   const tag=el("span",c.status==="active"&&!eligible(c)?"Insurance review":c.status,"mc-state");tag.dataset.state=status;card.firstChild.append(tag);
+   const tag=el("span",c.status==="active"&&!eligible(c)?"Inactive · review required":status,"mc-state");tag.dataset.state=status;card.firstChild.append(tag);
    const stats=el("div",undefined,"mc-command-metrics");stats.append(metric("Fleet drivers",linked(c).length),metric("Active deliveries",jobCount(c.id)),metric("Payout",Number(c.payout_percent).toFixed(2).replace(/\.00$/,"")+"%"));card.append(stats);
    const manage=button(data.can_edit?"Manage contractor":"View contractor",()=>open(c),"mc-command-manage");card.append(manage);card.onclick=e=>{if(!e.target.closest("button,a,input,select"))open(c);};list.append(card);
   }
@@ -116,7 +118,7 @@ function open(c=null){
  field(market,"market","City / market","text",{required:true,max:100,default:"Denver"});
  field(market,"state","State","select",{required:true,default:"CO",options:states.map(([code,name])=>[code,name])});
  const pay=field(market,"payout_percent","Negotiated payout (%)","number",{required:true,min:"0.01",maxNumber:"100",step:"0.01",placeholder:"Enter rate"});
- field(market,"status","Status","select",{default:"pending",options:c?[["pending","Pending"],["active","Active"],["inactive","Inactive"]]:[["pending","Pending"]]});
+ const statusField=field(market,"status","Status","select",{default:"inactive",options:[["inactive","Inactive"],["active","Active"]]});statusField.value=c?.status==="active"?"active":"inactive";
  if(editable){
   const quick=el("div",undefined,"mc-payout-presets mc-full");quick.append(el("span","Quick payout options","mc-presets-label"));
   const choices=el("div",undefined,"mc-payout-options");choices.setAttribute("role","group");choices.setAttribute("aria-label","Negotiated payout shortcuts");
@@ -130,14 +132,37 @@ function open(c=null){
  field(verification,"insurance_expires","Insurance expiration","date");
  field(extra,"service_area","Service area / capabilities","textarea",{full:true,max:500,placeholder:"Coverage and vehicle capabilities"});
  field(extra,"notes","Internal notes (no sensitive IDs or bank details)","textarea",{full:true,max:2000,placeholder:"Optional notes"});
- verification.append(el("p","Activation requires verified W-9, signed agreement and current insurance. Portal invitations are separate.","mc-note mc-full"));
+ verification.append(el("p","Save inactive to finish onboarding later, or verify the documents and choose Save & Send Invite to activate and email a sign-in link in one step.","mc-note mc-full"));
  if(editable){
   const cancel=button("Cancel",()=>{if(!busy)dialog.close();},"mc-editor-cancel");
-  const save=el("button",c?"Save changes":"Create Contractor","mc-primary");save.type="submit";save.setAttribute("form",f.id);footer.append(cancel,save);
-  f.onsubmit=async e=>{e.preventDefault();if(busy)return;busy=true;save.disabled=true;cancel.disabled=true;$("mc-close").disabled=true;$("mc-dialog-status").textContent="";
-   try{const record=Object.fromEntries(Object.entries(fields).map(([k,v])=>[k,v.type==="checkbox"?v.checked:v.value]));if(!c)record.status="pending";const r=await api(c?"update":"create",{id:c?.id,version:c?.updated_at,record});await load();open(r.contractor);}
-   catch(e){$("mc-dialog-status").textContent=e.message;}
-   finally{busy=false;save.disabled=false;cancel.disabled=false;$("mc-close").disabled=false;}
+  const save=el("button",c?"Save changes":"Save contractor","mc-editor-save");save.type="submit";save.setAttribute("form",f.id);
+  const invite=el("button","Save & Send Invite","mc-primary mc-editor-invite");invite.type="submit";invite.setAttribute("form",f.id);
+  footer.append(cancel,save,invite);
+  f.onsubmit=async e=>{
+   e.preventDefault();if(busy)return;
+   const send=e.submitter===invite,record=Object.fromEntries(Object.entries(fields).map(([k,v])=>[k,v.type==="checkbox"?v.checked:v.value]));
+   if(send){
+    record.status="active";
+    if(!verified(record)){$("mc-dialog-status").textContent="Verify the W-9, signed agreement and current insurance before sending an invitation. You can save as inactive instead.";return;}
+    if(!confirm("Save and activate this contractor, then email a private 30-minute sign-in link to "+record.email.trim()+"? This ends any previous portal session."))return;
+   }
+   busy=true;save.disabled=true;invite.disabled=true;cancel.disabled=true;$("mc-close").disabled=true;$("mc-dialog-status").textContent="";
+   let saved=null,message="";
+   try{
+    const r=await api(c?"update":"create",{id:c?.id,version:c?.updated_at,record});saved=r.contractor;
+    if(send){
+     try{
+      const response=await fetch("/.netlify/functions/contractor-portal",{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+auth.session.access_token},body:JSON.stringify({action:"admin_invite",contractor_id:saved.id}),cache:"no-store"});
+      const result=await response.json();if(!response.ok||!result.ok)throw Error(result.error||"Invitation request failed.");
+      message="Contractor saved. Sign-in link email accepted for "+result.sent_to+".";
+     }catch(err){message="Contractor saved. Invitation could not be confirmed: "+(err.message||"Unknown error")+". Use Email sign-in link to retry; do not create another contractor.";}
+    }else message="Contractor saved.";
+    // Use the returned record even if refreshing the directory fails, to avoid duplicate creation on retry.
+    data.contractors=[...data.contractors.filter(x=>x.id!==saved.id),saved];
+    try{await load();}catch{message+=" Directory refresh unavailable; refresh when ready.";}
+    open(saved);$("mc-dialog-status").textContent=message;
+   }catch(err){$("mc-dialog-status").textContent=err.message||"Unable to save contractor.";}
+   finally{busy=false;save.disabled=false;invite.disabled=false;cancel.disabled=false;$("mc-close").disabled=false;}
   };
  }
  root.append(f);
