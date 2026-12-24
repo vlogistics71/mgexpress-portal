@@ -85,7 +85,7 @@ function open(c=null){
    const rows=result.rows||[],planned=rows.filter(r=>r.status==="planned").reduce((n,r)=>n+Math.round(Number(r.amount)*100),0)/100;
    payoutRows.replaceChildren(el("p","Proposed: "+money(planned)+" · Payable: "+money(result.payable)));
    if(!rows.length)payoutRows.append(el("p","No planned contractor payouts yet."));
-   for(const row of rows)payoutRows.append(el("p",String(row.job_number||"Job")+" · "+money(row.amount)+" · "+(row.status==="planned"?"Proposed, not earned":"Void")));
+   for(const row of rows)payoutRows.append(el("p",String(row.job_number||"Job")+" · "+money(row.amount)+" · "+(({planned:"Proposed, not earned",in_progress:"Dispatched, not earned",completion_review:"Completed, awaiting settlement review",hold:"On hold",void:"Void"})[row.status]||"Review required")));
   })),payoutRows);
   root.append(payout);
  }

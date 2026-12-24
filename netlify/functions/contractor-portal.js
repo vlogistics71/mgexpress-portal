@@ -41,6 +41,13 @@ exports.handler=async event=>{
     if(process.env.CONTRACTOR_JOB_OFFERS_ENABLED!=="true")throw fail("Contractor job offers are not enabled.",503);
     if(!UUID.test(String(b.quote_id||"")))throw fail("Invalid job ID.");
     const quoteId=b.quote_id;
+    if(b.action==="admin_offer_confirm"||b.action==="admin_offer_release"){
+     if(process.env.CONTRACTOR_HANDOFF_ENABLED!=="true")throw fail("Contractor driver handoff is not enabled.",503);
+     if(!UUID.test(String(b.offer_id||"")))throw fail("Invalid offer ID.");
+     const ok=await rpc(b.action==="admin_offer_confirm"?"mc_confirm_handoff":"mc_release_handoff",{p_quote:quoteId,p_offer:b.offer_id,p_actor:user.id});
+     if(ok!==true)throw fail("The job, offer or driver is no longer eligible. Refresh and review.",409);
+     return reply(200,{ok:true});
+    }
     if(b.action==="admin_offer_status"){
      const [rows,partners]=await Promise.all([
       supabaseRequest("master_contractor_offers?select=id,contractor_id,status,selected_driver_id,proposed_pay,expires_at,created_at&quote_id=eq."+quoteId+"&order=created_at.desc&limit=30"),
@@ -48,7 +55,11 @@ exports.handler=async event=>{
      ]);
      const driverIds=[...new Set((rows||[]).map(x=>x.selected_driver_id).filter(x=>UUID.test(String(x))))];
      const drivers=driverIds.length?await supabaseRequest("drivers?select=id,full_name&id=in.("+driverIds.join(",")+")"):[];
-     return reply(200,{ok:true,offers:rows||[],partners:partners||[],drivers:drivers||[]});
+     const handoff=process.env.CONTRACTOR_HANDOFF_ENABLED==="true";
+     const offerIds=(rows||[]).map(x=>x.id).filter(x=>UUID.test(String(x)));
+     const issues=handoff&&offerIds.length?await supabaseRequest("master_contractor_delivery_issues?select=offer_id,kind,note,created_at&offer_id=in.("+offerIds.join(",")+")&order=created_at.desc&limit=100"):[];
+     const current=handoff?first(await supabaseRequest("quotes?select=id,status,driver_acceptance_status,driver_workflow_status,master_contractor_offer_id,picked_up_at,completed_at&id=eq."+quoteId)):null;
+     return reply(200,{ok:true,offers:rows||[],partners:partners||[],drivers:drivers||[],handoff,issues:issues||[],current});
     }
     if(b.action==="admin_offer_create"){
      if(!UUID.test(String(b.contractor_id||"")))throw fail("Invalid contractor ID.");
@@ -107,6 +118,15 @@ exports.handler=async event=>{
    const data=await rpc("mc_portal_snapshot",{p_session:hash(session)});
    if(!data?.contractor)throw fail("Session expired or contractor access is inactive.",401);
    return reply(200,{ok:true,...data});
+  }
+  if(b.action==="active_deliveries"||b.action==="delivery_issue"){
+   if(process.env.CONTRACTOR_HANDOFF_ENABLED!=="true")throw fail("Contractor driver handoff is not enabled.",503);
+   const sessionHash=hash(session);
+   if(!await rpc("mc_portal_snapshot",{p_session:sessionHash}))throw fail("Session expired or contractor access is inactive.",401);
+   if(b.action==="active_deliveries")return reply(200,{ok:true,rows:await rpc("mc_active_deliveries",{p_session:sessionHash})||[]});
+   if(!UUID.test(String(b.offer_id||""))||!["issue","replacement"].includes(b.kind)||typeof b.note!=="string"||!b.note.trim()||b.note.trim().length>500)throw fail("Enter a valid issue or replacement request (up to 500 characters).");
+   if(await rpc("mc_delivery_issue",{p_session:sessionHash,p_offer:b.offer_id,p_kind:b.kind,p_note:b.note.trim()})!==true)throw fail("Delivery is no longer available or request limit reached.",409);
+   return reply(200,{ok:true});
   }
   if(b.action==="payout_planning"){
    if(process.env.CONTRACTOR_JOB_OFFERS_ENABLED!=="true")throw fail("Contractor payout planning is not enabled.",503);
