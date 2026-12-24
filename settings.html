@@ -113,6 +113,7 @@
     }
 
     .home-link {
+      gap: 6px;
       display: inline-flex;
       align-items: center;
       justify-content: center;
@@ -274,12 +275,6 @@
   </style>
   <link rel="stylesheet" href="/assets/css/vice-city-theme.css?v=20261121-sunset-theme-v2">
   <link rel="stylesheet" href="/assets/css/dispatch-operations-theme.css?v=20261129-ops-glass-v2">
-<style id="mobile-settings-home-fix">
-@media (max-width:720px) {
-  html body.mg-mobile-nav-enabled .heading .home-link {display:none !important}
-  html body.mg-mobile-nav-enabled main.container {padding-top:12px !important}
-}
-</style>
 </head>
 <body class="mg-vice-operations">
   <header class="topbar">
@@ -295,7 +290,7 @@
         <div class="eyebrow">Dispatch Workspace</div>
         <h1>Settings</h1>
       </div>
-      <a class="home-link" href="/dashboard.html">Home</a>
+      <a class="home-link" href="/dashboard.html"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 10 9-7 9 7v10h-6v-6H9v6H3z"/></svg>Home</a>
     </div>
 
     <section class="panel">
@@ -577,14 +572,14 @@
 
   <script src="/dispatch-menu.js?v=20261222-simple-more-v1"></script>
   <script>
-    // Keep desktop Home unchanged; a fallback Home link remains if mobile navigation fails.
+    // Keep the Home link available on desktop and mobile.
     if (window.matchMedia("(max-width:720px)").matches) {
       const home = document.querySelector(".heading .home-link");
       if (home) home.href = "/dashboard.html?v=20261201-mobile-home-fix-v1";
     }
   </script>
 <style id="mg-desktop-settings-graphite">
-@media screen and (min-width:721px){
+@media screen {
 html.mg-first-paint{background:#101113!important}
 html body.mg-vice-operations.mg-vice-operations.mg-vice-operations{background:#101113!important;background-image:none!important;color:#f5faff!important;color-scheme:dark}
 html body.mg-vice-operations.mg-vice-operations.mg-vice-operations > main.container{width:min(1440px,100%)!important;max-width:1440px!important;margin:0 auto!important;padding:26px clamp(16px,2vw,28px) 28px!important}
@@ -616,6 +611,31 @@ html body.mg-vice-operations.mg-vice-operations.mg-vice-operations > main.contai
 html body.mg-vice-operations.mg-vice-operations.mg-vice-operations .toast{background:#142b39!important;color:#dcebff!important;border:1px solid #345b7b!important}
 html body.mg-vice-operations.mg-vice-operations.mg-vice-operations .toast.success{background:#12291f!important;color:#6ee7a2!important;border-color:#4f9c78!important}
 html body.mg-vice-operations.mg-vice-operations.mg-vice-operations .toast.error{background:#29191e!important;color:#ff9ba9!important;border-color:#a85c69!important}
+}
+</style>
+<style id="mg-mobile-settings-graphite">
+@media screen and (max-width:720px){
+html body.mg-vice-operations.mg-vice-operations.mg-vice-operations{min-height:100vh!important;background:#101113!important;background-image:none!important;font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif!important}
+html body.mg-vice-operations.mg-vice-operations.mg-vice-operations > .topbar{height:0!important;min-height:0!important;background:none!important;border:0!important;box-shadow:none!important}
+html body.mg-vice-operations.mg-vice-operations.mg-vice-operations.mg-mobile-nav-enabled > .topbar .dispatch-menu-button{display:none!important}
+html body.mg-vice-operations.mg-vice-operations.mg-vice-operations > main.container{padding:16px 12px 20px!important;width:100%!important;max-width:100%!important}
+html body.mg-vice-operations.mg-vice-operations.mg-vice-operations > main.container > .heading{padding:0!important;margin:0 0 14px!important;gap:8px!important;align-items:center!important}
+html body.mg-vice-operations.mg-vice-operations.mg-vice-operations > main.container .eyebrow{display:none!important}
+html body.mg-vice-operations.mg-vice-operations.mg-vice-operations > main.container h1{font-size:clamp(26px,7vw,32px)!important;font-weight:800!important;letter-spacing:-.035em!important}
+html body.mg-vice-operations.mg-vice-operations.mg-vice-operations > main.container .heading .home-link{display:inline-flex!important;align-items:center!important;gap:6px!important;min-height:40px!important;padding:7px 10px!important;white-space:nowrap!important;font-size:13px!important}
+html body.mg-vice-operations.mg-vice-operations.mg-vice-operations > main.container > .panel{padding:13px!important;margin:0 0 10px!important;border-color:#35424e!important;border-radius:12px!important;background:#1a2029!important}
+html body.mg-vice-operations.mg-vice-operations.mg-vice-operations > main.container .panel h2{font-size:17px!important;line-height:1.3!important;margin:0 0 9px!important;font-weight:750!important}
+html body.mg-vice-operations.mg-vice-operations.mg-vice-operations > main.container .panel > .row{grid-template-columns:minmax(0,1fr)!important;gap:3px!important;padding:8px 10px!important;margin:0 0 6px!important;min-height:0!important;border-color:#35424e!important;backdrop-filter:none!important}
+html body.mg-vice-operations.mg-vice-operations.mg-vice-operations > main.container .label{font-size:11px!important}
+html body.mg-vice-operations.mg-vice-operations.mg-vice-operations > main.container .value{font-size:14px!important}
+html body.mg-vice-operations.mg-vice-operations.mg-vice-operations > main.container .hint{font-size:12px!important;line-height:1.4!important;margin-top:7px!important}
+html body.mg-vice-operations.mg-vice-operations.mg-vice-operations > main.container .button-row{margin-top:10px!important}
+html body.mg-vice-operations.mg-vice-operations.mg-vice-operations > main.container :is(.primary-btn,.secondary-btn,.danger-btn){min-height:44px!important;padding:8px 12px!important;font-size:13px!important}
+html body.mg-vice-operations.mg-dispatch-neon.mg-mobile-nav-enabled #mgMobileNav{background:#15191f!important;background-image:none!important;border-top:1px solid #354657!important;box-shadow:0 -4px 16px #0004!important}
+html body.mg-vice-operations.mg-dispatch-neon.mg-mobile-nav-enabled #mgMobileNav>.mg-mobile-tab{background:transparent!important;background-image:none!important;color:#b6c3d1!important;-webkit-text-fill-color:currentColor!important;border-color:transparent!important;box-shadow:none!important}
+html body.mg-vice-operations.mg-dispatch-neon.mg-mobile-nav-enabled #mgMobileNav>.mg-mobile-tab:is([aria-current="page"],[aria-expanded="true"]){background:#142b39!important;background-image:none!important;color:#38bdf8!important;-webkit-text-fill-color:currentColor!important;border-color:#345b7b!important}
+html body.mg-vice-operations.mg-dispatch-neon.mg-mobile-nav-enabled #mgMobileNav>.mg-mobile-tab:focus-visible{outline:2px solid #38bdf8!important;outline-offset:-2px!important}
+html body.mg-vice-operations.mg-mobile-nav-enabled .toast-wrap{bottom:calc(var(--mg-mobile-nav-height,62px) + 12px)!important}
 }
 </style>
 </body>
