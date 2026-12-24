@@ -3063,13 +3063,15 @@
     if(!isComplete(delivery)||isCancelled(delivery))return;
     if(document.getElementById("mgPodDialog"))return;
     const dialog=document.createElement("dialog");dialog.id="mgPodDialog";
-    dialog.style.cssText="width:min(96vw,1050px);max-height:94vh;overflow:auto;padding:14px;border:1px solid #345b7b;border-radius:12px;background:#161b23;color:#f5faff";
-    const heading=document.createElement("h2");heading.textContent="Proof of Delivery";
-    const actions=document.createElement("div");actions.style.cssText="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:12px";
-    const close=document.createElement("button");close.type="button";close.className="action-btn secondary";close.textContent="Close";
-    const download=document.createElement("a");download.textContent="Download POD";download.className="action-btn secondary";download.hidden=true;
-    const host=document.createElement("div");host.textContent="Preparing proof of delivery…";host.setAttribute("aria-live","polite");
-    actions.append(close,download);dialog.append(heading,actions,host);document.body.append(dialog);
+    dialog.setAttribute("aria-labelledby","mgPodHeading");
+    const heading=document.createElement("h2");heading.id="mgPodHeading";heading.textContent="Proof of Delivery";
+    const actions=document.createElement("div");actions.className="mg-pod-actions";
+    const close=document.createElement("button");close.type="button";close.className="mg-pod-button mg-pod-close";close.textContent="Close";
+    const download=document.createElement("a");download.textContent="Download POD";download.className="mg-pod-button";download.hidden=true;
+    const open=document.createElement("a");open.textContent="Open PDF";open.className="mg-pod-button";open.hidden=true;open.target="_blank";open.rel="noopener noreferrer";
+    const header=document.createElement("header");header.className="mg-pod-header";
+    const host=document.createElement("div");host.className="mg-pod-host";host.textContent="Preparing proof of delivery…";host.setAttribute("aria-live","polite");
+    actions.append(open,download,close);header.append(heading,actions);dialog.append(header,host);document.body.append(dialog);
     let url="";const previousFocus=document.activeElement;
     close.onclick=()=>dialog.close();
     dialog.addEventListener("close",()=>{window.MGPdfPreview?.dispose(host);if(url)URL.revokeObjectURL(url);dialog.remove();if(previousFocus?.isConnected)previousFocus.focus();},{once:true});
@@ -3079,8 +3081,8 @@
       const data=await response.json();if(!response.ok||!data.ok)throw Error(data.error||"Unable to load POD.");
       if(!dialog.open||!dialog.isConnected)return;
       const bytes=Uint8Array.from(atob(data.pdf_base64),c=>c.charCodeAt(0));
-      url=URL.createObjectURL(new Blob([bytes],{type:"application/pdf"}));download.href=url;download.download=data.filename||"MG-Express-POD.pdf";download.hidden=false;
-      if(window.MGPdfPreview)window.MGPdfPreview.show(host,{url,title:"Proof of Delivery"});else{const frame=document.createElement("iframe");frame.src=url;frame.title="Proof of Delivery";frame.style.cssText="width:100%;height:70vh;border:0;background:white";host.replaceChildren(frame);}
+      url=URL.createObjectURL(new Blob([bytes],{type:"application/pdf"}));download.href=url;download.download=data.filename||"MG-Express-POD.pdf";download.hidden=false;open.href=url;open.hidden=false;
+      if(window.MGPdfPreview)window.MGPdfPreview.show(host,{url,title:"Proof of Delivery"});else{const frame=document.createElement("iframe");frame.src=url;frame.title="Proof of Delivery";frame.className="mg-review-pdf";host.replaceChildren(frame);}
     }catch(error){if(dialog.isConnected)host.textContent=error.message||"Unable to load POD.";}
   }
   async function emailPod(delivery,button) {
