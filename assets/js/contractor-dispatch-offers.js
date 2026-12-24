@@ -4,12 +4,14 @@ const el=(tag,text)=>{const n=document.createElement(tag);if(text!==undefined)n.
 const money=n=>new Intl.NumberFormat("en-US",{style:"currency",currency:"USD"}).format(n);
 async function open(job){
  if(!job?.id||document.getElementById("mc-offer-dialog"))return;
- const d=el("dialog");d.id="mc-offer-dialog";d.style.cssText="width:min(680px,94vw);max-height:88dvh;overflow:auto;box-sizing:border-box;background:#1a2029;color:#f5faff;border:1px solid #435266;border-radius:14px;padding:16px;font:15px/1.45 system-ui";
- const style=el("style");style.textContent="#mc-offer-dialog::backdrop{background:#000a}#mc-offer-dialog h2,#mc-offer-dialog h3{color:#f5faff!important;margin:10px 0}#mc-offer-dialog button,#mc-offer-dialog select{min-height:44px;max-width:100%;padding:9px 12px;border:1px solid #435266;border-radius:8px;background:#263747;color:#f5faff;font:600 14px system-ui}#mc-offer-dialog button{cursor:pointer;margin:4px 4px 4px 0}#mc-offer-dialog button:disabled{opacity:.5}#mc-offer-dialog select{width:100%;margin:8px 0}#mc-offer-dialog article{border:1px solid #435266;border-radius:10px;padding:12px;margin:10px 0}#mc-offer-dialog p{overflow-wrap:anywhere;margin:8px 0}";
- const heading=el("h2","Master contractor offers");const close=el("button","Close");close.type="button";close.onclick=()=>d.close();d.addEventListener("close",()=>d.remove(),{once:true});
+ const d=el("dialog");d.id="mc-offer-dialog";d.setAttribute("aria-labelledby","mc-offer-title");
+ const heading=el("h2","Master Contractor Offers");heading.id="mc-offer-title";
+ const close=el("button","Close");close.type="button";close.className="mc-offer-close";close.onclick=()=>d.close();
+ const head=el("header");head.className="mc-offer-head";const title=el("div");title.append(heading,el("p",job.job_number||"Delivery"));head.append(title,close);
+ d.addEventListener("close",()=>d.remove(),{once:true});
  const status=el("p","Loading offer history…");status.setAttribute("role","status");
  const body=el("div");
- d.append(style,heading,el("p",job.job_number||"Delivery"),close,status,body);document.body.append(d);d.showModal();
+ status.className="mc-offer-status";body.className="mc-offer-body";d.append(head,status,body);document.body.append(d);d.showModal();
  async function api(action,extra={}){
   const token=await window.mgDeliveryBridge.accessToken();
   const r=await fetch("/.netlify/functions/contractor-portal",{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+token},body:JSON.stringify({action:"admin_offer_"+action,quote_id:job.id,...extra}),cache:"no-store"});
@@ -17,7 +19,7 @@ async function open(job){
  }
  let busy=false;
  async function run(fn){if(busy)return;busy=true;body.querySelectorAll("button,select").forEach(x=>x.disabled=true);try{await fn();}catch(e){status.textContent=e.message;}finally{busy=false;body.querySelectorAll("button,select").forEach(x=>x.disabled=false);}}
- const button=(label,fn)=>{const b=el("button",label);b.type="button";b.onclick=()=>run(fn);return b;};
+ const button=(label,fn)=>{const b=el("button",label);b.type="button";b.className=["Send offer","Confirm driver dispatch","Replace driver"].includes(label)?"mc-offer-primary":["Cancel contractor delivery","Withdraw offer","Release to dispatch"].includes(label)?"mc-offer-danger":"mc-offer-secondary";b.onclick=()=>run(fn);return b;};
  async function load(){
   const data=await api("status");if(!d.isConnected)return;
   body.replaceChildren();status.textContent=data.handoff?"Confirm the selected driver to send the job to their existing driver portal. Contractor-funded; no direct-driver payment.":"Offer and driver selection only — no driver dispatch or payable earnings.";
