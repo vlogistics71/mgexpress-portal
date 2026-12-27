@@ -6,7 +6,7 @@
   const KNOWN_ROUTES = new Set([
     "/dashboard.html", "/deliveries.html", "/pending-approval.html", "/ready-to-dispatch.html",
     "/assigned.html", "/closed-today.html", "/customer.html", "/leads.html", "/driver.html",
-    "/master-contractors.html", "/driver-onboarding.html", "/finances.html", "/payroll.html", "/invoices.html", "/Reports.html", "/history.html",
+    "/master-contractors.html", "/markets.html", "/driver-onboarding.html", "/finances.html", "/payroll.html", "/invoices.html", "/Reports.html", "/history.html",
     "/team.html", "/settings.html", "/inbound-calls.html", "/process-serves.html", "/index.html"
   ]);
 
@@ -34,6 +34,7 @@
       { href: routeUrl("/finances.html"), label: "Finances", icon: '<svg viewBox="0 0 24 24"><rect x="3" y="5" width="17" height="15" rx="3"/><path d="M3 9h17m-2 3h4v5h-4a2.5 2.5 0 0 1 0-5z"/></svg>' }
     ]},
     { label: "Account", pages: [
+      { href: routeUrl("/markets.html"), label: "Market Management", icon: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c5 5 5 13 0 18M12 3c-5 5-5 13 0 18"/></svg>' },
       { href: routeUrl("/settings.html"), label: "Settings", icon: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="m19 13.5 2 1.2-2 3.5-2.2-1a8 8 0 0 1-2 1.2L14.5 21h-4L10 18.4a8 8 0 0 1-2-1.2l-2.2 1-2-3.5 2-1.2a8 8 0 0 1 0-2.3l-2-1.2 2-3.5L8 7.5a8 8 0 0 1 2-1.2L10.5 4h4l.5 2.3a8 8 0 0 1 2 1.2l2.2-1 2 3.5-2 1.2a8 8 0 0 1 0 2.3z"/></svg>' }
     ]}
   ];
@@ -581,7 +582,7 @@
     more.setAttribute("aria-expanded","false");
     menu.id = "mgDispatchSideMenu";
     more.setAttribute("aria-controls",menu.id);
-    if (["settings.html","master-contractors.html","finances.html"].includes(currentPage)) more.setAttribute("aria-current","page");
+    if (["settings.html","master-contractors.html","markets.html","finances.html"].includes(currentPage)) more.setAttribute("aria-current","page");
     more.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg><span>More</span>';
     const revenue = document.createElement("a");
     revenue.href = routeUrl("/finances.html");
@@ -590,7 +591,7 @@
     revenue.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v5c0 4 16 4 16 0V5M4 10v5c0 4 16 4 16 0v-5M4 15v4c0 4 16 4 16 0v-4"/></svg><span class="mg-revenue-label">Today’s Revenue</span><strong aria-live="polite">—</strong>';
     const mobileLinks = document.createElement("div");
     mobileLinks.id = "mgMobileMoreLinks";
-    for (const path of ["/master-contractors.html", "/settings.html"]) {
+    for (const path of ["/master-contractors.html", "/markets.html", "/settings.html"]) {
       const original = [...menu.querySelectorAll("a.dispatch-menu-link")].find(link => fileName(link.href) === fileName(path));
       if (original) {
         const link = original.cloneNode(true);

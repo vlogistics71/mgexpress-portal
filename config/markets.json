@@ -1,0 +1,33 @@
+{
+  "version": 1,
+  "defaultMarketId": "denver-co",
+  "markets": [
+    {
+      "id": "denver-co",
+      "name": "Denver",
+      "state": "CO",
+      "timeZone": "America/Denver",
+      "status": "active",
+      "serviceAreaPolicy": "existing-production",
+      "pricingPolicy": "existing-production"
+    },
+    {
+      "id": "phoenix-az",
+      "name": "Phoenix",
+      "state": "AZ",
+      "timeZone": "America/Phoenix",
+      "status": "planning",
+      "serviceCities": [
+        "Phoenix",
+        "Tempe",
+        "Scottsdale",
+        "Mesa"
+      ],
+      "serviceAreaPolicy": "proposed-not-enabled",
+      "pricingPolicy": "unapproved",
+      "publicQuotesEnabled": false,
+      "dispatchEnabled": false,
+      "contractorAssignmentEnabled": false
+    }
+  ]
+}
