@@ -18,7 +18,7 @@ function validate(config){
 function draw(){
  const filter=$("market-filter").value;
  const list=$("market-list");list.replaceChildren();
- for(const m of markets.filter(x=>filter==="all"||x.status===filter)){
+ for(const m of markets.filter(x=>filter==="all"||x.status===filter||x.id===filter)){
   const card=node("article",undefined,"market "+m.status);
   const head=node("div",undefined,"card-head");
   head.append(node("h2",m.name+", "+m.state),node("span",m.status==="active"?"Active":"Planning","status"));
@@ -57,7 +57,11 @@ async function init(){
   $("total-markets").textContent=markets.length;
   $("active-markets").textContent=markets.filter(m=>m.status==="active").length;
   $("planning-markets").textContent=markets.filter(m=>m.status==="planning").length;
-  $("market-filter").addEventListener("change",draw);draw();$("market-workspace").hidden=false;
+  const filter=$("market-filter");
+  for(const m of markets){const option=node("option",m.name+", "+m.state);option.value=m.id;filter.append(option);}
+  const requested=new URLSearchParams(location.search).get("market");
+  if(markets.some(m=>m.id===requested))filter.value=requested;
+  filter.addEventListener("change",draw);draw();$("market-workspace").hidden=false;
  }catch(e){status.classList.add("error");status.textContent="Unable to open market management. "+(e.message||"Try again.");}
 }
 init();
