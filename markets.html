@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en" class="mg-graphite-shell">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Market Management | MG Express</title>
+<style>
+:root{color-scheme:dark;--bg:#101113;--panel:#161b23;--line:#35424e;--text:#f5faff;--muted:#aebdcb;--blue:#38bdf8}
+*{box-sizing:border-box} [hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--text);font:15px/1.45 system-ui,sans-serif;min-height:100dvh}
+main{max-width:1100px;margin:auto;padding:24px 20px 96px}
+header,.card-head,.section-head,.actions{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+h1{font-size:clamp(25px,4vw,34px);letter-spacing:-.035em;margin:0;font-weight:800}h2{font-size:19px;margin:0}p{margin:5px 0;color:var(--muted)}a{color:var(--blue)}
+button,a.home,select{font:650 14px system-ui;border:1px solid #345b7b;background:#161b23;color:#dcebff;border-radius:9px;min-height:42px;padding:10px 13px;text-decoration:none}
+button:not(:disabled),select,summary{cursor:pointer}button:disabled{opacity:.55;cursor:not-allowed} :focus-visible{outline:2px solid var(--blue);outline-offset:3px}
+.stats,.markets{display:grid;gap:12px;margin:20px 0}.stats{grid-template-columns:repeat(3,minmax(0,1fr))}.markets{grid-template-columns:repeat(2,minmax(0,1fr))}
+.stat,.market,.add{border:1px solid var(--line);border-radius:13px;background:var(--panel);padding:17px;min-width:0}
+.stat strong{font-size:29px;display:block;color:var(--blue)}.stat span,.eyebrow,small{color:var(--muted);font-size:12px}
+.market.active{border-color:#345b7b}.market.planning{border-color:#786139}
+.status{font-size:12px;font-weight:700;border:1px solid #4a5968;border-radius:20px;padding:4px 9px;white-space:nowrap}
+.active .status{color:#86efac;border-color:#286446}.planning .status{color:#fcd34d;border-color:#775e29}
+.market dl{display:grid;grid-template-columns:1fr auto;gap:8px;margin:16px 0;padding-top:14px;border-top:1px solid var(--line)}dt{color:var(--muted)}dd{margin:0;text-align:right;font-weight:650;max-width:240px;overflow-wrap:anywhere}
+.market summary{font-weight:650;color:var(--blue);padding:10px 0 2px;border-top:1px solid var(--line)}
+.market details ul{padding-left:20px;color:var(--muted);margin:8px 0 0}
+.add{border-style:dashed;background:transparent;display:grid;justify-items:center;align-content:center;text-align:center;gap:8px;min-height:160px}
+.notice{border-left:3px solid var(--blue);background:var(--panel);padding:10px 14px;border-radius:6px;margin:16px 0;color:var(--muted)}
+.error{color:#ffb4be}.clock{font-variant-numeric:tabular-nums}
+@media(max-width:720px){main{padding:15px 12px 95px}.stats,.markets{gap:8px;margin:12px 0}.markets{grid-template-columns:1fr}.stat,.market{padding:12px}.stat strong{font-size:23px}.stat span{font-size:11px}.market dl{font-size:13px}.add{min-height:110px}header{gap:8px}}
+</style>
+<script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script defer src="/assets/js/config.js"></script>
+<script defer src="/assets/js/auth.js"></script>
+<script defer src="/assets/js/markets.js?v=20261227-foundation"></script>
+</head>
+<body><main>
+<header><h1>Market Management</h1><a class="home" href="/dashboard.html" id="market-home">⌂ Home</a></header>
+<p id="market-status" role="status" aria-live="polite">Checking dispatch access…</p>
+<div id="market-workspace" hidden>
+<div class="stats" aria-label="Market totals"><div class="stat"><strong id="total-markets">—</strong><span>Total markets</span></div><div class="stat"><strong id="active-markets">—</strong><span>Active markets</span></div><div class="stat"><strong id="planning-markets">—</strong><span>In planning</span></div></div>
+<div class="section-head"><h2>Service markets</h2><label>Show <select id="market-filter"><option value="all">All markets</option><option value="active">Active</option><option value="planning">Planning</option></select></label></div>
+<div id="market-list" class="markets"></div>
+<div class="add"><h2>＋ Add New Market</h2><p>Market creation requires the next database integration phase.</p><button type="button" disabled>Coming in next phase</button></div>
+<p class="notice">Planning registry only. No live order routing, pricing, driver assignments or launch status can be changed from this page.</p>
+</div></main></body></html>
