@@ -4,6 +4,7 @@ const {isProductionRequest}=require("./_payment-environment");
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const PAGE=500, MAX=10000;
 const first=rows=>Array.isArray(rows)?rows[0]:null;
+const isApplication=row=>[row.service_area,row.vehicle_make_model].some(v=>String(v||"").includes("[DRIVER_APPLICATION]"))||/\|\|(D=(pending|denied|approved)|AU=[^|]+|H=[^|]+)(\|\||$)/i.test(String(row.service_area||""));
 const fail=(message,statusCode)=>Object.assign(Error(message),{statusCode});
 async function list(table,fields,order){
  const result=[];
@@ -27,13 +28,13 @@ function summarize(markets,quotes,drivers,contractors,leads,quoteLinks,driverLin
    contractors:count(contractors,c,m.id),sales_leads:count(leads,l,m.id)
  }})),unassigned:{orders:quotes.filter(r=>!q.has(r.id)).length,drivers:drivers.filter(r=>!d.has(r.id)).length,
  contractors:contractors.filter(r=>!c.has(r.id)).length,sales_leads:leads.filter(r=>!l.has(r.id)).length},
- people:[...drivers.map(r=>({id:r.id,type:"driver",name:r.full_name||"Unnamed driver",active:r.active===true,market_id:d.get(r.id)||null})),
+ people:[...drivers.map(r=>({id:r.id,type:"driver",name:r.full_name||"Unnamed driver",active:r.active===true,market_id:d.get(r.id)||null,can_confirm:!isApplication(r)})),
  ...contractors.map(r=>({id:r.id,type:"contractor",name:r.company_name||"Unnamed contractor",active:r.status==="active",market_id:c.get(r.id)||null}))]};
 }
 async function snapshot(){
  const results=await Promise.all([
  list("mg_markets","id,name,state,time_zone,status,proposed_service_cities,public_quotes_enabled,dispatch_enabled,contractor_assignment_enabled,payments_enabled","id"),
- list("quotes","id","id"),list("drivers","id,full_name,active","id"),
+ list("quotes","id","id"),list("drivers","id,full_name,active,service_area,vehicle_make_model","id"),
  list("master_contractors","id,company_name,status","id"),list("sales_leads","id","id"),
  list("mg_quote_markets","quote_id,market_id","quote_id"),list("mg_driver_markets","driver_id,market_id","driver_id"),
  list("mg_contractor_markets","contractor_id,market_id","contractor_id"),list("mg_sales_lead_markets","lead_id,market_id","lead_id")]);
@@ -54,9 +55,9 @@ exports.handler=async event=>{
   let claims;try{claims=JSON.parse(Buffer.from(String(event.headers?.authorization||event.headers?.Authorization||"").split(" ")[1].split(".")[1],"base64url").toString());}catch{throw fail("Sign in again.",401);}
   if(claims.aal!=="aal2")throw fail("Complete dispatch two-factor authentication before making changes.",403);
   if(!UUID.test(String(b.id||""))||b.confirmed!==true)throw fail("Confirm the driver's Denver coverage first.",400);
-  const driver=first(await supabaseRequest("drivers?select=id,service_area,active&id=eq."+b.id+"&limit=1"));
+  const driver=first(await supabaseRequest("drivers?select=id,service_area,vehicle_make_model,active&id=eq."+b.id+"&limit=1"));
   if(!driver)throw fail("Driver not found.",404);
-  if(String(driver.service_area||"").includes("[DRIVER_APPLICATION]")||/\|\|D=(pending|denied|approved)(\|\||$)/i.test(String(driver.service_area||"")))throw fail("Review this application in Driver Onboarding first.",409);
+  if(isApplication(driver))throw fail("Review this application in Driver Onboarding first.",409);
   const old=first(await supabaseRequest("mg_driver_markets?select=market_id&driver_id=eq."+b.id+"&limit=1"));
   if(old)throw fail("Driver already has a market. Refresh the directory.",409);
   await supabaseRequest("mg_driver_markets",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({driver_id:b.id,market_id:"denver-co",source:"dispatch_verified"})});
