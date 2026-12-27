@@ -30,9 +30,10 @@ function draw(){
   info.append(el("h3",p.name),el("p",(p.type==="driver"?"Driver record":"Master contractor")+" · "+(p.active?"Active record":"Inactive record"),"muted"));
   const m=data.markets.find(m=>m.id===p.market_id);
   const marketLabel=el("p",m?m.name+", "+m.state:"Market needs review",m?"muted":"review");info.append(marketLabel);row.append(info);
-  if(data.can_edit&&!p.market_id&&p.type==="driver"){
+  if(data.can_edit&&!p.market_id&&p.type==="driver"&&p.can_confirm===true){
    const button=el("button","Confirm Denver");button.type="button";button.disabled=busy;button.addEventListener("click",()=>confirmDriver(p));row.append(button);
   }
+  if(!p.market_id&&p.type==="driver"&&p.can_confirm===false)info.append(el("p","Review application in Driver Onboarding first.","muted"));
   people.append(row);
  }
  if(!rows.length)people.append(el("p","No records match this filter.","muted"));
