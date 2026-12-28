@@ -42,7 +42,7 @@
   const style = document.createElement("style");
   style.textContent = `
     .mg-driver-nav-desktop{display:none}
-    @media(max-width:720px){html body .dispatch-menu-link.mg-market-desktop-only{display:none!important}}
+    @media(max-width:720px),(hover:none) and (pointer:coarse){html body .dispatch-menu-link.mg-market-desktop-only{display:none!important}}
     @media(min-width:721px){.dispatch-menu-link.mg-legacy-onboard-nav,.mg-driver-nav-mobile{display:none!important}.mg-driver-nav-desktop{display:inline!important}}
     body.dispatch-menu-open { overflow:hidden !important; }
     .dispatch-menu-overlay { position:fixed; inset:0; z-index:998; background:rgba(9,2,18,.7); opacity:0; visibility:hidden; transition:opacity .22s ease,visibility .22s ease; backdrop-filter:blur(3px); }

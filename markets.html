@@ -28,12 +28,9 @@ button:not(:disabled),select,summary{cursor:pointer}button:disabled{opacity:.55;
 .error{color:#ffb4be}.clock{font-variant-numeric:tabular-nums}
 @media(max-width:720px){main{padding:15px 12px 95px}.stats,.markets{gap:8px;margin:12px 0}.markets{grid-template-columns:1fr}.stat,.market{padding:12px}.stat strong{font-size:23px}.stat span{font-size:11px}.market dl{font-size:13px}.add{min-height:110px}header{gap:8px}}
 </style>
-<script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script defer src="/assets/js/config.js"></script>
-<script defer src="/assets/js/auth.js"></script>
-<script defer src="/assets/js/markets.js?v=20261227-desktop-selector"></script>
-<style>@media(max-width:720px){body>main{display:none!important}}</style>
-<script>(function(){const desktop=window.matchMedia("(min-width:721px)");function enforce(){if(!desktop.matches)location.replace("/dashboard.html");}desktop.addEventListener("change",enforce);enforce();})();</script>
+<script defer src="/assets/js/market-bootstrap.js?v=20261227-auth-bootstrap-v2"></script>
+<style>@media(max-width:720px),(hover:none) and (pointer:coarse){body>main{display:none!important}}</style>
+<script>(function(){const mobile=window.matchMedia("(max-width:720px), (hover:none) and (pointer:coarse)");function enforce(){if(mobile.matches)location.replace("/dashboard.html");}mobile.addEventListener("change",enforce);enforce();})();</script>
 </head>
 <body><main>
 <header><h1>Market Management</h1><a class="home" href="/dashboard.html" id="market-home">⌂ Home</a></header><div class="actions" style="justify-content:flex-start;margin:12px 0"><a class="home" href="/market-directory.html">Drivers &amp; Contractors · Market Directory</a></div>
