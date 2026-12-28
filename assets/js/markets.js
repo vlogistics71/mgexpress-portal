@@ -41,6 +41,7 @@ function draw(){
  if(!list.children.length)list.append(node("p","No markets match this filter."));
 }
 async function init(){
+ if(!window.matchMedia("(min-width:721px)").matches)return;
  const status=$("market-status");
  try{
   if(location.hostname.startsWith("deploy-preview-")){

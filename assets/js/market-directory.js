@@ -51,6 +51,7 @@ async function load(){
  finally{$("refresh").disabled=false;}
 }
 async function init(){
+ if(!window.matchMedia("(min-width:721px)").matches)return;
  try{
  if(!preview){auth=await window.MG_AUTH.requireDispatch();if(!auth)return;}
  $("filter").addEventListener("change",draw);$("type").addEventListener("change",draw);
