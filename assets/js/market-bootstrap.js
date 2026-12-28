@@ -16,7 +16,7 @@ mobile.addEventListener("change",enforce);
 if(!enforce())return;
 const preview=location.hostname.startsWith("deploy-preview-");
 const status=document.getElementById("market-status")||document.getElementById("status");
-const revision="20261227-market-settings-v1";
+const revision="20261227-simple-markets-v1";
 const sdk="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2";
 function script(src){
  return new Promise((resolve,reject)=>{
