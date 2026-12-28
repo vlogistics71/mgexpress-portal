@@ -73,29 +73,6 @@ function clean(value) {
   return String(value || "").trim().toLowerCase();
 }
 
-function missingColumnError(error) {
-  const message = String(error?.message || "").toLowerCase();
-  return message.includes("column") && (message.includes("does not exist") || message.includes("not found"));
-}
-
-async function detectExistingColumns(tableName, candidateColumns) {
-  // Validate groups of the same candidate columns instead of making one
-  // network round trip per column. Split groups only for missing columns.
-  // Never request unrelated fields, and preserve all non-schema errors.
-  async function probe(columns) {
-    const result = await client.from(tableName).select(columns.join(",")).limit(1);
-    if (!result.error) return columns;
-    if (!missingColumnError(result.error) && !["42703", "PGRST204"].includes(result.error.code)) throw result.error;
-    if (columns.length === 1) return [];
-    const mid = Math.ceil(columns.length / 2);
-    const halves = await Promise.all([probe(columns.slice(0, mid)), probe(columns.slice(mid))]);
-    return halves.flat();
-  }
-  const groups = [];
-  for (let i = 0; i < candidateColumns.length; i += 8) groups.push(candidateColumns.slice(i, i + 8));
-  return (await Promise.all(groups.map(probe))).flat();
-}
-
 function hasDriverColumn(columnName) {
   return state.schema.drivers.has(columnName);
 }
@@ -157,87 +134,23 @@ function firstExistingQuoteValue(quote, keys) {
   return "";
 }
 
-async function inspectWorkspaceSchema() {
-  const [driverColumns, quoteColumns, profileColumns] = await Promise.all([
-    detectExistingColumns("drivers", [
-    "id",
-    "full_name",
-    "display_name",
-    "name",
-    "email",
-    "auth_user_id",
-    "active",
-    "is_active",
-    "enabled",
-    "status",
-    "availability_status",
-    "current_area",
-    "area",
-    "city",
-    "vehicle_type",
-    "vehicle",
-    "vehicle_make_model",
-    "vehicle_year",
-    "vehicle_make",
-    "vehicle_model",
-    "plate",
-    "license_plate",
-    "service_area",
-    "vehicle_color",
-    "phone",
-    "mobile_phone",
-    "notes",
-    "internal_notes",
-    "dispatch_notes",
-    "last_active_at",
-    "last_seen_at",
-    "created_at"
-    ]),
-    detectExistingColumns("quotes", [
-    "id",
-    "job_number",
-    "assigned_driver_id",
-    "status",
-    "customer_name",
-    "pickup_address",
-    "delivery_address",
-    "driver_pay",
-    "driver_acceptance_status",
-    "driver_workflow_status",
-    "driver_accepted_at",
-    "driver_rejected_at",
-    "completed_at",
-    "created_at",
-    "scheduled_at",
-    "pickup_time",
-    "delivery_time"
-    ]),
-    detectExistingColumns("profiles", [
-    "id",
-    "full_name",
-    "display_name",
-    "name",
-    "user_metadata",
-    "raw_user_meta_data",
-    "created_at"
-    ])
+function configureWorkspaceSchema() {
+  // Use the deployed schema instead of probing nonexistent legacy aliases.
+  // These are the same fields successfully selected by the former discovery
+  // logic; keep explicit projections and surface genuine load errors.
+  state.schema.drivers = new Set([
+    "id", "full_name", "email", "auth_user_id", "active", "vehicle_type", "vehicle_make_model", "vehicle_year", "license_plate", "service_area", "phone", "created_at"
+  ]);
+  state.schema.quotes = new Set([
+    "id", "job_number", "assigned_driver_id", "status", "customer_name", "pickup_address", "delivery_address", "driver_pay", "driver_acceptance_status", "driver_workflow_status", "driver_accepted_at", "driver_rejected_at", "completed_at", "created_at"
+  ]);
+  state.schema.profiles = new Set([
+    "id", "full_name", "created_at"
   ]);
 
-  state.schema.drivers = new Set(driverColumns);
-  state.schema.quotes = new Set(quoteColumns);
-  state.schema.profiles = new Set(profileColumns);
-
-  state.schema.driverOrderColumn = ["full_name", "email", "created_at"].find(hasDriverColumn) || "";
-  state.schema.profileOrderColumn = ["full_name", "display_name", "created_at"].find(hasProfileColumn) || "";
-  state.schema.quoteOrderColumn = [
-    "created_at",
-    "scheduled_at",
-    "pickup_time",
-    "delivery_time",
-    "completed_at",
-    "driver_rejected_at",
-    "driver_accepted_at"
-  ].find(hasQuoteColumn) || "";
+  state.schema.driverOrderColumn = "full_name";
+  state.schema.profileOrderColumn = "full_name";
+  state.schema.quoteOrderColumn = "created_at";
 }
 
 function driverAuthId(driver) {
@@ -2208,7 +2121,7 @@ function openDriverFromQueryIfPresent() {
       return;
     }
 
-    await inspectWorkspaceSchema();
+    configureWorkspaceSchema();
     bindEvents();
     updateActiveChip();
     await loadAvailabilityWorkspace();
