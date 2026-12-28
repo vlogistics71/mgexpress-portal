@@ -10,6 +10,16 @@
     "/team.html", "/settings.html", "/inbound-calls.html", "/process-serves.html", "/index.html"
   ]);
 
+  // Netlify may serve extensionless or trailing-slash versions of the same page.
+  // Normalize route identity before matching tabs and setting up mobile navigation.
+  function pageName(pathname) {
+    const leaf = String(pathname || "").replace(/\/+$/, "").split("/").pop().toLowerCase();
+    if (!leaf) return "index.html";
+    return leaf.endsWith(".html") ? leaf : leaf + ".html";
+  }
+  const knownPageNames = new Set([...KNOWN_ROUTES].map(pageName));
+  const currentPage = pageName(window.location.pathname);
+
   function routeUrl(path) {
     const cleanPath = String(path || "").trim();
     return KNOWN_ROUTES.has(cleanPath) ? PORTAL_BASE + cleanPath : "";
@@ -108,7 +118,7 @@
     "assigned", "pending-approval", "ready-to-dispatch", "closed-today",
     "driver-applications", "customer-details", "customer-record", "jobs"
   ]);
-  const compactPage = window.location.pathname.split("/").pop().replace(/\.html$/i, "").toLowerCase();
+  const compactPage = currentPage.replace(/\.html$/, "");
   if (compactWorkspacePages.has(compactPage)) {
     document.body.classList.add("mg-compact-screen", "mg-compact-" + compactPage);
     const sharedStylesheet = document.createElement("link");
@@ -139,7 +149,7 @@
 
   // Neon visual theme applies only to the internal dispatch workspace pages.
   // It changes presentation only; page structure and dispatch behavior stay untouched.
-  const dispatchThemePage = window.location.pathname.split("/").pop().toLowerCase();
+  const dispatchThemePage = currentPage;
   if (dispatchThemePage !== "index.html") {
     document.body.classList.add("mg-dispatch-neon");
     const neonTheme = document.createElement("style");
@@ -290,8 +300,7 @@
     document.head.appendChild(menuPolish);
   }
 
-  const currentPage = window.location.pathname.split("/").pop().toLowerCase();
-  function fileName(url) { return new URL(url, window.location.origin).pathname.split("/").pop().toLowerCase(); }
+  function fileName(url) { return pageName(new URL(url, window.location.origin).pathname); }
 
   const overlay = document.createElement("div");
   overlay.className = "dispatch-menu-overlay";
@@ -346,7 +355,7 @@
   document.addEventListener("keydown", event => { if(event.key==="Escape") closeMenu(); });
 
   // Mobile monitoring navigation. Desktop menu and all existing page routes stay intact.
-  if (currentPage && currentPage !== "index.html" && KNOWN_ROUTES.has("/" + window.location.pathname.split("/").pop())) {
+  if (currentPage !== "index.html" && knownPageNames.has(currentPage)) {
     const mobileStyle = document.createElement("style");
     mobileStyle.id = "mg-mobile-navigation-style";
     mobileStyle.textContent = `
@@ -584,7 +593,7 @@
     more.setAttribute("aria-expanded","false");
     menu.id = "mgDispatchSideMenu";
     more.setAttribute("aria-controls",menu.id);
-    if (["settings.html","master-contractors.html","finances.html"].includes(currentPage)) more.setAttribute("aria-current","page");
+    if (["settings.html","master-contractors.html","finances.html","payroll.html"].includes(currentPage)) more.setAttribute("aria-current","page");
     more.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg><span>More</span>';
     const revenue = document.createElement("a");
     revenue.href = routeUrl("/finances.html");
