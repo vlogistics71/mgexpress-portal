@@ -35,6 +35,12 @@ function nullable(value, max = 1000) {
 }
 
 
+function detectPublicMarket(locations) {
+  const states = locations.map(location => String(location?.state || "").trim().toUpperCase());
+  if (states.includes("AZ") || states.includes("ARIZONA")) return "phoenix-az";
+  if (states.length && states.every(state => state === "CO" || state === "COLORADO")) return "denver-co";
+  return null;
+}
 const US_STATE_CODES = new Set("AL AK AZ AR CA CO CT DE FL GA HI ID IL IN IA KS KY LA ME MD MA MI MN MS MO MT NE NV NH NJ NM NY NC ND OH OK OR PA RI SC SD TN TX UT VT VA WA WV WI WY DC".split(" "));
 const STREET_SUFFIX = /\b(?:st(?:reet)?|rd|road|ave(?:nue)?|blvd|boulevard|ct|court|pl|place|dr|drive|ln|lane|way|cir(?:cle)?|ter(?:race)?|trl|trail|pkwy|parkway|hwy|highway|loop|pass|pike|plaza|sq|square|pt|point|run|path|aly|alley)\.?\b/i;
 const STREET_NUMBER = /^\d{1,6}[a-z]?(?:-\d{1,6}[a-z]?)?\s+/i;
@@ -43,7 +49,7 @@ function addressFields(input, prefix, labelOverride) {
   const street = clean(input[prefix + "_address"], 500).replace(/\s+/g, " ");
   const city = clean(input[prefix + "_city"], 120).replace(/\s+/g, " ");
   const stateInput = clean(input[prefix + "_state"], 40);
-  const state = /^colorado$/i.test(stateInput) ? "CO" : stateInput.toUpperCase();
+  const state = /^colorado$/i.test(stateInput) ? "CO" : /^arizona$/i.test(stateInput) ? "AZ" : stateInput.toUpperCase();
   const zip = clean(input[prefix + "_zip"], 20);
   const label = labelOverride || (prefix === "pickup" ? "Pickup" : "Delivery");
   if (!STREET_NUMBER.test(street) || !STREET_SUFFIX.test(street)) {
@@ -605,6 +611,9 @@ exports.handler = async function handler(event) {
   }
 
   try {
+    if (/^deploy-preview-/.test(String(event.headers?.host || event.headers?.Host || "").toLowerCase())) {
+      return response(503, {error:"Quote preview is isolated. No quote was submitted."}, origin);
+    }
     const input = JSON.parse(event.body || "{}");
 
     if (clean(input.website, 200)) {
@@ -712,6 +721,16 @@ exports.handler = async function handler(event) {
       return response(error.statusCode || 400, { error: error.message }, origin);
     }
     const multiStop = Array.isArray(multiDrops);
+    // Market selection is derived from validated route fields, never a client-supplied market.
+    // Arizona is planning-only. Block it before routing, prices, persistence or notifications.
+    const market = detectPublicMarket([pickupLocation, deliveryLocation, ...(multiDrops || []).map(drop => drop.location)]);
+    // A separate return location has only a ZIP in the current schema.
+    const returnZip = returnRequired && returnLocationType === "different_location" ? clean(input.return_zip, 20) : "";
+    const arizonaReturn = /^85\d{3}(?:-\d{4})?$/.test(returnZip) || /^86[0-5]\d{2}(?:-\d{4})?$/.test(returnZip);
+    if (market === "phoenix-az" || arizonaReturn) {
+      return response(422, { error: "Arizona service is not available for booking yet.", code: "MARKET_NOT_OPEN", market_id: "phoenix-az" }, origin);
+    }
+
     if (multiStop && multiDrops.some(drop => drop.deliver_by && !(publicDeliveryWindowMinutes(preferredPickupTime, drop.deliver_by) >= 60))) {
       return response(400, { error: 'Every delivery stop deadline must be at least 1 hour after pickup.' }, origin);
     }
@@ -1152,3 +1171,5 @@ exports.handler = async function handler(event) {
 };
 
 
+
+exports._marketTest = { detectPublicMarket };
