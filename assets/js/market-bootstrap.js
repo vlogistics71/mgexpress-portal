@@ -1,11 +1,12 @@
 (() => {
 "use strict";
-// Only these three market screens use this bootstrap. Never bypass authentication.
+// Only the registered market screens use this bootstrap. Never bypass authentication.
 const pages=Object.freeze({
  "/markets.html":"markets.js",
  "/market-directory.html":"market-directory.js",
  "/market-recruitment.html":"market-recruitment.js",
- "/market-pricing.html":"market-pricing.js"
+ "/market-pricing.html":"market-pricing.js",
+ "/market-settings.html":"market-settings.js"
 });
 const page=pages[location.pathname];
 if(!page)return;
@@ -15,7 +16,7 @@ mobile.addEventListener("change",enforce);
 if(!enforce())return;
 const preview=location.hostname.startsWith("deploy-preview-");
 const status=document.getElementById("market-status")||document.getElementById("status");
-const revision="20261227-auth-bootstrap-v2";
+const revision="20261227-market-settings-v1";
 const sdk="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2";
 function script(src){
  return new Promise((resolve,reject)=>{
