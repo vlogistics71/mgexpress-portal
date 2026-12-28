@@ -24,7 +24,7 @@ function draw(){
  $("save").hidden=!phoenix||!data.can_edit;$("save").disabled=!editable;
 }
 async function load(){
- data=await api("list");const select=$("market"),previous=select.value||"phoenix-az";select.replaceChildren();for(const m of data.markets){const o=el("option",m.name+", "+m.state);o.value=m.id;select.append(o);}select.value=data.markets.some(m=>m.id===previous)?previous:"phoenix-az";draw();$("workspace").hidden=false;
+ data=await api("list");const select=$("market"),previous=select.value||new URLSearchParams(location.search).get("market")||"phoenix-az";select.replaceChildren();for(const m of data.markets){const o=el("option",m.name+", "+m.state);o.value=m.id;select.append(o);}select.value=data.markets.some(m=>m.id===previous)?previous:"phoenix-az";draw();$("workspace").hidden=false;
 }
 async function save(e){
  e.preventDefault();if(busy||!data.can_edit||$("market").value!=="phoenix-az")return;

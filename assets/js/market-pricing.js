@@ -41,6 +41,7 @@ async function init(){
  const res=await fetch("/config/market-pricing-drafts.json",{cache:"no-store"});if(!res.ok)throw Error("Draft rate chart unavailable.");config=validate(await res.json());
  for(const [id,opts] of [["vehicle",names],["speed",speeds]])for(const [k,v] of Object.entries(opts)){const o=el("option",v);o.value=k;$(id).append(o);}
  $("vehicle").value="car";$("speed").value="4_hr";
+ const requested=new URLSearchParams(location.search).get("market");if(["denver-co","phoenix-az"].includes(requested)&&config.markets[requested])$("market").value=requested;
  $("market").onchange=draw;
  for(const id of ["vehicle","speed","miles","stops","wait","pieces"])$(id).addEventListener("input",calculate);
  draw();$("workspace").hidden=false;$("status").textContent=preview?"Isolated preview · draft rates only":"Draft pricing reference · no live price changes";

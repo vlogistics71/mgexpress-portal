@@ -15,28 +15,26 @@ function validate(config){
  if(!config.markets.some(m=>m.id===config.defaultMarketId&&m.status==="active"))throw Error("Missing active default market.");
  return config.markets;
 }
+const icons={driver:["M1 3h15v13H1z","M16 8h4l3 3v5h-7","M7 19a2 2 0 1 0-4 0 2 2 0 0 0 4 0","M21 19a2 2 0 1 0-4 0 2 2 0 0 0 4 0"],contractor:["M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2","M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8","M22 21v-2a4 4 0 0 0-3-4","M16 3a4 4 0 0 1 0 8"],pricing:["M12 2v20","M17 5H9a3 3 0 0 0 0 6h6a4 4 0 0 1 0 8H6"],settings:["M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6","M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"]};
+function icon(key){const svg=document.createElementNS("http://www.w3.org/2000/svg","svg");for(const [k,v] of Object.entries({viewBox:"0 0 24 24",fill:"none",stroke:"currentColor","stroke-width":"1.7","stroke-linecap":"round","stroke-linejoin":"round","aria-hidden":"true"}))svg.setAttribute(k,v);for(const d of icons[key]){const p=document.createElementNS("http://www.w3.org/2000/svg","path");p.setAttribute("d",d);svg.append(p);}return svg;}
+function tile(m,key,label){
+ const params=new URLSearchParams({market:m.id});
+ let target;
+ if(key==="driver"||key==="contractor"){params.set("type",key);target=m.status==="planning"?"/market-recruitment.html":"/market-directory.html";}
+ else target=key==="pricing"?"/market-pricing.html":"/market-settings.html";
+ const a=node("a",undefined,"market-tile");a.href=target+"?"+params.toString();a.append(icon(key),node("span",label));return a;
+}
 function draw(){
- const filter=$("market-filter").value;
- const list=$("market-list");list.replaceChildren();
+ const filter=$("market-filter").value,list=$("market-list");list.replaceChildren();
  for(const m of markets.filter(x=>filter==="all"||x.status===filter||x.id===filter)){
-  const card=node("article",undefined,"market "+m.status);
-  const head=node("div",undefined,"card-head");
-  head.append(node("h2",m.name+", "+m.state),node("span",m.status==="active"?"Active":"Planning","status"));
-  const label=node("p",m.id==="denver-co"?"Headquarters · Existing operations":"Expansion · Not accepting orders","eyebrow");
-  const rows=node("dl");
-  const zone=node("span",new Intl.DateTimeFormat("en-US",{timeZone:m.timeZone,hour:"numeric",minute:"2-digit",timeZoneName:"short"}).format(new Date()),"clock");
-  function row(k,v){const dd=node("dd");dd.append(v instanceof Node?v:document.createTextNode(v));rows.append(node("dt",k),dd);}
-  row("Local time",zone);
-  row("Coverage",m.serviceCities?.join(", ")||"Existing service area");
-  row("Pricing",m.pricingPolicy==="existing-production"?"Existing rates":"Pending approval");
-  row("Dispatch",m.status==="active"?"Existing operations":"Not enabled");
-  row("Public orders",m.status==="active"?"Existing intake":"Not enabled");
-  card.append(head,label,rows);
-  const details=node("details");
-  details.append(node("summary",m.status==="planning"?"Launch requirements":"Market details"));
-  const ul=node("ul");
-  for(const text of (m.status==="planning"?["Arizona registration and insurance review","Approve pricing and recruit verified contractors","Test market-specific dispatch, payment and delivery","Owner approval before activation"]:["Current Denver coverage and rates remain unchanged.","Time zone: "+m.timeZone]))ul.append(node("li",text));
-  details.append(ul);card.append(details);list.append(card);
+  const card=node("article",undefined,"market "+m.status),head=node("div",undefined,"card-head");
+  head.append(node("h2",m.name+", "+m.state),node("span",m.status==="active"?"● Active":"● Planning","status"));
+  const tiles=node("div",undefined,"market-tiles");
+  for(const [key,label] of [["driver","Drivers"],["contractor","Master Contractors"],["pricing","Pricing"],["settings","Settings"]])tiles.append(tile(m,key,label));
+  const action=m.status==="active"&&!location.hostname.startsWith("deploy-preview-")?node("a","Manage Market","market-action"):node("button",m.status==="planning"?"Activate Market · Locked":"Manage Market · Preview","market-action");
+  if(action.tagName==="A")action.href="/dashboard.html";else{action.type="button";action.disabled=true;}
+  card.append(head,node("p",m.status==="active"?"Existing operations":"Planning · Not accepting orders","eyebrow"),tiles,action);
+  list.append(card);
  }
  if(!list.children.length)list.append(node("p","No markets match this filter."));
 }
@@ -50,14 +48,11 @@ async function init(){
   }else{
    const auth=await window.MG_AUTH.requireDispatch();
    if(!auth)return;
-   status.textContent="Internal planning view · Denver operations unchanged";
+   status.textContent="Select a market to manage its operations.";
   }
   const response=await fetch("/config/markets.json",{cache:"no-store",credentials:"same-origin"});
   if(!response.ok)throw Error("Market registry unavailable.");
   markets=validate(await response.json());
-  $("total-markets").textContent=markets.length;
-  $("active-markets").textContent=markets.filter(m=>m.status==="active").length;
-  $("planning-markets").textContent=markets.filter(m=>m.status==="planning").length;
   const filter=$("market-filter");
   for(const m of markets){const option=node("option",m.name+", "+m.state);option.value=m.id;filter.append(option);}
   const requested=new URLSearchParams(location.search).get("market");

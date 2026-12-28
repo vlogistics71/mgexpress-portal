@@ -16,9 +16,12 @@ async function api(action,extra={}){
  const result=await response.json();if(!response.ok||!result.ok)throw Error(result.error||"Market directory unavailable.");return result;
 }
 function draw(){
+ const params=new URLSearchParams(location.search);
  const current=$("filter").value,filter=$("filter");filter.replaceChildren();
  for(const [v,t] of [["all","All markets"],...data.markets.map(m=>[m.id,m.name+", "+m.state]),["unassigned","Needs review"]]){const option=el("option",t);option.value=v;filter.append(option);}
- filter.value=[...filter.options].some(o=>o.value===current)?current:"all";
+ const wanted=!filter.dataset.initialized?(params.get("market")||current):current;
+ filter.value=[...filter.options].some(o=>o.value===wanted)?wanted:"all";
+ if(!filter.dataset.initialized){const type=params.get("type");if(["driver","contractor","all"].includes(type))$("type").value=type;filter.dataset.initialized="true";}
  const cards=$("market-cards");cards.replaceChildren();
  for(const m of data.markets){const card=el("article",undefined,"card"),head=el("div",undefined,"row");head.append(el("h2",m.name+", "+m.state),el("span",m.status==="active"?"Active":"Planning",m.status==="active"?"active pill":"planning pill"));card.append(head);const dl=el("dl");for(const k of Object.keys(labels)){dl.append(el("dt",labels[k]),el("dd",String(m.counts[k]??"—")));}card.append(dl);cards.append(card);}
  $("unassigned").textContent="Needs review: "+Object.keys(labels).map(k=>String(data.unassigned[k]??"—")+" "+labels[k].toLowerCase()).join(" · ");

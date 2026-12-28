@@ -27,18 +27,18 @@ button:not(:disabled),select,summary{cursor:pointer}button:disabled{opacity:.55;
 .notice{border-left:3px solid var(--blue);background:var(--panel);padding:10px 14px;border-radius:6px;margin:16px 0;color:var(--muted)}
 .error{color:#ffb4be}.clock{font-variant-numeric:tabular-nums}
 @media(max-width:720px){main{padding:15px 12px 95px}.stats,.markets{gap:8px;margin:12px 0}.markets{grid-template-columns:1fr}.stat,.market{padding:12px}.stat strong{font-size:23px}.stat span{font-size:11px}.market dl{font-size:13px}.add{min-height:110px}header{gap:8px}}
+.market{display:grid;gap:12px;align-content:start;padding:18px}.market .eyebrow{margin:0}.market-tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.market-tile{display:flex;min-height:70px;align-items:center;justify-content:center;gap:9px;padding:11px 8px;border:1px solid #35424e;border-radius:10px;background:#10161e;color:#edf4fb;text-decoration:none;font-size:14px;font-weight:700;text-align:center}.market-tile:hover{background:#202c39;border-color:#38bdf8}.market-tile svg{width:22px;height:22px;color:var(--blue);flex-shrink:0}.market-action,.add-market{display:block;width:100%;text-align:center;min-height:42px;border:1px solid #345b7b;border-radius:9px;padding:10px 13px;color:#dcebff;text-decoration:none;background:#161b23;font-weight:700}.market-action{background:#172a38}.market-action:disabled,.add-market:disabled{opacity:.6;cursor:not-allowed}.add-market{border-style:dashed;max-width:320px}.muted-note{font-size:12px}.review-link{font-size:13px}.section-head{margin-top:18px}.market-tile small{display:block;font-size:11px;font-weight:400}.market .status{border:none;padding:0}.market .market-action{margin-top:2px}
 </style>
-<script defer src="/assets/js/market-bootstrap.js?v=20261227-auth-bootstrap-v2"></script>
+<script defer src="/assets/js/market-bootstrap.js?v=20261227-simple-markets-v1"></script>
 <style>@media(max-width:720px),(hover:none) and (pointer:coarse){body>main{display:none!important}}</style>
 <script>(function(){const mobile=window.matchMedia("(max-width:720px), (hover:none) and (pointer:coarse)");function enforce(){if(mobile.matches)location.replace("/dashboard.html");}mobile.addEventListener("change",enforce);enforce();})();</script>
 </head>
 <body><main>
-<header><h1>Market Management</h1><a class="home" href="/dashboard.html" id="market-home">⌂ Home</a></header><div class="actions" style="justify-content:flex-start;margin:12px 0"><a class="home" href="/market-directory.html">Drivers &amp; Contractors · Market Directory</a> <a class="home" href="/market-pricing.html">Market Pricing</a> <a class="home" href="/market-settings.html">Market Settings</a></div>
+<header><h1>Market Management</h1><a class="home" href="/dashboard.html" id="market-home">⌂ Home</a></header>
 <p id="market-status" role="status" aria-live="polite">Checking dispatch access…</p>
 <div id="market-workspace" hidden>
-<div class="stats" aria-label="Market totals"><div class="stat"><strong id="total-markets">—</strong><span>Total markets</span></div><div class="stat"><strong id="active-markets">—</strong><span>Active markets</span></div><div class="stat"><strong id="planning-markets">—</strong><span>In planning</span></div></div>
-<div class="section-head"><h2>Service markets</h2><label>Show <select id="market-filter"><option value="all">All markets</option><option value="active">Active</option><option value="planning">Planning</option></select></label></div>
+<div class="section-head"><label>Show <select id="market-filter"><option value="all">All markets</option><option value="active">Active</option><option value="planning">Planning</option></select></label><a class="review-link" href="/market-directory.html?market=unassigned">Unassigned records</a></div>
 <div id="market-list" class="markets"></div>
-<div class="add"><h2>＋ Add New Market</h2><p>Market creation requires the next database integration phase.</p><button type="button" disabled>Coming in next phase</button></div>
-<p class="notice">Planning registry only. No live order routing, pricing, driver assignments or launch status can be changed from this page.</p>
+<button type="button" class="add-market" disabled title="New market setup is not available yet">＋ Add New Market</button>
+<p class="muted-note">New markets and activation are locked until launch requirements are verified.</p>
 </div></main></body></html>
