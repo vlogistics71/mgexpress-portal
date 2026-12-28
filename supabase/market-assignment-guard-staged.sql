@@ -44,7 +44,7 @@ revoke all on function mg_internal.market_assignment_check(uuid,text,text,uuid,u
 
 -- Validate any active offer as well as the actual assignment when a route changes.
 create function mg_internal.market_check_open_offers(p_quote_id uuid,p_pickup_state text,p_delivery_state text)
-returns void language plpgsql security definer set search_path=pg_catalog as $
+returns void language plpgsql security definer set search_path=pg_catalog as $$
 declare o record;
 begin
  for o in select contractor_id,selected_driver_id from public.master_contractor_offers
@@ -53,7 +53,7 @@ begin
   perform mg_internal.market_assignment_check(p_quote_id,p_pickup_state,p_delivery_state,o.selected_driver_id,o.contractor_id);
  end loop;
 end;
-$;
+$$;
 revoke all on function mg_internal.market_check_open_offers(uuid,text,text) from public,anon,authenticated,service_role;
 
 create function mg_internal.guard_quote_market_assignment()
@@ -117,7 +117,7 @@ on public.master_contractor_offers for each row execute function mg_internal.gua
 -- AFTER sees the newly inserted/updated stop rather than its previous state.
 -- Stop deletions and workflow-only updates remain possible.
 create function mg_internal.guard_stop_market_assignment()
-returns trigger language plpgsql security definer set search_path=pg_catalog as $
+returns trigger language plpgsql security definer set search_path=pg_catalog as $$
 declare q public.quotes%rowtype; contractor uuid;
 begin
  if TG_OP='UPDATE' then
@@ -133,7 +133,7 @@ begin
  perform mg_internal.market_check_open_offers(q.id,q.pickup_state,q.delivery_state);
  return new;
 end;
-$;
+$$;
 revoke all on function mg_internal.guard_stop_market_assignment() from public,anon,authenticated,service_role;
 create trigger mg_market_stop_guard after insert or update of quote_id,state on public.delivery_stops
 for each row execute function mg_internal.guard_stop_market_assignment();
