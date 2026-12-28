@@ -1,0 +1,121 @@
+{
+  "version": 1,
+  "markets": {
+    "denver-co": {
+      "status": "reference",
+      "source": "Snapshot of Denver dashboard and public-quote pricing verified 2026-12-27",
+      "currency": "USD",
+      "discountPercent": 14,
+      "driverDefaultPercent": 46,
+      "vehicles": {
+        "car": {
+          "base": 25,
+          "perMile": 1.45,
+          "minimum": 35,
+          "driverMinimum": 20
+        },
+        "suv": {
+          "base": 25,
+          "perMile": 1.45,
+          "minimum": 35,
+          "driverMinimum": 20
+        },
+        "cargo_van": {
+          "base": 35,
+          "perMile": 1.9,
+          "minimum": 50,
+          "driverMinimum": 28
+        },
+        "sprinter_van": {
+          "base": 50,
+          "perMile": 2.5,
+          "minimum": 75,
+          "driverMinimum": 38
+        },
+        "box_truck": {
+          "base": 75,
+          "perMile": 3.25,
+          "minimum": 110,
+          "driverMinimum": 60
+        }
+      },
+      "speedMultipliers": {
+        "next_day": 0.9,
+        "6_hr": 0.95,
+        "5_hr": 1,
+        "4_hr": 1,
+        "3_hr": 1.15,
+        "2_hr": 1.3
+      },
+      "fees": {
+        "additionalStop": 12,
+        "waitBlock": 15,
+        "extraPiece": 4,
+        "heavyWeight": 8
+      },
+      "statMinimumMultiplier": 1.5,
+      "afterHoursMultiplierAddition": 0.2,
+      "weekendMultiplierAddition": 0.15,
+      "maximumMultiplier": 1.6,
+      "liveQuotesEnabled": false
+    },
+    "phoenix-az": {
+      "source": "Snapshot of Denver dashboard and public-quote pricing verified 2026-12-27",
+      "status": "draft",
+      "currency": "USD",
+      "discountPercent": 14,
+      "driverDefaultPercent": 46,
+      "vehicles": {
+        "car": {
+          "base": 25,
+          "perMile": 1.45,
+          "minimum": 35,
+          "driverMinimum": 20
+        },
+        "suv": {
+          "base": 25,
+          "perMile": 1.45,
+          "minimum": 35,
+          "driverMinimum": 20
+        },
+        "cargo_van": {
+          "base": 35,
+          "perMile": 1.9,
+          "minimum": 50,
+          "driverMinimum": 28
+        },
+        "sprinter_van": {
+          "base": 50,
+          "perMile": 2.5,
+          "minimum": 75,
+          "driverMinimum": 38
+        },
+        "box_truck": {
+          "base": 75,
+          "perMile": 3.25,
+          "minimum": 110,
+          "driverMinimum": 60
+        }
+      },
+      "speedMultipliers": {
+        "next_day": 0.9,
+        "6_hr": 0.95,
+        "5_hr": 1,
+        "4_hr": 1,
+        "3_hr": 1.15,
+        "2_hr": 1.3
+      },
+      "fees": {
+        "additionalStop": 12,
+        "waitBlock": 15,
+        "extraPiece": 4,
+        "heavyWeight": 8
+      },
+      "statMinimumMultiplier": 1.5,
+      "afterHoursMultiplierAddition": 0.2,
+      "weekendMultiplierAddition": 0.15,
+      "maximumMultiplier": 1.6,
+      "liveQuotesEnabled": false
+    }
+  }
+}

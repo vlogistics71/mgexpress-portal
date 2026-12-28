@@ -4,7 +4,8 @@
 const pages=Object.freeze({
  "/markets.html":"markets.js",
  "/market-directory.html":"market-directory.js",
- "/market-recruitment.html":"market-recruitment.js"
+ "/market-recruitment.html":"market-recruitment.js",
+ "/market-pricing.html":"market-pricing.js"
 });
 const page=pages[location.pathname];
 if(!page)return;
