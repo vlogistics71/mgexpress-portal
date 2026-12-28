@@ -42,6 +42,7 @@
   const style = document.createElement("style");
   style.textContent = `
     .mg-driver-nav-desktop{display:none}
+    @media(max-width:720px){html body .dispatch-menu-link.mg-market-desktop-only{display:none!important}}
     @media(min-width:721px){.dispatch-menu-link.mg-legacy-onboard-nav,.mg-driver-nav-mobile{display:none!important}.mg-driver-nav-desktop{display:inline!important}}
     body.dispatch-menu-open { overflow:hidden !important; }
     .dispatch-menu-overlay { position:fixed; inset:0; z-index:998; background:rgba(9,2,18,.7); opacity:0; visibility:hidden; transition:opacity .22s ease,visibility .22s ease; backdrop-filter:blur(3px); }
@@ -303,8 +304,9 @@
       const file = fileName(page.href);
       const active = file === currentPage ? " active" : "";
       const legacy = file === "driver-onboarding.html" ? " mg-legacy-onboard-nav" : "";
+      const desktopOnly = file === "markets.html" ? " mg-market-desktop-only" : "";
       const label = file === "driver.html" ? '<span class="mg-driver-nav-desktop">Driver Management</span><span class="mg-driver-nav-mobile">Drivers</span>' : page.label;
-      return `<a class="dispatch-menu-link${active}${legacy}" href="${page.href}"${active ? ' aria-current="page"' : ""}><span class="dispatch-menu-icon" aria-hidden="true">${page.icon}</span><span>${label}</span></a>`;
+      return `<a class="dispatch-menu-link${active}${legacy}${desktopOnly}" href="${page.href}"${active ? ' aria-current="page"' : ""}><span class="dispatch-menu-icon" aria-hidden="true">${page.icon}</span><span>${label}</span></a>`;
     }).join("");
     return `<section class="dispatch-menu-group"><h2 class="dispatch-menu-group-title">${group.label}</h2><div class="dispatch-menu-group-links">${groupLinks}</div></section>`;
   }).join("");
@@ -582,7 +584,7 @@
     more.setAttribute("aria-expanded","false");
     menu.id = "mgDispatchSideMenu";
     more.setAttribute("aria-controls",menu.id);
-    if (["settings.html","master-contractors.html","markets.html","finances.html"].includes(currentPage)) more.setAttribute("aria-current","page");
+    if (["settings.html","master-contractors.html","finances.html"].includes(currentPage)) more.setAttribute("aria-current","page");
     more.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg><span>More</span>';
     const revenue = document.createElement("a");
     revenue.href = routeUrl("/finances.html");
@@ -591,7 +593,7 @@
     revenue.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v5c0 4 16 4 16 0V5M4 10v5c0 4 16 4 16 0v-5M4 15v4c0 4 16 4 16 0v-4"/></svg><span class="mg-revenue-label">Today’s Revenue</span><strong aria-live="polite">—</strong>';
     const mobileLinks = document.createElement("div");
     mobileLinks.id = "mgMobileMoreLinks";
-    for (const path of ["/master-contractors.html", "/markets.html", "/settings.html"]) {
+    for (const path of ["/master-contractors.html", "/settings.html"]) {
       const original = [...menu.querySelectorAll("a.dispatch-menu-link")].find(link => fileName(link.href) === fileName(path));
       if (original) {
         const link = original.cloneNode(true);
