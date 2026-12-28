@@ -611,6 +611,9 @@ exports.handler = async function handler(event) {
   }
 
   try {
+    if (/^deploy-preview-/.test(String(event.headers?.host || event.headers?.Host || "").toLowerCase())) {
+      return response(503, {error:"Quote preview is isolated. No quote was submitted."}, origin);
+    }
     const input = JSON.parse(event.body || "{}");
 
     if (clean(input.website, 200)) {
@@ -721,8 +724,11 @@ exports.handler = async function handler(event) {
     // Market selection is derived from validated route fields, never a client-supplied market.
     // Arizona is planning-only. Block it before routing, prices, persistence or notifications.
     const market = detectPublicMarket([pickupLocation, deliveryLocation, ...(multiDrops || []).map(drop => drop.location)]);
-    if (market === "phoenix-az") {
-      return response(422, { error: "Arizona service is not available for booking yet.", code: "MARKET_NOT_OPEN", market_id: market }, origin);
+    // A separate return location has only a ZIP in the current schema.
+    const returnZip = returnRequired && returnLocationType === "different_location" ? clean(input.return_zip, 20) : "";
+    const arizonaReturn = /^85\d{3}(?:-\d{4})?$/.test(returnZip) || /^86[0-5]\d{2}(?:-\d{4})?$/.test(returnZip);
+    if (market === "phoenix-az" || arizonaReturn) {
+      return response(422, { error: "Arizona service is not available for booking yet.", code: "MARKET_NOT_OPEN", market_id: "phoenix-az" }, origin);
     }
 
     if (multiStop && multiDrops.some(drop => drop.deliver_by && !(publicDeliveryWindowMinutes(preferredPickupTime, drop.deliver_by) >= 60))) {
