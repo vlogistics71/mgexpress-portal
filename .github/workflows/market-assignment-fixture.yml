@@ -1,0 +1,32 @@
+name: Market assignment guard fixture
+on:
+  pull_request:
+    paths:
+      - 'supabase/market-assignment-guard-staged.sql'
+      - 'tests/market-assignment-guard-fixture.sql'
+      - '.github/workflows/market-assignment-fixture.yml'
+permissions:
+  contents: read
+jobs:
+  postgres-fixture:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: mg_market_guard_test
+          POSTGRES_PASSWORD: fixture-only
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d mg_market_guard_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run isolated PostgreSQL fixture
+        env:
+          PGPASSWORD: fixture-only
+        run: psql -h 127.0.0.1 -U postgres -d mg_market_guard_test -v ON_ERROR_STOP=1 -f tests/market-assignment-guard-fixture.sql
