@@ -8,7 +8,7 @@ const pages=Object.freeze({
 });
 const page=pages[location.pathname];
 if(!page)return;
-const mobile=window.matchMedia("(max-width:720px), (hover:none) and (pointer:coarse) and (max-device-width:720px)");
+const mobile=window.matchMedia("(max-width:720px), (hover:none) and (pointer:coarse)");
 function enforce(){if(mobile.matches){location.replace("/dashboard.html");return false;}return true;}
 mobile.addEventListener("change",enforce);
 if(!enforce())return;
