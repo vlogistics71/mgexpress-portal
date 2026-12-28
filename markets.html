@@ -31,7 +31,9 @@ button:not(:disabled),select,summary{cursor:pointer}button:disabled{opacity:.55;
 <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script defer src="/assets/js/config.js"></script>
 <script defer src="/assets/js/auth.js"></script>
-<script defer src="/assets/js/markets.js?v=20261227-foundation"></script>
+<script defer src="/assets/js/markets.js?v=20261227-desktop-only"></script>
+<style>@media(max-width:720px){body>main{display:none!important}}</style>
+<script>(function(){const desktop=window.matchMedia("(min-width:721px)");function enforce(){if(!desktop.matches)location.replace("/dashboard.html");}desktop.addEventListener("change",enforce);enforce();})();</script>
 </head>
 <body><main>
 <header><h1>Market Management</h1><a class="home" href="/dashboard.html" id="market-home">⌂ Home</a></header><div class="actions" style="justify-content:flex-start;margin:12px 0"><a class="home" href="/market-directory.html">Drivers &amp; Contractors · Market Directory</a></div>
