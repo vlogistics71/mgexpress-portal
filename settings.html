@@ -638,5 +638,36 @@ html body.mg-vice-operations.mg-dispatch-neon.mg-mobile-nav-enabled #mgMobileNav
 html body.mg-vice-operations.mg-mobile-nav-enabled .toast-wrap{bottom:calc(var(--mg-mobile-nav-height,62px) + 12px)!important}
 }
 </style>
+<style id="mg-mobile-settings-scroll">
+@media screen and (max-width:720px){
+  /* Settings uses the document scroll, not the fixed-height work queue. */
+  html:has(> body.mg-compact-settings:not(.dispatch-menu-open)){
+    height:auto!important;min-height:100%!important;overflow-x:hidden!important;overflow-y:auto!important;overscroll-behavior-y:auto!important;
+  }
+  html body.mg-vice-operations.mg-compact-settings{
+    display:block!important;height:auto!important;min-height:100dvh!important;max-height:none!important;
+  }
+  html body.mg-vice-operations.mg-compact-settings:not(.dispatch-menu-open){
+    overflow:visible!important;overscroll-behavior-y:auto!important;
+  }
+  html body.mg-vice-operations.mg-compact-settings.dispatch-menu-open{
+    overflow:hidden!important;
+  }
+  html body.mg-vice-operations.mg-compact-settings.mg-mobile-nav-enabled{
+    padding-bottom:var(--mg-mobile-nav-height,calc(62px + env(safe-area-inset-bottom,0px)))!important;
+  }
+  html body.mg-vice-operations.mg-compact-settings > main.container{
+    display:block!important;flex:none!important;height:auto!important;min-height:0!important;max-height:none!important;
+    overflow:visible!important;overscroll-behavior-y:auto!important;
+  }
+  html body.mg-vice-operations.mg-compact-settings > main.container > .panel{
+    min-height:0!important;height:auto!important;max-height:none!important;
+  }
+  /* Keep the shared More drawer's intentional scroll lock. */
+  html.mg-native-refresh:has(> body.mg-compact-settings.dispatch-menu-open){
+    overflow:hidden!important;
+  }
+}
+</style>
 </body>
 </html>
