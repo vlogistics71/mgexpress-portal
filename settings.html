@@ -644,9 +644,14 @@ html body.mg-vice-operations.mg-mobile-nav-enabled .toast-wrap{bottom:calc(var(-
   html:has(> body.mg-compact-settings:not(.dispatch-menu-open)){
     height:auto!important;min-height:100%!important;overflow-x:hidden!important;overflow-y:auto!important;overscroll-behavior-y:auto!important;
   }
-  html body.mg-vice-operations.mg-compact-settings:not(.dispatch-menu-open){
+  html body.mg-vice-operations.mg-compact-settings{
     display:block!important;height:auto!important;min-height:100dvh!important;max-height:none!important;
+  }
+  html body.mg-vice-operations.mg-compact-settings:not(.dispatch-menu-open){
     overflow:visible!important;overscroll-behavior-y:auto!important;
+  }
+  html body.mg-vice-operations.mg-compact-settings.dispatch-menu-open{
+    overflow:hidden!important;
   }
   html body.mg-vice-operations.mg-compact-settings.mg-mobile-nav-enabled{
     padding-bottom:var(--mg-mobile-nav-height,calc(62px + env(safe-area-inset-bottom,0px)))!important;
